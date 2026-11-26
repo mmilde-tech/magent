@@ -597,6 +597,7 @@ class AgentSession:
         web_repair_turn = modes.web_repair_turn
         scoped_edit_turn = modes.scoped_edit_turn
         minimal_edit_turn = modes.minimal_edit_turn
+        layout_edit_turn = modes.layout_edit_turn
         contrast_edit_turn = modes.contrast_edit_turn
         file_scope_turn = modes.file_scope_turn
         tools = turn.tools
@@ -1265,7 +1266,7 @@ class AgentSession:
                                     last_syntax_valid_path = ""
                                     verify_only_steps_since_edit = 0
                                     if (
-                                        minimal_edit_turn
+                                        (minimal_edit_turn or layout_edit_turn)
                                         and not minimal_edit_nudge_sent
                                     ):
                                         minimal_edit_nudge_sent = True

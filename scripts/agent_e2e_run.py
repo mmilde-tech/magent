@@ -27,7 +27,9 @@ class CaptureUI(AgentUI):
     tool_log: list[dict] = field(default_factory=list)
 
     def _cap(self, tag: str, message: str) -> None:
-        self.lines.append(f"{tag}: {message}")
+        line = f"{tag}: {message}"
+        self.lines.append(line)
+        _p(line)
 
     def status(self, message: str) -> None:
         self._cap("status", message)
@@ -106,10 +108,6 @@ class CaptureUI(AgentUI):
 def count_cards(html_path: Path) -> int:
     text = html_path.read_text(encoding="utf-8", errors="replace")
     return len(re.findall(r'<div\s+class="card"', text, flags=re.I))
-
-
-def _p(msg: str) -> None:
-    print(msg, flush=True)
 
 
 def _p(msg: str) -> None:

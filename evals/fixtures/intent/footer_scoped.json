@@ -3,9 +3,10 @@
   "prompt": "add a footer to index.html only — no global style changes",
   "workspace": "static_web",
   "expect": {
-    "primary_mode": "scoped_edit",
+    "primary_mode": "layout_edit",
     "include_web_smoke_tools": false,
     "flags": {
+      "layout_edit_turn": true,
       "scoped_edit_turn": true
     }
   }

@@ -250,6 +250,10 @@ MAX_READ_TURN_ITERATIONS = int(
 )
 # Single surgical edits (e.g. remove one CSS property) — stop expanding scope.
 MAX_MINIMAL_EDIT_ITERATIONS = int(os.environ.get("MAGENT_MAX_MINIMAL_EDIT_ITERATIONS", "12"))
+# Footer/header/flex layout prompts — avoid 28-step "web repair" loops on cosmetic CSS.
+MAX_LAYOUT_EDIT_ITERATIONS = int(
+    os.environ.get("MAGENT_MAX_LAYOUT_EDIT_ITERATIONS", "12")
+)
 # Fix/repair on existing HTML/CSS/JS — smaller budget than full greenfield turns.
 MAX_WEB_REPAIR_ITERATIONS = int(os.environ.get("MAGENT_MAX_WEB_REPAIR_ITERATIONS", "28"))
 # Surgical visual edits (colors/contrast/backgrounds on named UI) — avoid 40-step smoke spirals.

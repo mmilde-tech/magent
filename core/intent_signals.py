@@ -428,6 +428,34 @@ def user_scoped_edit_turn(user_text: str, workspace: Path | None = None) -> bool
     return not user_wants_smoke_driven_fixes(user_text)
 
 
+_LAYOUT_EDIT = re.compile(
+    r"(?iu)\b("
+    r"footer|header|navbar|nav\s*bar|alignment|align(?:ed)?|"
+    r"layout|position(?:ing)?|spacing|viewport|sticky|"
+    r"main\s*column|sidebar\s*layout|flex(?:box)?|one\s+row"
+    r")\b"
+)
+_WEB_BROKEN_CUE = re.compile(
+    r"(?iu)\b("
+    r"broken|regression|bug(?:gy)?|crash|console\s+error|"
+    r"not\s+working|doesn'?t\s+work|accordion|toggle\s+broken|"
+    r"script\s+error|throws|exception"
+    r")\b"
+)
+
+
+def user_layout_edit_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """Header/footer/alignment/layout tasks — scoped CSS/HTML, not full web-repair loops."""
+    if not user_text or user_read_only_intent(user_text, workspace):
+        return False
+    if not user_has_edit_intent(user_text, workspace):
+        return False
+    if user_wants_smoke_driven_fixes(user_text):
+        return False
+    part = user_message_part(user_text)
+    return bool(_LAYOUT_EDIT.search(part))
+
+
 def user_web_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
     """Fix/repair on an existing HTML/CSS/JS pipeline — tight edit discipline, defer smoke."""
     if not user_text or user_read_only_intent(user_text, workspace):
@@ -437,6 +465,8 @@ def user_web_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
     if user_smoke_fixup_turn(user_text):
         return False
     part = user_message_part(user_text)
+    if user_layout_edit_turn(user_text, workspace) and not _WEB_BROKEN_CUE.search(part):
+        return False
     if _SMOKE_QA_EXPLICIT.search(part) or re.search(
         r"(?iu)\b(wcag|a11y)\s*(?:audit|check|test)\b", part
     ):
@@ -561,13 +591,32 @@ def _named_dom_targets(user_text: str) -> list[str]:
     return out
 
 
+def turn_layout_edit_suffix(user_text: str, workspace: Path | None = None) -> str:
+    if not user_layout_edit_turn(user_text, workspace):
+        return ""
+    return (
+        "\n\n---\n"
+        "[mAgent layout edit] Header/footer/alignment only — finish in a few tool steps.\n"
+        "Workflow: read_file index.html + styles.css (line_numbers) → edit_file/apply_patch "
+        "(small CSS/markup hunks) → validate_syntax on touched paths once → reply done.\n"
+        "• Prefer flexbox: main column `display:flex; flex-direction:column; min-height:100vh`, "
+        "footer inside the main column with `margin-top:auto` (not overlapping a fixed sidebar).\n"
+        "• Do NOT use `position:fixed; left:0; right:0` for a page footer when a fixed sidebar "
+        "exists — keep the footer in the main markup or offset it by the sidebar width.\n"
+        "• Header row: one flex line with `align-items:center` and gap; title, nav, and "
+        "`.header-actions` together.\n"
+        "• Do not change theme-toggle JS, run_web_smoke, contrast, or unrelated components."
+    )
+
+
 def turn_scope_user_suffix(user_text: str, workspace: Path | None = None) -> str:
     if user_minimal_edit_scope(user_text, workspace):
         return turn_minimal_edit_suffix(user_text, workspace)
     if user_contrast_edit_task(user_text, workspace):
         return turn_contrast_edit_suffix(user_text, workspace)
+    layout = turn_layout_edit_suffix(user_text, workspace)
     if not user_scoped_edit_turn(user_text, workspace):
-        return ""
+        return layout
     part = user_message_part(user_text)
     dom_bits: list[str] = []
     ids = _named_dom_targets(part)
@@ -585,7 +634,7 @@ def turn_scope_user_suffix(user_text: str, workspace: Path | None = None) -> str
     focus = " ".join(dom_bits)
     if focus:
         focus = focus + " "
-    return (
+    scope = (
         "\n\n---\n"
         "[mAgent task scope] Do only what the user's current message asks — not older "
         "sessions or project memory. "
@@ -596,6 +645,7 @@ def turn_scope_user_suffix(user_text: str, workspace: Path | None = None) -> str
         "Do not expand into unrelated areas (global theme, dark mode, other components). "
         "Do not call run_web_smoke mid-turn unless they asked for browser/QA/smoke."
     )
+    return layout + scope if layout and layout.strip() not in scope else scope
 
 
 def _scrub_path_tokens(text: str) -> str:
