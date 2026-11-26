@@ -460,6 +460,7 @@ def handle_slash_command(
         from tools.project_verify import doctor_verify_lines
         from tools.status_report import (
             last_turn_lines,
+            last_turn_mode_lines,
             project_rules_line,
             trust_config_lines,
             vision_line,
@@ -485,6 +486,8 @@ def handle_slash_command(
         ui.status("Trust gates:")
         for line in trust_config_lines():
             ui.status(f"  {line}")
+        for line in last_turn_mode_lines(session.last_turn_mode):
+            ui.status(line)
         for line in last_turn_lines(session.last_turn_trust):
             ui.status(line)
         for line in doctor_verify_lines(session.workspace):

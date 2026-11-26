@@ -47,6 +47,8 @@ from core.turn_completion import (
     assistant_disk_path_crosscheck,
     assistant_text_after_disk_edits,
 )
+from core.turn_mode import TurnModeReport
+from core.turn_setup import setup_turn
 from core.turn_gates import (
     DeliveryGateCounters,
     ReadBeforeEditGateCounters,
@@ -249,6 +251,7 @@ class AgentSession:
     _turn_messages_backup: list[dict[str, Any]] | None = field(default=None, repr=False)
     startup_notices: list[str] = field(default_factory=list)
     last_turn_trust: TurnTrustReport | None = None
+    last_turn_mode: TurnModeReport | None = None
     last_turn_touched: set[str] = field(default_factory=set)
     _turn_undo_marks: list[int] = field(default_factory=list)
 
@@ -528,183 +531,49 @@ class AgentSession:
         image_paths: list[Path] | None = None,
     ) -> AgentRunResult:
         image_paths = list(image_paths or [])
-        from core.image_ref_paths import (
-            augment_user_text_with_image_markers,
-            resolve_user_image_paths,
-        )
-
-        inline_paths, path_errors = resolve_user_image_paths(
-            self.workspace, user_text, linked_paths=image_paths
-        )
-        for msg in path_errors:
-            ui.error(f"Image path: {msg}")
-        if inline_paths:
-            seen = {p.resolve() for p in image_paths}
-            for p in inline_paths:
-                if p.resolve() not in seen:
-                    image_paths.append(p)
-                    seen.add(p.resolve())
-            user_text = augment_user_text_with_image_markers(user_text, inline_paths)
-            ui.status(
-                f"Loaded {len(inline_paths)} image(s) from your message "
-                f"(vision bridge → VLM on :8081)."
-            )
         self.cancel_event.clear()
         self._ensure_client()
         if self.planning_mode:
             return self._run_plan_turn(user_text, ui, image_paths=image_paths)
-        resolved_id, sync_note = lmstudio.reconcile_model_choice(self.model_id)
-        if resolved_id != self.model_id:
-            self.model_id = resolved_id
-        if sync_note:
-            ui.status(sync_note)
-        try:
-            lmstudio.ensure_model_loaded(self.model_id)
-        except Exception as exc:
-            return AgentRunResult(False, error=str(exc))
 
-        vision_meta = lmstudio.llm_detail(self.model_id)
-        use_vision = bool(image_paths) and model_supports_vision(
-            self.model_id,
-            kind=vision_meta.kind if vision_meta else None,
-            capabilities=list(vision_meta.capabilities) if vision_meta else None,
-        )
-        vision_bridged = False
-        if image_paths and not use_vision:
-            if vision_bridge_configured():
-                ui.activity_note("Describing image(s) with vision model for the coder…")
-            user_text, image_paths, v_status, v_err = apply_vision_bridge_for_text_model(
-                user_text, image_paths
-            )
-            if v_err:
-                ui.error(f"Vision bridge: {v_err[:220]}")
-            if v_status:
-                ui.status(v_status)
-                vision_bridged = True
-                self.trim_messages(ui)
-                ui.activity_note(
-                    "Vision summary added — context trimmed before coder step "
-                    "(use /clear if the next LLM call still fails)."
-                )
-
-        vision_qa_turn = vision_bridged and user_vision_qa_intent(
-            user_text,
-            vision_summary_in_message=vision_bridged,
+        turn = setup_turn(
             workspace=self.workspace,
+            user_text=user_text,
+            image_paths=image_paths,
+            model_id=self.model_id,
+            permission=self.permission,
+            ask_mode=self.ask_mode,
+            backups=self.backups,
+            ui=ui,
+            trim_messages_cb=self.trim_messages,
         )
-        vision_fix_turn = (
-            vision_bridged
-            and not vision_qa_turn
-            and user_has_edit_intent(user_text, self.workspace)
-        )
-        read_only_turn = (
-            self.ask_mode or user_read_only_intent(user_text, self.workspace)
-        ) and not vision_qa_turn
-        tool_free_turn = self.ask_mode or read_only_turn or vision_qa_turn
-        smoke_fixup_turn = user_smoke_fixup_turn(user_text)
-        web_repair_turn = user_web_repair_turn(user_text, self.workspace)
-        scoped_edit_turn = (
-            user_scoped_edit_turn(user_text, self.workspace)
-            and not smoke_fixup_turn
-            and not web_repair_turn
-        )
-        minimal_edit_turn = user_minimal_edit_scope(user_text, self.workspace)
-        contrast_edit_turn = user_contrast_edit_task(user_text, self.workspace)
-        edit_file_scope = parse_user_edit_file_scope(user_text, self.workspace)
-        file_scope_turn = edit_file_scope.active
-        user_content: str | list[dict[str, Any]] = (
-            build_user_content(user_text, image_paths) if image_paths else user_text
-        )
-        if vision_qa_turn and isinstance(user_content, str):
-            user_content = augment_user_text_for_vision_qa(user_content)
-        elif vision_fix_turn and isinstance(user_content, str):
-            user_content = augment_user_text_for_vision_fix(user_content)
-            if file_scope_turn:
-                fs_suf = edit_file_scope_user_suffix(edit_file_scope, user_content)
-                if fs_suf:
-                    user_content = user_content.rstrip() + fs_suf
-            else:
-                scope = turn_scope_user_suffix(user_text, self.workspace)
-                if scope and scope.strip() not in user_content:
-                    user_content = user_content.rstrip() + scope
-        elif file_scope_turn and isinstance(user_content, str):
-            fs_suf = edit_file_scope_user_suffix(edit_file_scope, user_content)
-            if fs_suf:
-                user_content = user_content.rstrip() + fs_suf
-        elif read_only_turn and not self.ask_mode and isinstance(user_content, str):
-            user_content = augment_user_text_for_read_turn(user_content)
-        elif web_repair_turn and isinstance(user_content, str):
-            suffix = web_repair_user_suffix(user_content)
-            if suffix:
-                user_content = user_content.rstrip() + suffix
-        elif scoped_edit_turn and isinstance(user_content, str):
-            scope = turn_scope_user_suffix(user_text, self.workspace)
-            if scope and scope.strip() not in user_content:
-                user_content = user_content.rstrip() + scope
+        if turn.model_error:
+            return AgentRunResult(False, error=turn.model_error)
+        self.model_id = turn.model_id
+        self.last_turn_mode = turn.mode_report
+        user_text = turn.user_text
+        image_paths = turn.image_paths
+        user_content = turn.user_content
+        edit_file_scope = turn.edit_file_scope
+        modes = turn.modes
+        vision_qa_turn = modes.vision_qa_turn
+        vision_fix_turn = modes.vision_fix_turn
+        read_only_turn = modes.read_only_turn
+        tool_free_turn = modes.tool_free_turn
+        smoke_fixup_turn = modes.smoke_fixup_turn
+        web_repair_turn = modes.web_repair_turn
+        scoped_edit_turn = modes.scoped_edit_turn
+        minimal_edit_turn = modes.minimal_edit_turn
+        contrast_edit_turn = modes.contrast_edit_turn
+        file_scope_turn = modes.file_scope_turn
+        tools = turn.tools
+        effective_perm = turn.effective_perm
+        ctx = turn.tool_context
         self.messages.append({"role": "user", "content": user_content})
         self._turn_messages_backup = copy.deepcopy(self.messages)
         if image_paths:
             ui.status(f"Sent {len(image_paths)} image(s) with your message.")
         self.trim_messages(ui)
-        include_smoke = (
-            user_wants_smoke_driven_fixes(user_text)
-            and not vision_fix_turn
-            and not file_scope_turn
-            and not contrast_edit_turn
-        )
-        tools = (
-            None
-            if vision_qa_turn
-            else openai_tool_schemas(
-                ask_only=read_only_turn,
-                include_web_smoke=include_smoke,
-            )
-        )
-        effective_perm = (
-            PermissionMode.READ_ONLY if read_only_turn else self.permission
-        )
-        ctx = ToolContext(
-            workspace=self.workspace,
-            permission=effective_perm,
-            backups=self.backups,
-            ask_only=read_only_turn,
-        )
-        if self.ask_mode:
-            ui.activity_note("Ask mode — read-only tools (use /act to edit)")
-        elif vision_qa_turn:
-            ui.activity_note("Image Q&A — answer from vision summary (no project scan)")
-        elif vision_fix_turn:
-            ui.activity_note(
-                "Screenshot bug reference — fix in code using the vision summary"
-            )
-        elif read_only_turn:
-            ui.activity_note(
-                "Read/explain request — no file edits this turn (ask for a change to edit)"
-            )
-        elif smoke_fixup_turn:
-            ui.activity_note(
-                "Smoke-fix pass — fix only run_web_smoke failures (contrast/theme/toggle)"
-            )
-        elif file_scope_turn:
-            ui.activity_note(
-                f"File scope — writes limited ({edit_file_scope.summary})"
-            )
-        elif web_repair_turn:
-            ui.activity_note(
-                "Web repair — read → patch → validate; smoke deferred unless you asked for QA"
-            )
-        elif minimal_edit_turn:
-            ui.activity_note(
-                "Minimal change — stop after the edit succeeds; no extra fixes this turn"
-            )
-        elif contrast_edit_turn:
-            ui.activity_note(
-                "Surgical visual edit — scoped colors/contrast; mid-turn smoke off"
-            )
-        elif scoped_edit_turn:
-            ui.activity_note(
-                "Task scope — run_web_smoke off until you ask for browser/QA/contrast/theme"
-            )
         final_text = ""
         auto_continues = 0
         syntax_gate_ct = SyntaxGateCounters()
@@ -732,20 +601,7 @@ class AgentSession:
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
-        if smoke_fixup_turn:
-            max_iters = config.MAX_SMOKE_FIX_ITERATIONS
-        elif web_repair_turn:
-            max_iters = config.MAX_WEB_REPAIR_ITERATIONS
-        elif contrast_edit_turn:
-            max_iters = config.MAX_CONTRAST_EDIT_ITERATIONS
-        elif minimal_edit_turn:
-            max_iters = config.MAX_MINIMAL_EDIT_ITERATIONS
-        elif vision_qa_turn:
-            max_iters = min(6, config.MAX_READ_TURN_ITERATIONS)
-        elif read_only_turn:
-            max_iters = config.MAX_READ_TURN_ITERATIONS
-        else:
-            max_iters = config.MAX_AGENT_ITERATIONS
+        max_iters = turn.mode_report.max_iterations
 
         ui.begin_turn_activity()
         try:

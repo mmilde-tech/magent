@@ -1,0 +1,246 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
+
+"""Pre-LLM turn setup extracted from execution_loop.run_turn (P1-2)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from config import PermissionMode
+from core import lmstudio
+from core.conversation import (
+    augment_user_text_for_read_turn,
+    augment_user_text_for_vision_fix,
+    augment_user_text_for_vision_qa,
+)
+from core.edit_file_scope import (
+    UserEditFileScope,
+    edit_file_scope_user_suffix,
+    parse_user_edit_file_scope,
+)
+from core.edit_turn_guidance import web_repair_user_suffix
+from core.intent_signals import turn_scope_user_suffix
+from core.turn_mode import (
+    TurnModeReport,
+    TurnModeState,
+    build_turn_mode_report,
+    compute_turn_mode_state,
+    include_web_smoke_tools,
+)
+from core.vision import build_user_content, model_supports_vision
+from core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge_configured
+from core.tool_registry import ToolContext, openai_tool_schemas
+
+if TYPE_CHECKING:
+    from interface.terminal_ui import AgentUI
+    from security.backups import BackupStore
+
+
+@dataclass
+class TurnSetupResult:
+    model_id: str
+    user_text: str
+    image_paths: list[Path]
+    user_content: str | list[dict[str, Any]]
+    modes: TurnModeState
+    mode_report: TurnModeReport
+    edit_file_scope: UserEditFileScope
+    tools: list[dict[str, Any]] | None
+    effective_perm: PermissionMode
+    tool_context: ToolContext
+    vision_bridged: bool
+    use_vision: bool
+    model_error: str | None = None
+
+
+def resolve_inline_images(
+    workspace: Path,
+    user_text: str,
+    image_paths: list[Path],
+    ui: AgentUI,
+) -> tuple[str, list[Path]]:
+    from core.image_ref_paths import (
+        augment_user_text_with_image_markers,
+        resolve_user_image_paths,
+    )
+
+    paths = list(image_paths)
+    inline_paths, path_errors = resolve_user_image_paths(
+        workspace, user_text, linked_paths=paths
+    )
+    for msg in path_errors:
+        ui.error(f"Image path: {msg}")
+    if inline_paths:
+        seen = {p.resolve() for p in paths}
+        for p in inline_paths:
+            if p.resolve() not in seen:
+                paths.append(p)
+                seen.add(p.resolve())
+        user_text = augment_user_text_with_image_markers(user_text, inline_paths)
+        ui.status(
+            f"Loaded {len(inline_paths)} image(s) from your message "
+            f"(vision bridge → VLM on :8081)."
+        )
+    return user_text, paths
+
+
+def ensure_agent_model(model_id: str, ui: AgentUI) -> tuple[str, str | None]:
+    """Reconcile model id and ensure loaded. Returns (model_id, error)."""
+    resolved_id, sync_note = lmstudio.reconcile_model_choice(model_id)
+    if sync_note:
+        ui.status(sync_note)
+    try:
+        lmstudio.ensure_model_loaded(resolved_id)
+    except Exception as exc:
+        return resolved_id, str(exc)
+    return resolved_id, None
+
+
+def apply_vision_bridge_if_needed(
+    user_text: str,
+    image_paths: list[Path],
+    model_id: str,
+    trim_messages_cb: Any,
+    ui: AgentUI,
+) -> tuple[str, list[Path], bool, bool]:
+    """Returns user_text, image_paths, use_vision, vision_bridged."""
+    vision_meta = lmstudio.llm_detail(model_id)
+    use_vision = bool(image_paths) and model_supports_vision(
+        model_id,
+        kind=vision_meta.kind if vision_meta else None,
+        capabilities=list(vision_meta.capabilities) if vision_meta else None,
+    )
+    vision_bridged = False
+    if image_paths and not use_vision:
+        if vision_bridge_configured():
+            ui.activity_note("Describing image(s) with vision model for the coder…")
+        user_text, image_paths, v_status, v_err = apply_vision_bridge_for_text_model(
+            user_text, image_paths
+        )
+        if v_err:
+            ui.error(f"Vision bridge: {v_err[:220]}")
+        if v_status:
+            ui.status(v_status)
+            vision_bridged = True
+            trim_messages_cb(ui)
+            ui.activity_note(
+                "Vision summary added — context trimmed before coder step "
+                "(use /clear if the next LLM call still fails)."
+            )
+    return user_text, image_paths, use_vision, vision_bridged
+
+
+def build_user_message_content(
+    user_text: str,
+    image_paths: list[Path],
+    state: TurnModeState,
+    edit_file_scope: UserEditFileScope,
+    workspace: Path,
+    *,
+    ask_mode: bool,
+) -> str | list[dict[str, Any]]:
+    user_content: str | list[dict[str, Any]] = (
+        build_user_content(user_text, image_paths) if image_paths else user_text
+    )
+    if state.vision_qa_turn and isinstance(user_content, str):
+        user_content = augment_user_text_for_vision_qa(user_content)
+    elif state.vision_fix_turn and isinstance(user_content, str):
+        user_content = augment_user_text_for_vision_fix(user_content)
+        if edit_file_scope.active:
+            fs_suf = edit_file_scope_user_suffix(edit_file_scope, user_content)
+            if fs_suf:
+                user_content = user_content.rstrip() + fs_suf
+        else:
+            scope = turn_scope_user_suffix(user_text, workspace)
+            if scope and scope.strip() not in user_content:
+                user_content = user_content.rstrip() + scope
+    elif edit_file_scope.active and isinstance(user_content, str):
+        fs_suf = edit_file_scope_user_suffix(edit_file_scope, user_content)
+        if fs_suf:
+            user_content = user_content.rstrip() + fs_suf
+    elif state.read_only_turn and not ask_mode and isinstance(user_content, str):
+        user_content = augment_user_text_for_read_turn(user_content)
+    elif state.web_repair_turn and isinstance(user_content, str):
+        suffix = web_repair_user_suffix(user_content)
+        if suffix:
+            user_content = user_content.rstrip() + suffix
+    elif state.scoped_edit_turn and isinstance(user_content, str):
+        scope = turn_scope_user_suffix(user_text, workspace)
+        if scope and scope.strip() not in user_content:
+            user_content = user_content.rstrip() + scope
+    return user_content
+
+
+def setup_turn(
+    *,
+    workspace: Path,
+    user_text: str,
+    image_paths: list[Path],
+    model_id: str,
+    permission: PermissionMode,
+    ask_mode: bool,
+    backups: BackupStore,
+    ui: AgentUI,
+    trim_messages_cb: Any,
+) -> TurnSetupResult:
+    user_text, image_paths = resolve_inline_images(workspace, user_text, image_paths, ui)
+    model_id, model_error = ensure_agent_model(model_id, ui)
+    user_text, image_paths, use_vision, vision_bridged = apply_vision_bridge_if_needed(
+        user_text, image_paths, model_id, trim_messages_cb, ui
+    )
+    edit_file_scope = parse_user_edit_file_scope(user_text, workspace)
+    modes = compute_turn_mode_state(
+        user_text,
+        workspace,
+        ask_mode=ask_mode,
+        vision_bridged=vision_bridged,
+        file_scope_active=edit_file_scope.active,
+    )
+    mode_report = build_turn_mode_report(
+        user_text,
+        modes,
+        ask_mode=ask_mode,
+        file_scope_summary=edit_file_scope.summary if edit_file_scope.active else "",
+    )
+    user_content = build_user_message_content(
+        user_text, image_paths, modes, edit_file_scope, workspace, ask_mode=ask_mode
+    )
+    smoke_tools = include_web_smoke_tools(user_text, modes)
+    tools = (
+        None
+        if modes.vision_qa_turn
+        else openai_tool_schemas(
+            ask_only=modes.read_only_turn,
+            include_web_smoke=smoke_tools,
+        )
+    )
+    effective_perm = PermissionMode.READ_ONLY if modes.read_only_turn else permission
+    tool_context = ToolContext(
+        workspace=workspace,
+        permission=effective_perm,
+        backups=backups,
+        ask_only=modes.read_only_turn,
+    )
+    note = mode_report.activity_note
+    if note:
+        ui.activity_note(note)
+    return TurnSetupResult(
+        model_id=model_id,
+        user_text=user_text,
+        image_paths=image_paths,
+        user_content=user_content,
+        modes=modes,
+        mode_report=mode_report,
+        edit_file_scope=edit_file_scope,
+        tools=tools,
+        effective_perm=effective_perm,
+        tool_context=tool_context,
+        vision_bridged=vision_bridged,
+        use_vision=use_vision,
+        model_error=model_error,
+    )

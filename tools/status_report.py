@@ -11,6 +11,7 @@ from pathlib import Path
 
 import config
 from core.turn_completion import TurnTrustReport
+from core.turn_mode import TurnModeReport
 from core.vision import model_supports_vision
 from memory.project_rules import RULE_CANDIDATES
 
@@ -64,3 +65,11 @@ def last_turn_lines(trust: TurnTrustReport | None) -> list[str]:
     if not trust:
         return ["Last completed turn: (none yet this session)"]
     return ["Last completed turn gates:"] + [f"  {ln}" for ln in trust.as_completion_lines()]
+
+
+def last_turn_mode_lines(mode: TurnModeReport | None) -> list[str]:
+    if not mode:
+        return []
+    return ["Last turn mode (from latest prompt):"] + [
+        f"  {ln}" for ln in mode.status_lines()
+    ]
