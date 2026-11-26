@@ -16,6 +16,8 @@ DOC_PATHS = [
     "docs/QUICKSTART.md",
     "README.md",
     "docs/TRUST_AND_VERIFICATION.md",
+    "docs/SHELL_SAFETY.md",
+    "docs/STABILIZATION.md",
 ]
 
 

@@ -445,7 +445,7 @@ class TextualAgentUI:
         d = FG_DIM
         self._write(
             f"\n[bold {LABEL_AGENT}]Commands[/] [{d}](type at the prompt)[/]\n\n"
-            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/smoke[/]  [{c}]/smokefix[/]  [{c}]/verify[/]  [{c}]/status[/]  "
+            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/server[/]  [{c}]/smoke[/]  [{c}]/smokefix[/]  [{c}]/verify[/]  [{c}]/status[/]  "
             f"[{c}]/settings[/]  "
             f"[{c}]/plan[/]  [{c}]/ask[/]  [{c}]/act[/]  "
             f"[{c}]/attach[/]  [{c}]/model[/]  [{c}]/workspace[/]  [{c}]/permissions[/]\n"

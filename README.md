@@ -89,13 +89,15 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
 - **Context trim** — shrinks old tool output; sizes limit from server context when possible; warns in status when full
 - **Backups log** — file backups + `backups/…/changes.jsonl` so `/history` works after restart; **`/undo`** reverts the last turn
-- **FULL shell** — confirm each new command (allow once → skip repeats this session); see [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
+- **FULL shell** — confirm each new command (allow once → skip repeats this session); Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
+- **Mid-session llama recovery** — **`/server`** / **`/server restart`** when coder **:8080** dies; one automatic recover on connection errors; **`/new`** clears chat only — see [docs/LLAMA_SERVER.md](docs/LLAMA_SERVER.md)
+- **Runtime data** — mAgent install state under **`magent/.local-agent/`** (sessions, backups, logs, llama logs); workspace still uses **`<project>/.local-agent/`** for project memory — `scripts/clean_dev_state.ps1` for legacy clutter at repo root
 
 Sessions, backups, git tools — type `/help` in the app.
 
 ## Sessions, save, and restart
 
-Session files live in **`magent/sessions/<id>.json`** (inside the mAgent install, not your project). They store the **model conversation** (messages, tools), workspace path, model, and permission.
+Session files live in **`magent/.local-agent/sessions/<id>.json`** (mAgent install, not your project). Override with `MAGENT_STATE_DIR`. They store the **model conversation** (messages, tools), workspace path, model, and permission. File-edit backups and audit logs are under the same state dir (not your project tree).
 
 **When it saves:** after each **finished** agent turn, and when you **`/exit`** or **`Ctrl+Q`**. There is no `/save` command — quit cleanly if you want the latest chat on disk.
 
@@ -137,7 +139,7 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
-**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`.
+**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`).
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 
@@ -179,8 +181,10 @@ security/                 # Workspace guard, confirms, diff_format
 memory/                   # Sessions + project memory
 docs/TRUST_AND_VERIFICATION.md  # Trust roadmap (Phases A–E)
 docs/ROADMAP.md                 # Feature tiers + what's done / next
+docs/STABILIZATION.md           # P0–P5 program + local hygiene
 docs/RELIABLE_STATIC_WEB.md     # Static HTML/CSS/JS on small GPU
 docs/LLAMA_SERVER.md            # Primary setup: llama + optional dual VLM
+docs/SHELL_SAFETY.md            # FULL shell, Allow vs exit code, Windows PowerShell
 docs/MAGENT_KIT.md              # Portable kit layout + bootstrap scripts
 kit/                            # setup-kit.ps1, bootstrap-llama.ps1, Launch-Magent.cmd
 ```

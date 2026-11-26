@@ -201,6 +201,46 @@ def ensure_all_running(status_cb: Callable[[str], None] | None = None) -> str | 
     return _ensure_servers(status_cb, include_vision=True)
 
 
+def recover_all_running(
+    status_cb: Callable[[str], None] | None = None,
+    *,
+    force: bool = False,
+) -> str | None:
+    """Restart or start llama-server mid-session after a crash (also used by ``/server``)."""
+    global _proc, _vision_proc
+    if not config.LLAMA_SERVER_ENABLED:
+        return (
+            f"{config.MODEL_SERVER_NAME} auto-start is off — start it manually "
+            f"({config.LM_STUDIO_HOST}) or set MAGENT_LLAMA_SERVER."
+        )
+    if force:
+        stop_all()
+        return ensure_all_running(status_cb)
+
+    coder_health = _health_status(config.LM_STUDIO_HOST)
+    vision_ok = _vision_ready()
+    if coder_health == 200 and vision_ok:
+        return None
+
+    if _proc is not None and _proc.poll() is not None:
+        _proc = None
+    if coder_health != 200 and _proc is not None:
+        if coder_health is None or (coder_health != 503):
+            stop()
+
+    if _vision_proc is not None and _vision_proc.poll() is not None:
+        _vision_proc = None
+    if (
+        config.VISION_LLAMA_ENABLED
+        and not _vision_ready()
+        and _vision_proc is not None
+        and _health_status(config.VISION_LM_HOST) is None
+    ):
+        stop_vision()
+
+    return ensure_all_running(status_cb)
+
+
 def _ensure_servers(
     status_cb: Callable[[str], None] | None,
     *,

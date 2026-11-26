@@ -14,6 +14,12 @@ On Windows without PowerShell 7, mAgent rewrites `&&` to `;` for common model mi
 
 Set `MAGENT_SHELL_CONFIRM_EVERY=0` in the environment to disable per-command confirm (risky installs still prompt).
 
+## Windows notes
+
+- **`run_terminal` cwd** is already the workspace root; leading `cd` is usually unnecessary.
+- **`grep` / `sed` / `awk`** may be missing — the model should use **`search_in_files`** or `Select-String`.
+- Activity log distinguishes **Shell not executed** (denied) vs **Shell ran (Allow) but failed** (exit code).
+
 ## Limits
 
 Models can obfuscate commands (`python -c`, aliases, scripts). Treat FULL mode like running commands yourself.

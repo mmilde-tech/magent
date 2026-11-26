@@ -86,6 +86,9 @@
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/LLAMA_SERVER.md">LLAMA_SERVER</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/QUICKSTART.md">QUICKSTART</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="README.md">README</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/STABILIZATION.md">STABILIZATION</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/SHELL_SAFETY.md">SHELL_SAFETY</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
       </div>
     </nav>
 
@@ -148,7 +151,7 @@ magent</pre></div>
       <li>Describe what you want in plain language, or use <code>/help</code> for slash commands.</li>
       <li>Quit <b>Ctrl+Shift+Q</b> — llama-server stops and frees memory.</li>
     </ol>
-    <p class="muted">Keys: <b>F2</b> / <code>/attach</code> screenshot · <b>F3</b> sidebar · <code>/permissions</code> for shell · <code>/workspace path</code> to switch project.</p>
+    <p class="muted">Keys: <b>F2</b> / <code>/attach</code> screenshot · <b>F3</b> sidebar · <code>/permissions</code> for shell · <code>/workspace path</code> to switch project. If the model stops answering: <code>/doctor</code> then <code>/server</code> (does not require quitting mAgent).</p>
   </section>
 
   <section class="card" id="screenshots">
@@ -171,6 +174,8 @@ magent</pre></div>
       <a href="#doc" class="doc-link" data-doc="docs/QUICKSTART.md">QUICKSTART</a>
       <a href="#doc" class="doc-link" data-doc="README.md">README</a>
       <a href="#doc" class="doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
+      <a href="#doc" class="doc-link" data-doc="docs/STABILIZATION.md">Reliability updates</a>
+      <a href="#doc" class="doc-link" data-doc="docs/SHELL_SAFETY.md">Shell safety</a>
     </div>
 
     <details class="more" id="llama-setup">
@@ -218,7 +223,8 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
           <tr><td>Out of memory while loading</td><td>Smaller coder model · close LM Studio · see <code>MAGENT_LLAMA_ARGS</code> in LLAMA_SERVER.md</td></tr>
           <tr><td>Model chats but never edits files</td><td>Use Qwen Coder + llama-server, not generic chat models · <code>/doctor</code> tool smoke</td></tr>
           <tr><td>Shell blocked</td><td><code>/permissions</code> → <b>full</b></td></tr>
-          <tr><td>Cannot reach server</td><td><code>/serverlog</code> · coder <code>:8080</code> · vision <code>:8081</code></td></tr>
+          <tr><td>Cannot reach server / offline after long turn</td><td><code>/doctor</code> · <code>/server</code> or <code>/server restart</code> · <code>/serverlog</code> · coder <code>:8080</code> · vision <code>:8081</code></td></tr>
+          <tr><td>Shell failed after Allow</td><td>Usually exit code ≠ 0 (PowerShell syntax) — see <code>docs/SHELL_SAFETY.md</code></td></tr>
         </table></div>
       </div>
     </details>
@@ -226,9 +232,9 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     <details class="more" id="commands">
       <summary>Slash commands &amp; permissions</summary>
       <div class="details-body">
-        <p><code>/help</code> · <code>/doctor</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
+        <p><code>/help</code> · <code>/doctor</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
         <p><b>Permissions:</b> read_only → edit (default) → full (PowerShell in workspace, with confirmations).</p>
-        <p>Sessions in <code>magent\sessions\</code> · resume with <code>--resume ID</code> · file backups in <code>backups\</code>.</p>
+        <p>Sessions + backups under <code>magent\.local-agent\</code> (<code>sessions\</code>, <code>backups\</code>, logs) · resume with <code>--resume ID</code>. Project memory stays in <code>&lt;your-project&gt;\.local-agent\</code>.</p>
       </div>
     </details>
 
@@ -435,7 +441,12 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     "QUICKSTART.md": "docs/QUICKSTART.md",
     "README.md": "README.md",
     "TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
+    "STABILIZATION.md": "docs/STABILIZATION.md",
+    "SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
     "docs/MAGENT_KIT.md": "docs/MAGENT_KIT.md",
+    "docs/STABILIZATION.md": "docs/STABILIZATION.md",
+    "docs/SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
+    "docs/TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
     "docs/LLAMA_SERVER.md": "docs/LLAMA_SERVER.md",
     "docs/QUICKSTART.md": "docs/QUICKSTART.md",
     "SETUP_GUIDE.html": null

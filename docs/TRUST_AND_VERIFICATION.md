@@ -71,6 +71,15 @@ Runs before language-specific rules:
 - **`/status`** prints **Syntax toolchain** lines.
 - When validation needs Node/tsc and they are missing, `validate_syntax` returns **`valid: null`** plus `toolchain` hints (not silent success).
 
+### Web coherence bundle (`[WEB]` in syntax gate)
+
+When touched paths include static **HTML/CSS/JS**, the gate runs **`tools/web_coherence.py`** (linked assets, theme CSS, JS/HTML id wiring, duplicate closing tags, etc.).
+
+- **Duplicate `<script src>`** — flags only when the **same** script URL appears twice on a page. Different files (e.g. CDN Chart.js + local `js/app.js`) are allowed.
+- Linked missing `.css`/`.js` from HTML may surface as warnings on write and as gate failures when relevant paths are edited.
+
+See also [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) for static-site smoke and prompts.
+
 **React/TS note:** If the workspace has `tsconfig.json`, edits to `.ts`/`.tsx` run **project** `tsc --noEmit` (whole project must typecheck). For small standalone files without tsconfig, single-file `tsc` or `esbuild` is used.
 
 `verify_file` only checks existence/size—not syntax.
@@ -131,7 +140,7 @@ After each successful `write_file` / `edit_file`:
 
 | Habit | Why |
 |--------|-----|
-| `/clear` after milestones | Less drift; model re-reads system rules; faster after large `read_file`. |
+| `/clear` after milestones | Less drift; model re-reads system rules; faster after large `read_file`. Does **not** restart llama-server — use **`/server`** if `/doctor` shows offline. |
 | EDIT vs FULL | Default EDIT; use FULL when npm/tsc/eslint must run. |
 | PLAN then ACT | Multi-file React work stays structured. |
 | Install Node + `typescript` in project | Required for `.js` and React `.ts`/`.tsx` checks. |

@@ -47,7 +47,7 @@ class OverlayCollectUI(AgentUI):
         d = FG_DIM
         self._add(
             f"[bold {LABEL_AGENT}]Commands[/] [{d}](type at the prompt)[/]\n\n"
-            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/smoke[/]  [{c}]/smokefix[/]  [{c}]/verify[/]  [{c}]/status[/]  "
+            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/server[/]  [{c}]/smoke[/]  [{c}]/smokefix[/]  [{c}]/verify[/]  [{c}]/status[/]  "
             f"[{c}]/plan[/]  [{c}]/ask[/]  [{c}]/act[/]  "
             f"[{c}]/attach[/]  [{c}]/model[/]  [{c}]/workspace[/]  [{c}]/permissions[/]\n"
             f"[{c}]/clear[/]  [{c}]/new[/]  [{c}]/sessions[/]  [{c}]/resume[/]  "

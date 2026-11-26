@@ -109,6 +109,8 @@ Then **close every PowerShell window** and open a new one. Windows only gives ne
    - **Reading prompt 45% (3.1k/6.9k tok)** — the model is reading your task and the project context (like "Processing prompt" in LM Studio).
    - **~120 out · 9.5 tok/s** — the model is writing its answer.
    - When it finishes, a line like `llama-server — 312 tok · 41.0s · 9.4 tok/s · TTFT 8.2s · prompt 180 tok/s` shows the exact speeds.
+   - Type **`/doctor`** anytime — **online/offline** for coder **:8080**.
+   - Type **`/server`** if the coder dies mid-session (no need to quit mAgent). **`/server restart`** forces a full restart.
    - Type **`/serverlog`** (or `/serverlog 80`) to see the server's own log, even while the model is busy.
 6. Quit with **Ctrl+Shift+Q** (or `/exit`). The model stops too and your memory is free again. Closing the window with the **X** also stops it.
 
@@ -126,6 +128,7 @@ That is all — no LM Studio, no second window.
 | It starts, but answers are very slow | Normal for the first answer. If it stays slow, see "Make it faster" below. |
 | Still uses the old model from LM Studio | You did not open a **new** window after Step 4. Close all PowerShell windows and try again. |
 | Want to read the full server log | Open `.local-agent\llama-server.log` inside the mAgent folder, or type `/serverlog` in mAgent. |
+| `/doctor` shows **offline** after a long turn or `/new` | The coder on `:8080` crashed; `/new` only clears chat. Type **`/server`** (or **`/server restart`**) without quitting mAgent, wait for **online**, then resend. |
 
 ### Make it faster or use less memory
 

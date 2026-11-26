@@ -52,6 +52,7 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 | **Stability batch (smoke)** | Contrast audit alpha fix, smoke autofix, `/smokefix`, stale smoke context collapse, step bonus at turn cap |
 | **Edit/fix stability** | Web repair turn, read-before-edit auto-peek, re-read loop guard, shell activity log, smoke deferred on fix turns |
 | **User file scope** | `core/edit_file_scope.py` — css/js/html only, named paths, forbid types; tool gate + prompts |
+| **Reliability Nov 2026** | Default `STATE_DIR` → `.local-agent/`, `clean_dev_state.ps1`, `/server` + auto-recover, Windows shell hints, web duplicate-script fix — [STABILIZATION.md](STABILIZATION.md) |
 
 ## Next (planned)
 

@@ -283,6 +283,27 @@ def handle_slash_command(
         run_smoke_fixup_command(session, ui)
         return CommandResult(True)
 
+    if cmd == "/server":
+        from core import llama_server, lmstudio
+
+        from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
+
+        force = bool(args and args[0].lower() in ("restart", "hard", "force"))
+        if force:
+            ui.status(f"Restarting {MODEL_SERVER_NAME} (force)…")
+        else:
+            ui.status(f"Recovering {MODEL_SERVER_NAME}…")
+        err = llama_server.recover_all_running(ui.status, force=force)
+        online = lmstudio.is_reachable()
+        ui.status(f"{MODEL_SERVER_NAME}: {'online' if online else 'offline'} ({LM_STUDIO_HOST})")
+        if err:
+            ui.error(err)
+        elif online:
+            ui.status("Model server ready — resend your last prompt.")
+        else:
+            ui.status("Still offline — try /serverlog or `/server restart`.")
+        return CommandResult(True)
+
     if cmd == "/serverlog":
         from core import llama_server
 

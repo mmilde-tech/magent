@@ -83,6 +83,36 @@ class LlamaServerStartTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--port") + 1], "8080")
         self.assertIn("--jinja", cmd)
 
+    def test_recover_reuses_when_already_online(self) -> None:
+        with patch.object(llama_server, "_health_status", return_value=200), patch(
+            "subprocess.Popen"
+        ) as popen:
+            self.assertIsNone(llama_server.recover_all_running(lambda _m: None))
+        popen.assert_not_called()
+
+    def test_recover_restarts_when_child_alive_but_offline(self) -> None:
+        proc = MagicMock()
+        proc.poll.return_value = None
+        llama_server._proc = proc
+
+        def health_for(host: str | None = None) -> int | None:
+            _ = host
+            health_for.n = getattr(health_for, "n", 0) + 1
+            if health_for.n < 6:
+                return None
+            if health_for.n == 6:
+                return 503
+            return 200
+
+        new_proc = MagicMock()
+        new_proc.poll.return_value = None
+        with patch.object(llama_server, "_health_status", side_effect=health_for), patch(
+            "subprocess.Popen", return_value=new_proc
+        ) as popen, patch.object(llama_server, "stop") as stop:
+            self.assertIsNone(llama_server.recover_all_running(lambda _m: None))
+        stop.assert_called_once()
+        popen.assert_called_once()
+
     def test_server_crash_returns_log_tail(self) -> None:
         proc = MagicMock()
         proc.poll.return_value = 1

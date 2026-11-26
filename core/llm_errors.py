@@ -23,9 +23,9 @@ def friendly_llm_error(err: str | None) -> str | None:
         if LLAMA_SERVER_ENABLED:
             return (
                 "Connection error talking to llama-server. "
-                "Often the GPU is busy (coder + vision loading), the server restarted, "
-                "or the prompt is too large after a vision summary — try /clear, wait a few "
-                "seconds, and send again; check /serverlog if it keeps failing."
+                "The coder process may have crashed mid-session (/new does not restart it). "
+                "Try /server (or /server restart), wait for 'online', then resend; "
+                "/serverlog for OOM; /clear only shrinks context."
             )
         return (
             f"Connection error talking to {MODEL_SERVER_NAME}. "

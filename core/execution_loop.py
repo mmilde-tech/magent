@@ -779,6 +779,32 @@ class AgentSession:
                             on_live=_on_live,
                             should_cancel=self.cancel_event.is_set,
                         )
+                    if (
+                        llm_err
+                        and config.LLAMA_SERVER_ENABLED
+                        and "connection" in llm_err.lower()
+                        and not lmstudio.is_reachable()
+                    ):
+                        from core import llama_server
+
+                        ui.activity_note(
+                            "Coder server offline — auto-recovering once (/server)…"
+                        )
+                        rec_err = llama_server.recover_all_running(
+                            lambda m: ui.activity_note(m)
+                        )
+                        if rec_err and not lmstudio.is_reachable():
+                            ui.activity_note(rec_err[:280])
+                        if lmstudio.is_reachable():
+                            message, llm_err, llm_progress = complete_chat(
+                                self.client,
+                                model=self.model_id,
+                                messages=self.messages,
+                                tools=tools,
+                                stream=False,
+                                on_live=_on_live,
+                                should_cancel=self.cancel_event.is_set,
+                            )
                     if not llm_err and message is not None:
                         self._note_llm_usage(ui, llm_progress)
                     if self.cancel_event.is_set() or llm_err == "Cancelled":
