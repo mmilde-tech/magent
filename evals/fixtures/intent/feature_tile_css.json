@@ -1,0 +1,11 @@
+{
+  "id": "feature_tile_css",
+  "prompt": "tweak .feature-tile foreground in scss/theme.scss",
+  "expect": {
+    "primary_mode": "surgical_visual",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "contrast_edit_turn": true
+    }
+  }
+}

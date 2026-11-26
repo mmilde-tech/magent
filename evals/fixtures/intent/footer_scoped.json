@@ -1,0 +1,12 @@
+{
+  "id": "footer_scoped",
+  "prompt": "add a footer to index.html only — no global style changes",
+  "workspace": "static_web",
+  "expect": {
+    "primary_mode": "scoped_edit",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "scoped_edit_turn": true
+    }
+  }
+}

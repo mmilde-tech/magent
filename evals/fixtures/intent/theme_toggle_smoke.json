@@ -1,0 +1,9 @@
+{
+  "id": "theme_toggle_smoke",
+  "prompt": "fix theme toggle contrast in dark mode",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": true,
+    "smoke_driven_fixes": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "id": "python_utils_edit",
+  "prompt": "refactor helpers.py extract_duplicates for clarity",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": false
+  }
+}

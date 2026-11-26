@@ -8,7 +8,7 @@ from evals.intent_eval import FIXTURES_DIR, load_intent_fixtures, run_intent_fix
 class IntentFixtureEvalTests(unittest.TestCase):
     def test_all_fixtures_pass(self) -> None:
         fixtures = load_intent_fixtures()
-        self.assertGreaterEqual(len(fixtures), 8, "expected intent fixture catalog")
+        self.assertGreaterEqual(len(fixtures), 20, "expected ~20 intent fixtures")
         failures: list[str] = []
         for fx in fixtures:
             fid = fx.get("id") or fx.get("_path", "?")

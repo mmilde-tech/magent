@@ -1,0 +1,12 @@
+{
+  "id": "default_edit",
+  "prompt": "rename local variable foo to bar in lib.py",
+  "expect": {
+    "primary_mode": "scoped_edit",
+    "include_web_smoke_tools": false,
+    "smoke_driven_fixes": false,
+    "flags": {
+      "scoped_edit_turn": true
+    }
+  }
+}

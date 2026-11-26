@@ -1,0 +1,9 @@
+{
+  "id": "wcag_audit",
+  "prompt": "run wcag accessibility audit on the login form",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": true,
+    "smoke_driven_fixes": true
+  }
+}

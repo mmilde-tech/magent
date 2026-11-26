@@ -1,0 +1,13 @@
+{
+  "id": "vision_qa_bridged",
+  "prompt": "what text appears in the screenshot header?",
+  "context": { "vision_bridged": true },
+  "expect": {
+    "primary_mode": "vision_qa",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "vision_qa_turn": true,
+      "read_only_turn": false
+    }
+  }
+}

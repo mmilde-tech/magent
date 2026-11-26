@@ -1,0 +1,9 @@
+{
+  "id": "browser_check",
+  "prompt": "browser check after you fix the nav underline",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": true,
+    "smoke_driven_fixes": true
+  }
+}

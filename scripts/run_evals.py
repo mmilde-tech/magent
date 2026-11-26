@@ -20,6 +20,14 @@ if str(ROOT) not in sys.path:
 from evals.registry import DEFAULT_SUITE, SUITES
 
 
+def intent_fixture_report() -> tuple[int, int]:
+    from evals.intent_eval import load_intent_fixtures, run_intent_fixture
+
+    fixtures = load_intent_fixtures()
+    passed = sum(1 for fx in fixtures if not run_intent_fixture(fx))
+    return passed, len(fixtures)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run mAgent eval regression suites")
     parser.add_argument(
@@ -34,7 +42,17 @@ def main() -> int:
         action="store_true",
         help="List suites and exit",
     )
+    parser.add_argument(
+        "--intent-report",
+        action="store_true",
+        help="Print intent JSON fixture pass rate (evals/fixtures/intent)",
+    )
     args = parser.parse_args()
+    if args.intent_report:
+        passed, total = intent_fixture_report()
+        pct = (100.0 * passed / total) if total else 0.0
+        print(f"Intent fixtures: {passed}/{total} passed ({pct:.0f}%)")
+        return 0 if passed == total else 1
     if args.list:
         for name, paths in sorted(SUITES.items()):
             print(f"{name} ({len(paths)} modules)")
