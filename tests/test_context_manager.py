@@ -20,7 +20,37 @@ class ContextManagerTests(unittest.TestCase):
         out = trim_context(messages, max_chars=2000)
         self.assertEqual(out[0]["role"], "system")
         self.assertTrue(any(m.get("content") == "u2" for m in out))
-        self.assertTrue(any(m.get("content") == "u1" for m in out))
+
+    def test_pins_latest_user_message_when_trimming(self) -> None:
+        """P0-1: long multi-turn sessions must keep the current user task, not the first."""
+        messages = [{"role": "system", "content": "sys"}]
+        for turn in ("task-one", "task-two", "task-three-fix-cards"):
+            messages.append({"role": "user", "content": turn})
+            for i in range(6):
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "id": f"{turn}-{i}",
+                                "type": "function",
+                                "function": {"name": "read_file", "arguments": "{}"},
+                            }
+                        ],
+                    }
+                )
+                messages.append(
+                    {
+                        "role": "tool",
+                        "tool_call_id": f"{turn}-{i}",
+                        "content": "payload " * 400,
+                    }
+                )
+        out = trim_context(messages, max_chars=12_000)
+        user_contents = [m["content"] for m in out if m.get("role") == "user"]
+        self.assertIn("task-three-fix-cards", user_contents)
+        self.assertNotIn("task-one", user_contents)
 
     def test_shrinks_tool_before_drop(self) -> None:
         big = "x" * 50_000

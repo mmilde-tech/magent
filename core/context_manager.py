@@ -313,8 +313,9 @@ def _shrink_tool_results(messages: list[dict[str, Any]], max_chars: int) -> list
     return out
 
 
-def _first_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
-    for m in messages:
+def _latest_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Pin the current task — the most recent user message — when trimming history."""
+    for m in reversed(messages):
         if m.get("role") == "user":
             return m
     return None
@@ -325,7 +326,7 @@ def _drop_oldest(messages: list[dict[str, Any]], max_chars: int) -> list[dict[st
         return messages
     system = messages[0] if messages[0].get("role") == "system" else None
     rest = messages[1:] if system else messages[:]
-    pinned = _first_user_turn(rest)
+    pinned = _latest_user_turn(rest)
     if pinned is not None:
         rest = [m for m in rest if m is not pinned]
     head: list[dict[str, Any]] = []
