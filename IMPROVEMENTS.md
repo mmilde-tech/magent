@@ -71,7 +71,8 @@ Current confirmation is regex-on-text and easy to bypass (`rm -r -f`, `find -del
 ### Priority 5 — Missing tools for a "does everything" agent
 
 - [x] `read_file` with `start_line` / `end_line` / `line_numbers`.
-- [ ] `search_in_files` with regex, file glob filter, and case option; plus a `find_files` (glob by name) tool.
+- [x] `search_in_files` regex + ignore_case (P2); `replace_lines`, `run_tests` tools.
+- [ ] `find_files` (glob by name) tool.
 - [ ] `delete_directory` (confirmation required, backed up or moved to a trash folder inside backups).
 - [ ] Agent task list tool (`todo_write` / `todo_read`) so small models keep track of multi-step jobs.
 - [ ] Optional, off by default: web fetch / docs lookup behind a clear config switch (project is offline-first).
