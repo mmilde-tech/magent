@@ -1,0 +1,1 @@
+# mAgent eval catalog — regression suites for scripts/run_evals.py
