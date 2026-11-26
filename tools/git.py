@@ -74,6 +74,37 @@ def tool_git_log(workspace: Path, limit: int = 15, permission: PermissionMode = 
     }
 
 
+def _paths_from_porcelain_z(stdout: str) -> list[str]:
+    """Parse `git status --porcelain=v1 -z` (NUL-separated; handles renames and spaced paths)."""
+    paths: list[str] = []
+    chunks = [c for c in (stdout or "").split("\0") if c]
+    i = 0
+    while i < len(chunks):
+        line = chunks[i]
+        if len(line) < 3 or line[2] != " ":
+            i += 1
+            continue
+        xy = line[:2]
+        path = line[3:].strip()
+        if not path or path.endswith("/"):
+            i += 1
+            continue
+        if xy[0] in "RC":
+            i += 1
+            if i >= len(chunks):
+                break
+            new_path = chunks[i].strip()
+            if path:
+                paths.append(path)
+            if new_path and not new_path.endswith("/"):
+                paths.append(new_path)
+            i += 1
+            continue
+        paths.append(path)
+        i += 1
+    return paths
+
+
 def tool_git_commit(workspace: Path, message: str, permission: PermissionMode) -> dict:
     if not can_write(permission):
         return {"success": False, "error": "Commit denied in read-only mode."}
@@ -81,22 +112,18 @@ def tool_git_commit(workspace: Path, message: str, permission: PermissionMode) -
         return {"success": False, "error": "Not a git repository."}
     if not message.strip():
         return {"success": False, "error": "Commit message required."}
-    status = _git(workspace, "status", "--porcelain", "--untracked-files=all")
+    status = _git(
+        workspace,
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--untracked-files=all",
+    )
     if not (status.stdout or "").strip():
         return {"success": False, "error": "Nothing to commit (clean working tree)."}
     paths: list[str] = []
     skipped_protected: list[str] = []
-    for line in (status.stdout or "").splitlines():
-        line = line.rstrip()
-        if len(line) < 4:
-            continue
-        entry = line[3:].strip()
-        if not entry or entry.endswith("/"):
-            continue
-        if " -> " in entry:
-            entry = entry.split(" -> ", 1)[1].strip()
-        if entry.endswith("/"):
-            continue
+    for entry in _paths_from_porcelain_z(status.stdout or ""):
         if is_protected_workspace_path(entry):
             if entry not in skipped_protected:
                 skipped_protected.append(entry)
@@ -112,7 +139,8 @@ def tool_git_commit(workspace: Path, message: str, permission: PermissionMode) -
                 ),
             }
         return {"success": False, "error": "Nothing to commit (no changed paths)."}
-    add = _git(workspace, "add", "--", *paths[:200])
+    uniq = list(dict.fromkeys(paths))
+    add = _git(workspace, "add", "-A", "--", *uniq[:200])
     if add.returncode != 0:
         return {"success": False, "error": add.stderr or add.stdout or "git add failed"}
     commit = _git(workspace, "commit", "-m", message.strip())
