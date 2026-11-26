@@ -23,6 +23,16 @@ class ImageRefPathsTests(unittest.TestCase):
         found = extract_image_path_strings(text)
         self.assertEqual(found, [r"C:\temp\shot.png"])
 
+    def test_extract_quoted_posix_path(self) -> None:
+        text = 'use "/Users/me/Desktop/ref.png" as reference'
+        found = extract_image_path_strings(text)
+        self.assertEqual(found, ["/Users/me/Desktop/ref.png"])
+
+    def test_extract_tilde_posix_path(self) -> None:
+        text = "see '~/Pictures/shot.webp' please"
+        found = extract_image_path_strings(text)
+        self.assertEqual(found, ["~/Pictures/shot.webp"])
+
     def test_resolve_imports_copy_into_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as ws, tempfile.TemporaryDirectory() as desk:
             workspace = Path(ws)

@@ -18,9 +18,21 @@ _QUOTED_WIN_IMAGE = re.compile(
     re.IGNORECASE,
 )
 
+# Quoted POSIX / macOS / Linux: "/Users/me/shot.png", "~/Desktop/x.webp"
+_QUOTED_POSIX_IMAGE = re.compile(
+    rf'["\']((?:~|/)[^"\']+{_EXT_ALT})["\']',
+    re.IGNORECASE,
+)
+
 # Unquoted C:\path\file.png (no spaces in path)
 _UNQUOTED_WIN_IMAGE = re.compile(
     rf"(?<![\w.])([A-Za-z]:[\\/][^\s\"'<>|]+{_EXT_ALT})\b",
+    re.IGNORECASE,
+)
+
+# Unquoted absolute Unix path (no spaces)
+_UNQUOTED_POSIX_IMAGE = re.compile(
+    rf"(?<![\w.])(/(?:[^\s\"'<>|]+)+{_EXT_ALT})\b",
     re.IGNORECASE,
 )
 
@@ -41,7 +53,13 @@ def extract_image_path_strings(text: str) -> list[str]:
         return []
     found: list[str] = []
     seen: set[str] = set()
-    for pat in (_QUOTED_WIN_IMAGE, _UNQUOTED_WIN_IMAGE, _REL_IMAGE):
+    for pat in (
+        _QUOTED_WIN_IMAGE,
+        _QUOTED_POSIX_IMAGE,
+        _UNQUOTED_WIN_IMAGE,
+        _UNQUOTED_POSIX_IMAGE,
+        _REL_IMAGE,
+    ):
         for m in pat.finditer(text):
             s = m.group(1)
             key = s.lower()

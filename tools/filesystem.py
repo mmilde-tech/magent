@@ -394,7 +394,9 @@ def tool_replace_lines(
     if not target.is_file():
         return _err(f"File not found: {path}")
     s = max(1, int(start_line))
-    e = max(s, int(end_line))
+    e = int(end_line)
+    if e < s:
+        return _err(f"end_line {e} is before start_line {s}.", path=path)
     decoded = read_workspace_text_file(target)
     if isinstance(decoded, TextReadFailure):
         return _err(decoded.reason, binary=decoded.binary)

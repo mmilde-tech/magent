@@ -17,9 +17,15 @@ class RunTestsToolTests(unittest.TestCase):
                 "def test_x():\n    assert 1 + 1 == 2\n",
                 encoding="utf-8",
             )
-            r = tool_run_tests(ws, permission=PermissionMode.FULL)
+            r = tool_run_tests(ws, permission=PermissionMode.EDIT)
             self.assertTrue(r["success"])
             self.assertEqual(r["runner"], "pytest")
+
+    def test_read_only_blocked(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            r = tool_run_tests(ws, permission=PermissionMode.READ_ONLY)
+            self.assertFalse(r["success"])
 
 
 if __name__ == "__main__":

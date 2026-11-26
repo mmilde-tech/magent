@@ -2,7 +2,10 @@
 import unittest
 from unittest.mock import patch
 
-from core.shell_runtime import prepare_shell_command
+from core.shell_runtime import (
+    _rewrite_powershell_and_outside_quotes,
+    prepare_shell_command,
+)
 from tools.terminal import _shell_failure_hint
 
 
@@ -19,6 +22,20 @@ class TestPrepareShellCommand(unittest.TestCase):
     def test_leaves_bash_unchanged(self, _sys) -> None:
         raw = "cd foo && grep bar"
         self.assertEqual(prepare_shell_command(raw), (raw, []))
+
+
+class TestRewriteAndOutsideQuotes(unittest.TestCase):
+    def test_skips_and_inside_double_quotes(self) -> None:
+        raw = 'Write-Output "foo && bar"; cd x && dir'
+        out = _rewrite_powershell_and_outside_quotes(raw)
+        self.assertIn('"foo && bar"', out)
+        self.assertIn("; cd x; dir", out)
+
+    def test_rewrites_unquoted_and(self) -> None:
+        self.assertEqual(
+            _rewrite_powershell_and_outside_quotes("cd a && cd b"),
+            "cd a; cd b",
+        )
 
 
 class TestShellFailureHint(unittest.TestCase):

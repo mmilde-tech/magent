@@ -42,3 +42,13 @@ User-facing fixes and ops — separate from the P0–P5 table above.
 | **CI / tests** | `tests/test_shell_runtime.py`, llama `recover_all_running`, web coherence tests | `.github/workflows/test.yml` |
 
 **Slash commands added/ clarified:** `/server` · help footers in Textual/classic UI · connection error text mentions `/server` (not “only `/clear`”).
+
+## Round 2 (cross-platform + tools)
+
+| Item | Change |
+|------|--------|
+| **R2-1** | `&&` → `;` only **outside** quoted strings on PowerShell 5 |
+| **R2-2** | `run_tests` allowed in **EDIT** (not only FULL) |
+| **R2-3** | `replace_lines` rejects `end_line < start_line` |
+| **R2-4** | (unchanged) write_file guard — use evals/tests when tuning |
+| **POSIX images** | Quoted `/…` and `~/…` paths in user messages (`core/image_ref_paths.py`) |

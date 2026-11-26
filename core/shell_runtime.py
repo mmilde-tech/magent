@@ -58,6 +58,38 @@ def _windows_shell_exe() -> list[str]:
     return [ps]
 
 
+def _rewrite_powershell_and_outside_quotes(cmd: str) -> str:
+    """Replace && with ; only outside '...' and \"...\" (R2-1: avoid breaking string literals)."""
+    if "&&" not in cmd:
+        return cmd
+    out: list[str] = []
+    i = 0
+    n = len(cmd)
+    while i < n:
+        ch = cmd[i]
+        if ch in "'\"":
+            quote = ch
+            j = i + 1
+            while j < n:
+                if cmd[j] == "\\" and j + 1 < n:
+                    j += 2
+                    continue
+                if cmd[j] == quote:
+                    j += 1
+                    break
+                j += 1
+            out.append(cmd[i:j])
+            i = j
+            continue
+        j = i
+        while j < n and cmd[j] not in "'\"":
+            j += 1
+        segment = re.sub(r"\s+&&\s+", "; ", cmd[i:j])
+        out.append(segment)
+        i = j
+    return "".join(out)
+
+
 def prepare_shell_command(command: str) -> tuple[str, list[str]]:
     """Normalize model-generated one-liners; return (command, notes for tool result)."""
     cmd = command.strip()
@@ -67,8 +99,9 @@ def prepare_shell_command(command: str) -> tuple[str, list[str]]:
     if shutil.which("pwsh"):
         return cmd, notes
   # Windows PowerShell 5.x — no &&, limited Unix tools.
-    if re.search(r"\s&&\s", cmd):
-        cmd = re.sub(r"\s+&&\s+", "; ", cmd)
+    rewritten = _rewrite_powershell_and_outside_quotes(cmd)
+    if rewritten != cmd:
+        cmd = rewritten
         notes.append("Rewrote '&&' to ';' for Windows PowerShell.")
     if re.search(r"(?:^|[\s;|&])(grep|sed|awk)(?:\s|$)", cmd, re.I):
         notes.append(

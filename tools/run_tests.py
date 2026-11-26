@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 from config import PermissionMode
-from security.permissions import can_run_shell
+from security.permissions import can_write
 from security.workspace_guard import resolve_in_workspace
 
 MAX_TEST_OUTPUT = 24_000
@@ -38,10 +38,10 @@ def tool_run_tests(
     permission: PermissionMode = PermissionMode.EDIT,
     timeout_sec: int = DEFAULT_TIMEOUT,
 ) -> dict:
-    if not can_run_shell(permission):
+    if not can_write(permission):
         return {
             "success": False,
-            "error": "run_tests requires EDIT or FULL ACCESS (shell subprocess).",
+            "error": "run_tests requires EDIT or FULL ACCESS (/permissions).",
         }
     try:
         root = resolve_in_workspace(workspace, path)

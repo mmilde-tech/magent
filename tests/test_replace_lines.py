@@ -28,6 +28,22 @@ class ReplaceLinesTests(unittest.TestCase):
             self.assertTrue(r["success"])
             self.assertEqual(p.read_text(encoding="utf-8"), "line1\nreplaced\nline3\n")
 
+    def test_rejects_inverted_range(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "x.py").write_text("a\n", encoding="utf-8")
+            r = tool_replace_lines(ws, "x.py", 3, 1, "x", PermissionMode.EDIT, None)
+            self.assertFalse(r["success"])
+            self.assertIn("before start_line", r.get("error", ""))
+
+    def test_rejects_start_past_eof(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "x.py").write_text("a\n", encoding="utf-8")
+            r = tool_replace_lines(ws, "x.py", 5, 5, "x", PermissionMode.EDIT, None)
+            self.assertFalse(r["success"])
+            self.assertIn("past end", r.get("error", ""))
+
 
 if __name__ == "__main__":
     unittest.main()
