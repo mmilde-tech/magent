@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 import config
-from config import PermissionMode, TOOL_READ_FILE_MAX_CHARS
+from config import PermissionMode
 from security.backups import BackupStore
 from security.permissions import can_write
 from security.protected_paths import protected_path_reason
@@ -273,7 +273,7 @@ def tool_read_file(
         if e < total_lines or s > 1:
             content += "\n"
     next_start_line: int | None = None
-    if len(content) > TOOL_READ_FILE_MAX_CHARS:
+    if len(content) > config.TOOL_READ_FILE_MAX_CHARS:
         half = max(1, len(slice_lines) // 2)
         keep = slice_lines[:half]
         next_start_line = min(total_lines, s + half)
@@ -302,7 +302,7 @@ def tool_read_file(
         )
     if s > 1 or e < total_lines:
         meta["partial"] = True
-    if meta.get("content") and len(meta["content"]) >= TOOL_READ_FILE_MAX_CHARS - 32:
+    if meta.get("content") and len(meta["content"]) >= config.TOOL_READ_FILE_MAX_CHARS - 32:
         meta["truncated_for_context"] = True
     if next_start_line is not None:
         meta["next_start_line"] = next_start_line
