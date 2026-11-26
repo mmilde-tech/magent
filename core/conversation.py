@@ -176,7 +176,9 @@ Rules:
 - Optional `.local-agent/verify.yaml` for extra project commands (lint, tests); needs FULL permission. `/doctor` checks the model server (llama-server or LM Studio), vision bridge, and Chromium.
 - When editing code (CSS/HTML/JS/TSX/py/json), fix syntax errors in the lines you touch for this task; do not expand into unrelated theme/contrast work.
 - TypeScript/React: project tsc may report errors outside the file you edited — fix or explain blockers before finishing.
-- Use run_terminal for builds/tests in FULL mode.
+- Use run_terminal for builds/tests in FULL mode. run_terminal cwd is already the workspace root — avoid leading cd unless a subfolder is required.
+- On Windows ({shell_name()}): do not use bash && chains; separate calls or use ; between commands. Prefer search_in_files over grep/sed/awk; use Select-String only when shell search is required.
+- If run_terminal returns success:false after the user clicked Allow, fix the command (syntax/tool missing) — that is not a permission denial.
 - Git: use git_status / git_diff to inspect; git_commit only when the user asked to commit.
 - Stay inside the workspace; paths are relative to the workspace root.
 - The user may paste a local image path in quotes (e.g. C:\\Users\\…\\shot.png) — a **[Vision summary of attached image(s)]** block describes it for you.

@@ -44,14 +44,44 @@ _SENSITIVE_NAME = re.compile(
 
 def shell_name() -> str:
     if platform.system() == "Windows":
+        if shutil.which("pwsh"):
+            return "PowerShell 7"
         return "PowerShell"
     return "bash"
 
 
-def shell_argv(command: str) -> list[str]:
+def _windows_shell_exe() -> list[str]:
+    pwsh = shutil.which("pwsh")
+    if pwsh:
+        return [pwsh]
+    ps = shutil.which("powershell") or "powershell"
+    return [ps]
+
+
+def prepare_shell_command(command: str) -> tuple[str, list[str]]:
+    """Normalize model-generated one-liners; return (command, notes for tool result)."""
     cmd = command.strip()
+    notes: list[str] = []
+    if platform.system() != "Windows":
+        return cmd, notes
+    if shutil.which("pwsh"):
+        return cmd, notes
+  # Windows PowerShell 5.x — no &&, limited Unix tools.
+    if re.search(r"\s&&\s", cmd):
+        cmd = re.sub(r"\s+&&\s+", "; ", cmd)
+        notes.append("Rewrote '&&' to ';' for Windows PowerShell.")
+    if re.search(r"(?:^|[\s;|&])(grep|sed|awk)(?:\s|$)", cmd, re.I):
+        notes.append(
+            "Unix grep/sed/awk may be unavailable — use search_in_files or Select-String."
+        )
+    return cmd, notes
+
+
+def shell_argv(command: str) -> list[str]:
+    cmd, _ = prepare_shell_command(command)
     if platform.system() == "Windows":
-        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd]
+        exe = _windows_shell_exe()
+        return [*exe, "-NoProfile", "-NonInteractive", "-Command", cmd]
     shell = shutil.which("bash") or shutil.which("sh") or "/bin/sh"
     return [shell, "-lc", cmd]
 

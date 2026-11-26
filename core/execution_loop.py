@@ -156,7 +156,18 @@ def tool_call_signature(name: str, arguments: str) -> str:
     return json.dumps({"name": name, "arguments": parsed}, sort_keys=True, ensure_ascii=False)
 
 
-def _log_shell_output(ui: AgentUI, result: dict[str, Any]) -> None:
+def _log_shell_output(
+    ui: AgentUI,
+    result: dict[str, Any],
+    *,
+    after_allow: bool = False,
+) -> None:
+    err_text = str(result.get("error", "") or "")
+    if not result.get("success") and (
+        "denied" in err_text.lower() or "cancelled by user" in err_text.lower()
+    ):
+        ui.activity_note(f"Shell not executed — {err_text[:160]}")
+        return
     cmd = str(result.get("command", ""))[:120]
     code = result.get("exit_code")
     out = (result.get("stdout") or "").strip().splitlines()
@@ -165,9 +176,20 @@ def _log_shell_output(ui: AgentUI, result: dict[str, Any]) -> None:
     preview.extend(out[:4])
     if err:
         preview.append(f"stderr: {err[0][:120]}")
+    hint = str(result.get("hint", "") or "").strip()
+    if hint:
+        preview.insert(0, hint[:160])
+    if not preview and not result.get("success"):
+        preview.append(err_text[:120] if err_text else "no output")
     if preview:
+        if result.get("success"):
+            head = "Shell OK"
+        elif after_allow:
+            head = "Shell ran (Allow) but failed"
+        else:
+            head = "Shell ran but failed"
         ui.activity_note(
-            f"shell exit {code} · {cmd} → " + " | ".join(preview)[:350]
+            f"{head} · exit {code} · {cmd} → " + " | ".join(preview)[:400]
         )
 
 
@@ -1193,10 +1215,16 @@ class AgentSession:
                                         result = cap_tool_result(
                                             name, execute_tool(name, args, full_ctx)
                                         )
-                                        ui.activity_note(
-                                            "Shell command finished (permission restored)."
-                                        )
-                                        _log_shell_output(ui, result)
+                                        if result.get("success"):
+                                            ui.activity_note(
+                                                "Shell finished OK (permission restored)."
+                                            )
+                                        else:
+                                            ui.activity_note(
+                                                "Shell ran after Allow (permission restored) — "
+                                                "failed exit≠0; not the same as Deny."
+                                            )
+                                        _log_shell_output(ui, result, after_allow=True)
                                     else:
                                         result = {
                                             "success": False,
@@ -1205,7 +1233,7 @@ class AgentSession:
                                 finally:
                                     self.permission = saved_perm
                                     self.refresh_system_prompt()
-                            elif name == "run_terminal" and result.get("success"):
+                            elif name == "run_terminal":
                                 _log_shell_output(ui, result)
                         if name in EDIT_TOUCH_TOOLS:
                             rel_path = None

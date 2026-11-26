@@ -1,6 +1,10 @@
 # Shell safety (FULL permission)
 
-mAgent is **not a sandbox**. When permission is **FULL**, `run_terminal` runs commands in your workspace with the host shell (PowerShell on Windows).
+mAgent is **not a sandbox**. When permission is **FULL**, `run_terminal` runs commands in your workspace with the host shell (**PowerShell** on Windows; **PowerShell 7** if `pwsh` is on PATH).
+
+**Allow vs failed command:** A red `run_terminal` after you clicked **Allow** usually means the command ran and returned a non-zero exit code (syntax error, missing tool), not that the dialog blocked execution. Check the activity line for `Shell ran (Allow) but failed` and the tool `hint` field.
+
+On Windows without PowerShell 7, mAgent rewrites `&&` to `;` for common model mistakes. Prefer `search_in_files` over `grep`.
 
 ## Guard rails
 

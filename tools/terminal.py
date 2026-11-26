@@ -11,7 +11,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from config import PermissionMode
-from core.shell_runtime import ShellCancelled, run_shell_command
+from core.shell_runtime import (
+    ShellCancelled,
+    prepare_shell_command,
+    run_shell_command,
+    shell_name,
+)
 from security.permissions import can_run_shell
 
 BLOCKED_PATTERNS = [
@@ -58,6 +63,7 @@ def tool_run_terminal(
     reason = shell_command_blocked(command)
     if reason:
         return {"success": False, "error": reason}
+    command, prep_notes = prepare_shell_command(command)
     try:
         completed = run_shell_command(
             workspace,
@@ -83,12 +89,37 @@ def tool_run_terminal(
 
     stdout = (completed.stdout or "")[:MAX_OUTPUT]
     stderr = (completed.stderr or "")[:MAX_OUTPUT]
-    return {
-        "success": completed.returncode == 0,
+    ok = completed.returncode == 0
+    payload: dict = {
+        "success": ok,
         "exit_code": completed.returncode,
         "stdout": stdout,
         "stderr": stderr,
         "command": command,
+        "shell": shell_name(),
         "truncated": len(completed.stdout or "") > MAX_OUTPUT
         or len(completed.stderr or "") > MAX_OUTPUT,
     }
+    if prep_notes:
+        payload["shell_notes"] = prep_notes
+    if not ok:
+        hint = _shell_failure_hint(stderr, prep_notes)
+        if hint:
+            payload["hint"] = hint
+    return payload
+
+
+def _shell_failure_hint(stderr: str, prep_notes: list[str]) -> str:
+    err = (stderr or "").lower()
+    if "&&" in err and "not a valid statement separator" in err:
+        return (
+            "Command was blocked by PowerShell syntax (&&). "
+            "Use ';' between commands or search_in_files instead of grep."
+        )
+    if "grep" in err and ("not recognized" in err or "not found" in err):
+        return "grep is not on PATH — use search_in_files or Select-String in PowerShell."
+    if prep_notes:
+        return prep_notes[0]
+    return (
+        "Shell ran after you allowed it — this is a command error (exit≠0), not a denied popup."
+    )

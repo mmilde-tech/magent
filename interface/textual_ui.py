@@ -291,6 +291,12 @@ class TextualAgentUI:
             preview = preview[:900] + "…"
         color = SUCCESS if ok else ERROR
         self._write(f"[{color}]{mark} {escape(name)}[/]\n[{FG_DIM}]{escape(preview)}[/]")
+        if name == "run_terminal" and not ok:
+            hint = result.get("hint") or result.get("error")
+            if isinstance(hint, str) and hint.strip():
+                self._activity_line(
+                    f"[yellow]Shell: {escape(hint.strip()[:220])}[/]"
+                )
         check = result.get("syntax_check")
         if isinstance(check, dict) and check.get("path"):
             valid = check.get("valid")
