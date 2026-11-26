@@ -504,6 +504,9 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     except KeyError as e:
         return {"success": False, "error": f"Missing required argument: {e}"}
     except Exception as e:
+        from core.agent_log import agent_logger
+
+        agent_logger().error("Tool %s raised: %s", name, e, exc_info=True)
         return {"success": False, "error": str(e)}
 
     return {"success": False, "error": f"Unknown tool: {name}"}
