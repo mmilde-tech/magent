@@ -17,8 +17,11 @@ class SmokeScopeTests(unittest.TestCase):
     def test_footer_add_no_auto_retry(self) -> None:
         self.assertFalse(smoke_should_auto_retry("add a footer to the test page"))
 
-    def test_contrast_request_retries(self) -> None:
-        self.assertTrue(smoke_should_auto_retry("fix contrast on the cards"))
+    def test_surgical_contrast_skips_auto_smoke(self) -> None:
+        self.assertFalse(smoke_should_auto_retry("fix contrast on the cards"))
+
+    def test_explicit_smoke_qa_retries(self) -> None:
+        self.assertTrue(smoke_should_auto_retry("/smoke and fix contrast issues you find"))
 
     def test_fix_intent_retries(self) -> None:
         self.assertTrue(smoke_should_auto_retry("repair the broken theme toggle"))

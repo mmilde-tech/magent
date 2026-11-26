@@ -292,7 +292,7 @@ def user_smoke_fixup_turn(user_text: str) -> bool:
 
 
 _SMOKE_QA_EXPLICIT = re.compile(
-    r"(?iu)\b(/smoke(?:fix)?|smoke\s*test|run_web_smoke|browser\s*check|visual\s*qa)\b"
+    r"(?iu)(?:/smoke(?:fix)?\b|smoke\s*test|run_web_smoke|browser\s*check|visual\s*qa)"
 )
 _THEME_SMOKE_CUE = re.compile(
     r"(?iu)\b("
@@ -396,10 +396,10 @@ def user_wants_smoke_driven_fixes(user_text: str) -> bool:
     if user_smoke_fixup_turn(user_text):
         return True
     part = user_message_part(user_text)
-    if user_contrast_edit_task(user_text):
-        return False
     if _SMOKE_QA_EXPLICIT.search(part):
         return True
+    if user_contrast_edit_task(user_text):
+        return False
     if _THEME_SMOKE_CUE.search(part):
         return True
     if user_visual_qa_intent(user_text) and not user_has_edit_intent(user_text):
@@ -418,6 +418,9 @@ def user_scoped_edit_turn(user_text: str, workspace: Path | None = None) -> bool
     if not user_has_edit_intent(user_text, workspace):
         return False
     if user_web_repair_turn(user_text, workspace):
+        return False
+    part = user_message_part(user_text)
+    if user_smoke_fixup_turn(user_text) or _SMOKE_QA_EXPLICIT.search(part):
         return False
     if user_contrast_edit_task(user_text, workspace):
         return True

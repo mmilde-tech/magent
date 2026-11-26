@@ -34,7 +34,7 @@ class WebSmokeGateTests(unittest.TestCase):
             step = run_web_smoke_gate(
                 workspace=ws,
                 touched_paths={"css/a.css"},
-                user_text="fix contrast on the hero text",
+                user_text="/smoke and fix contrast issues found in the browser check",
                 client=None,
                 model_id="test",
                 permission=PermissionMode.EDIT,
