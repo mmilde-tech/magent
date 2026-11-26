@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from rich.markup import escape
 
-from interface.chat_palette import CMD, ERROR, FG_DIM, LABEL_AGENT, LABEL_TOOL, SUCCESS
+from interface.chat_palette import CMD, DISPLAY_NAME, ERROR, FG_DIM, LABEL_AGENT, LABEL_TOOL, SUCCESS
 from interface.terminal_ui import AgentUI
 from security.package_install import PackageInstallRequest
 
@@ -34,7 +34,7 @@ class OverlayCollectUI(AgentUI):
         pass
 
     def assistant_message(self, text: str) -> None:
-        self._add(f"[bold {LABEL_AGENT}]Agent[/]\n{escape(text)}\n")
+        self._add(f"[bold {LABEL_AGENT}]{DISPLAY_NAME}[/]\n{escape(text)}\n")
 
     def status(self, message: str) -> None:
         self._add(f"[{FG_DIM}]{escape(message)}[/]")

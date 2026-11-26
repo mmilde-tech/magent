@@ -26,6 +26,7 @@ from interface.chat_palette import (
     ERROR,
     FG_DIM,
     FG_MUTED,
+    DISPLAY_MARKUP,
     LABEL_AGENT,
     LABEL_TOOL,
     LABEL_USER,
@@ -76,7 +77,7 @@ class TextualAgentUI:
         self._write(f"\n[bold {LABEL_USER}]You[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
 
     def assistant_message(self, text: str) -> None:
-        self._write(f"\n[bold {LABEL_AGENT}]Agent[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
+        self._write(f"\n[bold]{DISPLAY_MARKUP}[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
 
     def status(self, message: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")

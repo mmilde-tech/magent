@@ -254,6 +254,9 @@ MAX_MINIMAL_EDIT_ITERATIONS = int(os.environ.get("MAGENT_MAX_MINIMAL_EDIT_ITERAT
 MAX_LAYOUT_EDIT_ITERATIONS = int(
     os.environ.get("MAGENT_MAX_LAYOUT_EDIT_ITERATIONS", "12")
 )
+MAX_UI_FEATURE_ITERATIONS = int(
+    os.environ.get("MAGENT_MAX_UI_FEATURE_ITERATIONS", "18")
+)
 # Fix/repair on existing HTML/CSS/JS — smaller budget than full greenfield turns.
 MAX_WEB_REPAIR_ITERATIONS = int(os.environ.get("MAGENT_MAX_WEB_REPAIR_ITERATIONS", "28"))
 # Surgical visual edits (colors/contrast/backgrounds on named UI) — avoid 40-step smoke spirals.

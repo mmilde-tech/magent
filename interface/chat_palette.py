@@ -15,6 +15,9 @@ FG_MUTED = "#9d9d9d"
 # Roles & chrome
 LABEL_USER = "#7ab8da"
 LABEL_AGENT = "#e8e8e8"
+# Shown on assistant replies in the log (not the Python class name AgentUI).
+DISPLAY_NAME = "mAgent"
+DISPLAY_MARKUP = "[#3b82f6]m[/][#fafafa]Agent[/]"
 LABEL_TOOL = "#b0b8c8"
 ACCENT = "#8b9dc3"
 CMD = "#8b9dc3"

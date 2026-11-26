@@ -598,6 +598,7 @@ class AgentSession:
         scoped_edit_turn = modes.scoped_edit_turn
         minimal_edit_turn = modes.minimal_edit_turn
         layout_edit_turn = modes.layout_edit_turn
+        ui_feature_turn = modes.ui_feature_turn
         contrast_edit_turn = modes.contrast_edit_turn
         file_scope_turn = modes.file_scope_turn
         tools = turn.tools
@@ -1197,6 +1198,31 @@ class AgentSession:
                                             f"You read {tool_path!r} {n} times. "
                                             "Edit with apply_patch or edit_file now, or finish."
                                         )
+                                if (
+                                    ui_feature_turn
+                                    and name == "read_file"
+                                    and result.get("success")
+                                    and norm.endswith("styles.css")
+                                ):
+                                    sl_r = arg_dict.get("start_line")
+                                    el_r = arg_dict.get("end_line")
+                                    top_slice = (
+                                        isinstance(sl_r, int)
+                                        and sl_r < 120
+                                        and (
+                                            not isinstance(el_r, int)
+                                            or el_r < 200
+                                        )
+                                    )
+                                    if top_slice and re.search(
+                                        r"(?iu)\bsidebar\b|collapse|expand",
+                                        user_text,
+                                    ):
+                                        batch_guidance.queue(
+                                            "Sidebar UI: you read the top of styles.css. "
+                                            "read_file styles.css near the `.sidebar` rule "
+                                            "(line_numbers true, ~line 240+) before apply_patch."
+                                        )
                             if (
                                 name == "run_terminal"
                                 and config.PROMPT_FOR_FULL_SHELL
@@ -1266,7 +1292,11 @@ class AgentSession:
                                     last_syntax_valid_path = ""
                                     verify_only_steps_since_edit = 0
                                     if (
-                                        (minimal_edit_turn or layout_edit_turn)
+                                        (
+                                            minimal_edit_turn
+                                            or layout_edit_turn
+                                            or ui_feature_turn
+                                        )
                                         and not minimal_edit_nudge_sent
                                     ):
                                         minimal_edit_nudge_sent = True

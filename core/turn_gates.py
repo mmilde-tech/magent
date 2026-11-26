@@ -23,6 +23,7 @@ from core.turn_completion import DeliveryGateReport, TurnTrustReport
 from core.edit_file_scope import user_edit_file_scope_turn
 from core.intent_signals import (
     user_layout_edit_turn,
+    user_ui_feature_turn,
     user_minimal_edit_scope,
     user_scoped_edit_turn,
     user_smoke_fixup_turn,
@@ -346,6 +347,7 @@ def run_web_smoke_gate(
         return GateStepResult("proceed")
     if (
         user_minimal_edit_scope(user_text)
+        or user_ui_feature_turn(user_text, workspace)
         or user_layout_edit_turn(user_text, workspace)
         or user_scoped_edit_turn(user_text, workspace)
         or user_web_repair_turn(user_text, workspace)

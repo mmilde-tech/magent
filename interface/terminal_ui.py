@@ -20,6 +20,7 @@ from rich.text import Text
 from rich.theme import Theme
 
 from config import MODEL_SERVER_NAME, PermissionMode
+from interface.chat_palette import DISPLAY_NAME
 from core import lmstudio
 from core.terminal_env import is_modern_terminal
 from security.package_install import PackageInstallRequest, format_package_install_prompt
@@ -128,7 +129,7 @@ class AgentUI:
         console.print(
             Panel(
                 Markdown(text) if _looks_markdown(text) else Text(text),
-                title="[agent.label]Agent[/]",
+                title=f"[agent.label]{DISPLAY_NAME}[/]",
                 border_style="#8B5CF6",
                 box=panel_box(),
                 padding=(0, 1),
@@ -289,7 +290,7 @@ class AgentUI:
             self._streaming = True
             self._stream_buffer = ""
             console.print()
-            console.print("[agent.label]Agent[/] ", end="")
+            console.print(f"[agent.label]{DISPLAY_NAME}[/] ", end="")
             self._live_line_started = True
         self._stream_buffer += token
         console.print(token, end="", style="")

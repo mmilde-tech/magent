@@ -16,6 +16,7 @@ from core.intent_signals import (
     user_contrast_edit_task,
     user_has_edit_intent,
     user_layout_edit_turn,
+    user_ui_feature_turn,
     user_minimal_edit_scope,
     user_read_only_intent,
     user_scoped_edit_turn,
@@ -40,6 +41,7 @@ class TurnModeState:
     minimal_edit_turn: bool = False
     contrast_edit_turn: bool = False
     layout_edit_turn: bool = False
+    ui_feature_turn: bool = False
     file_scope_turn: bool = False
 
     def as_dict(self) -> dict[str, bool]:
@@ -86,6 +88,11 @@ TURN_MODE_HINTS: tuple[TurnModeHint, ...] = (
         "file_scope",
         "File scope — writes limited",  # summary appended at runtime
         lambda s, _ask: s.file_scope_turn,
+    ),
+    TurnModeHint(
+        "ui_feature",
+        "UI feature — collapse/toggle; patch HTML/CSS/JS; bounded steps",
+        lambda s, _ask: s.ui_feature_turn,
     ),
     TurnModeHint(
         "layout_edit",
@@ -138,6 +145,7 @@ def compute_turn_mode_state(
     ) and not vision_qa_turn
     tool_free_turn = ask_mode or read_only_turn or vision_qa_turn
     smoke_fixup_turn = user_smoke_fixup_turn(user_text)
+    ui_feature_turn = user_ui_feature_turn(user_text, workspace)
     layout_edit_turn = user_layout_edit_turn(user_text, workspace)
     web_repair_turn = user_web_repair_turn(user_text, workspace)
     scoped_edit_turn = (
@@ -153,6 +161,7 @@ def compute_turn_mode_state(
         smoke_fixup_turn=smoke_fixup_turn,
         web_repair_turn=web_repair_turn,
         layout_edit_turn=layout_edit_turn,
+        ui_feature_turn=ui_feature_turn,
         scoped_edit_turn=scoped_edit_turn,
         minimal_edit_turn=user_minimal_edit_scope(user_text, workspace),
         contrast_edit_turn=user_contrast_edit_task(user_text, workspace),
@@ -204,6 +213,8 @@ def max_iterations_for_mode(state: TurnModeState) -> int:
         return config.MAX_CONTRAST_EDIT_ITERATIONS
     if state.minimal_edit_turn:
         return config.MAX_MINIMAL_EDIT_ITERATIONS
+    if state.ui_feature_turn:
+        return config.MAX_UI_FEATURE_ITERATIONS
     if state.layout_edit_turn:
         return config.MAX_LAYOUT_EDIT_ITERATIONS
     if state.vision_qa_turn:

@@ -444,6 +444,32 @@ _WEB_BROKEN_CUE = re.compile(
 )
 
 
+_UI_FEATURE = re.compile(
+    r"(?iu)\b("
+    r"expand|collapse|collaps(?:e|ible|ing)|accordion|drawer|"
+    r"hamburger|show\s*/\s*hide|toggle\s+(?:the\s+)?(?:sidebar|nav|menu)|"
+    r"sidebar\s+(?:expand|collapse|toggle|open|close)|"
+    r"(?:expand|collapse)\s*/\s*(?:expand|collapse)"
+    r")\b"
+)
+
+
+def user_ui_feature_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """Add interactive UI behavior (sidebar collapse, accordion, toggles) — HTML+CSS+JS."""
+    if not user_text or user_read_only_intent(user_text, workspace):
+        return False
+    if not user_has_edit_intent(user_text, workspace):
+        return False
+    if user_wants_smoke_driven_fixes(user_text):
+        return False
+    part = user_message_part(user_text)
+    if not _UI_FEATURE.search(part):
+        return False
+    if user_web_repair_turn(user_text, workspace) and _WEB_BROKEN_CUE.search(part):
+        return False
+    return True
+
+
 def user_layout_edit_turn(user_text: str, workspace: Path | None = None) -> bool:
     """Header/footer/alignment/layout tasks — scoped CSS/HTML, not full web-repair loops."""
     if not user_text or user_read_only_intent(user_text, workspace):
@@ -591,6 +617,23 @@ def _named_dom_targets(user_text: str) -> list[str]:
     return out
 
 
+def turn_ui_feature_suffix(user_text: str, workspace: Path | None = None) -> str:
+    if not user_ui_feature_turn(user_text, workspace):
+        return ""
+    return (
+        "\n\n---\n"
+        "[mAgent UI feature] Wire interactive behavior in markup + CSS + JS.\n"
+        "Workflow: read_file index.html around the target component (line_numbers) → "
+        "apply_patch or edit_file → read_file styles.css near the matching rule "
+        "(e.g. `.sidebar`, not `:root` at line 1) → patch → read_file scripts.js → "
+        "add listener → validate_syntax on touched files once → reply done.\n"
+        "• Prefer apply_patch for 8–25 line hunks when edit_file repeats or stalls.\n"
+        "• Re-use existing CSS variables (e.g. `--sidebar-width`) and toggle a class on "
+        "`.sidebar` / `body`; sync `.main-content` margin.\n"
+        "• Do not change theme-toggle logic, contrast, or run_web_smoke unless asked."
+    )
+
+
 def turn_layout_edit_suffix(user_text: str, workspace: Path | None = None) -> str:
     if not user_layout_edit_turn(user_text, workspace):
         return ""
@@ -614,9 +657,11 @@ def turn_scope_user_suffix(user_text: str, workspace: Path | None = None) -> str
         return turn_minimal_edit_suffix(user_text, workspace)
     if user_contrast_edit_task(user_text, workspace):
         return turn_contrast_edit_suffix(user_text, workspace)
+    ui = turn_ui_feature_suffix(user_text, workspace)
     layout = turn_layout_edit_suffix(user_text, workspace)
+    prefix = ui + layout
     if not user_scoped_edit_turn(user_text, workspace):
-        return layout
+        return prefix
     part = user_message_part(user_text)
     dom_bits: list[str] = []
     ids = _named_dom_targets(part)
@@ -645,7 +690,9 @@ def turn_scope_user_suffix(user_text: str, workspace: Path | None = None) -> str
         "Do not expand into unrelated areas (global theme, dark mode, other components). "
         "Do not call run_web_smoke mid-turn unless they asked for browser/QA/smoke."
     )
-    return layout + scope if layout and layout.strip() not in scope else scope
+    if prefix and prefix.strip() not in scope:
+        return prefix + scope
+    return scope
 
 
 def _scrub_path_tokens(text: str) -> str:
