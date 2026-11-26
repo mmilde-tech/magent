@@ -7,10 +7,20 @@ from pathlib import Path
 from config import PermissionMode
 from security.backups import BackupStore
 from tools import filesystem as fs
-from tools.write_file_guard import write_file_overwrite_blocked
+from tools.write_file_guard import write_file_arguments_unsafe, write_file_overwrite_blocked
 
 
 class WriteFileGuardTests(unittest.TestCase):
+    def test_truncated_json_blocks(self) -> None:
+        raw = '{"path":"a.py","content":"print(1'
+        err = write_file_arguments_unsafe(raw, '{"path":"a.py","content":""}')
+        self.assertIsNotNone(err)
+        self.assertIn("truncat", err.lower())
+
+    def test_valid_json_allowed(self) -> None:
+        raw = '{"path":"a.py","content":"print(1)\\n"}'
+        self.assertIsNone(write_file_arguments_unsafe(raw, raw))
+
     def test_placeholder_marker_blocks(self) -> None:
         err = write_file_overwrite_blocked(
             "header\n// ...\nfooter",

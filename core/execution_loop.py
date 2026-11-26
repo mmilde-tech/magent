@@ -1062,6 +1062,23 @@ class AgentSession:
                                 tool_path = str(json.loads(args).get("path", "") or "").strip()
                             except json.JSONDecodeError:
                                 pass
+                            if name == "write_file":
+                                from tools.write_file_guard import write_file_arguments_unsafe
+
+                                raw_args = tc.function.arguments or "{}"
+                                unsafe = write_file_arguments_unsafe(raw_args, args)
+                                if unsafe:
+                                    ui.activity_note("Blocked write_file — truncated tool JSON.")
+                                    result = {"success": False, "error": unsafe}
+                                    ui.tool_result(name, result)
+                                    self.messages.append(
+                                        {
+                                            "role": "tool",
+                                            "tool_call_id": tc.id,
+                                            "content": json.dumps(result, ensure_ascii=False),
+                                        }
+                                    )
+                                    continue
                             run_label = f"Running {name}"
                             if tool_path:
                                 run_label += f" → {tool_path}"
