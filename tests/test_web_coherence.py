@@ -10,7 +10,11 @@ from pathlib import Path
 from core.tool_registry import ToolContext, execute_tool
 from security.backups import BackupStore
 from config import PermissionMode
-from tools.web_coherence import find_missing_local_assets, local_asset_hrefs
+from tools.web_coherence import (
+    find_missing_local_assets,
+    lint_web_coherence,
+    local_asset_hrefs,
+)
 
 
 class WebCoherenceTests(unittest.TestCase):
@@ -21,6 +25,34 @@ class WebCoherenceTests(unittest.TestCase):
             '<link href="css/a.css">'
         )
         self.assertEqual(local_asset_hrefs(html), ["css/a.css", "js/b.js"])
+
+    def test_lint_web_coherence_allows_distinct_script_src(self) -> None:
+        html = (
+            '<!DOCTYPE html><html><body>'
+            '<script src="https://cdn.example/chart.js"></script>'
+            '<script src="js/scripts.js"></script>'
+            "</body></html>"
+        )
+        issues = lint_web_coherence(
+            html_parts=[("index.html", html)],
+            js_parts=[],
+            css_parts=[],
+        )
+        self.assertFalse(any("duplicate <script" in i for i in issues))
+
+    def test_lint_web_coherence_flags_duplicate_script_src(self) -> None:
+        html = (
+            '<!DOCTYPE html><html><body>'
+            '<script src="js/app.js"></script>'
+            '<script src="js/app.js"></script>'
+            "</body></html>"
+        )
+        issues = lint_web_coherence(
+            html_parts=[("index.html", html)],
+            js_parts=[],
+            css_parts=[],
+        )
+        self.assertTrue(any("duplicate <script" in i for i in issues))
 
     def test_find_missing_local_assets(self) -> None:
         with tempfile.TemporaryDirectory() as td:

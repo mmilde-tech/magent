@@ -21,6 +21,10 @@ _JS_CLASS = re.compile(
 )
 _JS_ID = re.compile(r"""getElementById\s*\(\s*['"]([\w-]+)['"]""", re.I)
 _HTML_ID = re.compile(r"""\bid\s*=\s*["']([\w-]+)["']""", re.I)
+_SCRIPT_SRC = re.compile(
+    r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""",
+    re.I,
+)
 _CSS_VAR_HEX = re.compile(
     r"""(--[\w-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\s*;""",
 )
@@ -284,8 +288,11 @@ def lint_web_coherence(
             issues.append(f"{path}: multiple </body> tags (invalid document).")
         if low.count("</html>") > 1:
             issues.append(f"{path}: multiple </html> tags (invalid document).")
-        scripts = re.findall(r"<script\b[^>]*\bsrc\s*=", html, flags=re.I)
-        if len(scripts) > len({s.strip() for s in scripts}):
+        script_srcs = [
+            m.group(1).split("?")[0].strip().replace("\\", "/")
+            for m in _SCRIPT_SRC.finditer(html)
+        ]
+        if len(script_srcs) > len(set(script_srcs)):
             issues.append(f"{path}: duplicate <script src=…> inclusion.")
 
     if html_parts and all_js:
