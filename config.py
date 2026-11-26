@@ -415,6 +415,8 @@ BUILTIN_WEB_SMOKE_DEV_SERVER = os.environ.get("MAGENT_SMOKE_DEV_SERVER", "0").lo
 BUILTIN_WEB_SMOKE_DEV_TIMEOUT_SEC = int(os.environ.get("MAGENT_SMOKE_DEV_TIMEOUT_SEC", "50"))
 # JSONL audit beside magent.log (tool calls, confirmations).
 AUDIT_LOG_ENABLED = os.environ.get("MAGENT_AUDIT_LOG", "1").lower() not in ("0", "false", "no")
+# Per-turn summary JSONL (mode, tools, gates) for debugging loops.
+TURN_TRACE_ENABLED = os.environ.get("MAGENT_TURN_TRACE", "1").lower() not in ("0", "false", "no")
 
 # Strip Qwen / reasoning-model hidden reasoning blocks from visible output
 THINK_TAG_NAMES = ("think", "redacted_reasoning", "reasoning")

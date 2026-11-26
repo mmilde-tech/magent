@@ -36,6 +36,7 @@ from core.conversation import (
 )
 from core.persist_ui import PersistResult
 from core.file_digest import record_path_read_digest
+from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
     read_before_edit_block_reason,
@@ -419,6 +420,8 @@ class AgentSession:
             explore_read_turn=explore,
         )
         self.last_turn_trust = turn_trust
+        self._trace_turn_ok = True
+        self._trace_turn_iters = iteration
         self.persist(last_user_preview=user_text)
         return AgentRunResult(True, assistant_text=out_text, iterations=iteration)
 
@@ -603,6 +606,18 @@ class AgentSession:
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
         max_iters = turn.mode_report.max_iterations
+        trace_id = new_turn_trace_id()
+        trace_t0 = log_turn_begin(
+            trace_id,
+            user_preview=user_text,
+            primary_mode=turn.mode_report.primary_mode,
+            workspace=self.workspace,
+            model_id=self.model_id,
+        )
+        tools_invoked: list[str] = []
+        self._trace_turn_ok = False
+        self._trace_turn_iters = 0
+        self._trace_turn_err: str | None = None
         ui.begin_turn_activity()
         try:
             warn_at = max(1, int(max_iters * TURN_BUDGET_WARN_RATIO))
@@ -824,6 +839,7 @@ class AgentSession:
                         name = tc.function.name
                         args = repaired_args[i]
                         ui.tool_call(name, args)
+                        tools_invoked.append(name)
                         signature = tool_call_signature(name, args)
                         if signature == last_tool_signature:
                             repeat_streak += 1
@@ -1691,6 +1707,23 @@ class AgentSession:
             self.last_turn_touched = {p.replace("\\", "/") for p in touched_paths}
             if len(self.backups.changes) > turn_change_start:
                 self._turn_undo_marks.append(turn_change_start)
+            trust_fields = (
+                turn_trust.as_completion_lines() if "turn_trust" in locals() else []
+            )
+            trust_map = {}
+            for ln in trust_fields:
+                if ": " in ln:
+                    k, v = ln.split(": ", 1)
+                    trust_map[k.strip()] = v.strip()
+            log_turn_end(
+                trace_id,
+                t0=trace_t0,
+                success=bool(self._trace_turn_ok),
+                iterations=int(getattr(self, "_trace_turn_iters", 0)),
+                tools=tools_invoked,
+                trust=trust_map,
+                error=self._trace_turn_err,
+            )
 
     def _run_plan_turn(
         self,
