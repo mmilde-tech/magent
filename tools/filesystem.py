@@ -344,6 +344,11 @@ def tool_write_file(
             return _err(existing.reason, binary=existing.binary)
         encoding = existing.encoding
         write_bom = existing.had_bom
+        from tools.write_file_guard import write_file_overwrite_blocked
+
+        block = write_file_overwrite_blocked(content, existing.text)
+        if block:
+            return _err(block, path=path)
     if backups and not created:
         backup_path = backups.backup_before_write(target, rel, "write_file", created=False)
     try:

@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from config import PermissionMode
+from security.backups import BackupStore
+from tools import filesystem as fs
+from tools.write_file_guard import write_file_overwrite_blocked
+
+
+class WriteFileGuardTests(unittest.TestCase):
+    def test_placeholder_marker_blocks(self) -> None:
+        err = write_file_overwrite_blocked(
+            "header\n// ...\nfooter",
+            "x" * 3000,
+        )
+        self.assertIsNotNone(err)
+        self.assertIn("placeholder", err.lower())
+
+    def test_shrink_blocks_large_file(self) -> None:
+        old = "a" * 5000
+        err = write_file_overwrite_blocked("small", old)
+        self.assertIsNotNone(err)
+        self.assertIn("smaller", err.lower())
+
+    def test_allows_similar_size(self) -> None:
+        old = "a" * 3000
+        self.assertIsNone(write_file_overwrite_blocked(old.replace("a", "b"), old))
+
+    def test_tool_write_preserves_file_on_block(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            backups = BackupStore(ws)
+            path = ws / "big.py"
+            original = "print(1)\n" + ("# line\n" * 400)
+            path.write_text(original, encoding="utf-8")
+            r = fs.tool_write_file(
+                ws,
+                "big.py",
+                "def main():\n    # ... existing code ...\n    pass\n",
+                PermissionMode.EDIT,
+                backups,
+            )
+            self.assertFalse(r["success"])
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+
+if __name__ == "__main__":
+    unittest.main()
