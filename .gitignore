@@ -1,8 +1,11 @@
 # Local runtime (never commit)
 .local-agent/
+# Legacy paths if STATE_DIR was ever repo root — safe to delete via scripts/clean_dev_state.ps1
 sessions/
 backups/
 logs/
+.pytest_cache/
+.ruff_cache/
 *.log
 
 # Python

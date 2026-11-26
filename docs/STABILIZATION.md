@@ -19,3 +19,9 @@ python scripts/run_evals.py --intent-report
 ```
 
 **Traces:** `%STATE_DIR%/logs/turn-trace.jsonl` (alongside `magent-audit.jsonl`).
+
+**Local repo hygiene:** Runtime data defaults to `magent/.local-agent/` (`config.STATE_DIR`), not the repo root. To wipe stray root `backups/`, `sessions/`, `logs/`, and pytest caches after older runs:
+
+```powershell
+powershell -File scripts/clean_dev_state.ps1
+```
