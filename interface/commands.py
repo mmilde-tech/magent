@@ -644,9 +644,9 @@ def handle_slash_command(
                 ui.status(model_sync_empty_message())
                 return CommandResult(True)
             if len(loaded) == 1:
-                session.model_id = loaded[0]
+                session.model_id = loaded[0].id
                 session.persist()
-                ui.status(f"Synced agent → {loaded[0]}. {model_sync_switch_hint()}")
+                ui.status(f"Synced agent → {loaded[0].id}. {model_sync_switch_hint()}")
                 return CommandResult(True)
             ui.models_table(llms, session.model_id)
             ui.status("Several models are loaded — pick one with `/model <#>` or `/model <partial-name>`.")

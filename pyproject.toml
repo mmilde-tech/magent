@@ -23,6 +23,7 @@ web = [
 ]
 dev = [
     "pytest>=8.0,<9",
+    "ruff>=0.8,<1",
 ]
 # Full local agent (matches requirements.txt):
 all = [
@@ -49,7 +50,7 @@ target-version = "py311"
 extend-exclude = ["magent-web", "setup-guide-docs.js"]
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F63", "F7", "F82", "F821"]
 ignore = []
 
 [tool.ruff.lint.per-file-ignores]

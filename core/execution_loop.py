@@ -269,7 +269,7 @@ class AgentSession:
     session_record: SessionRecord | None = None
     token_totals: SessionTokenTotals = field(default_factory=SessionTokenTotals)
     backups: BackupStore = field(init=False)
-    client: OpenAI = field(init=False)
+    client: Any = field(init=False)
     cancel_event: threading.Event = field(init=False)
     _client_closed: bool = field(default=False, repr=False)
     _turn_messages_backup: list[dict[str, Any]] | None = field(default=None, repr=False)
@@ -1371,7 +1371,10 @@ class AgentSession:
                             and result.get("passed") is False
                         ):
                             turn_trust.web_smoke = "failed"
-                            smoke_in_scope = include_smoke and not vision_fix_turn
+                            smoke_in_scope = (
+                                turn.mode_report.include_web_smoke_tools
+                                and not vision_fix_turn
+                            )
                             if smoke_in_scope:
                                 ui.status(
                                     "Browser smoke: issues found — fix before claiming done."

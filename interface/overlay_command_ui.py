@@ -54,7 +54,7 @@ class OverlayCollectUI(AgentUI):
             f"[{c}]/history[/]\n"
             f"[{c}]/diff[/]  [{c}]/rollback[/]  [{c}]/undo[/]  [{c}]/memory[/]  "
             f"[{c}]/project[/]  [{c}]/project analyze[/]\n"
-            f"[{c}]/exit[/][/]\n\n"
+            f"[{c}]/exit[/]\n\n"
             f"[{d}]While a task runs, read-only commands (/help, /status, …) open this "
             f"overlay — Esc closes it without stopping the task.[/]\n"
         )
