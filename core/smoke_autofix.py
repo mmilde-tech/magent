@@ -28,20 +28,21 @@ _BODY_FIXED_BG = re.compile(
 
 
 def _css_files(workspace: Path, touched: set[str] | None = None) -> list[Path]:
+    ws = workspace.expanduser().resolve()
     found: list[Path] = []
     prefer = ("styles.css", "style.css", "site.css", "main.css")
     for name in prefer:
-        p = workspace / name
+        p = ws / name
         if p.is_file():
             found.append(p)
     if touched:
         for rel in touched:
             if PurePosixPath(rel).suffix.lower() == ".css":  # type: ignore[name-defined]
-                p = workspace / rel.replace("\\", "/")
+                p = ws / rel.replace("\\", "/")
                 if p.is_file() and p not in found:
                     found.append(p)
     if not found:
-        for p in sorted(workspace.glob("*.css"))[:6]:
+        for p in sorted(ws.glob("*.css"))[:6]:
             if p.is_file():
                 found.append(p)
     return found
@@ -66,10 +67,11 @@ def patch_css_for_smoke_hints(workspace: Path, failure_blob: str) -> list[str]:
     if not (need_h1 or need_body or need_theme_btn):
         return []
 
-    backups = BackupStore(workspace)
+    ws = workspace.expanduser().resolve()
+    backups = BackupStore(ws)
     changed: list[str] = []
 
-    for path in _css_files(workspace, None):
+    for path in _css_files(ws, None):
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
@@ -108,7 +110,7 @@ def patch_css_for_smoke_hints(workspace: Path, failure_blob: str) -> list[str]:
                     )
 
         if text != original:
-            rel = path.relative_to(workspace.resolve()).as_posix()
+            rel = path.relative_to(ws).as_posix()
             backups.backup_before_write(path, rel, "smoke_autofix")
             path.write_text(text, encoding="utf-8")
             changed.append(rel)

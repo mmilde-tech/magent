@@ -7,6 +7,18 @@ from __future__ import annotations
 
 from typing import Any
 
+GUIDANCE_MARKER = "[mAgent guidance]"
+
+
+def is_gate_nudge_content(content: str) -> bool:
+    """True for automatic gate/mAgent nudges (not the user's task message)."""
+    if not content:
+        return False
+    if content.startswith(GUIDANCE_MARKER):
+        return True
+    return content.startswith(NUDGE_PREFIXES)
+
+
 NUDGE_PREFIXES = (
     "Syntax verification blocked",
     "Built-in browser smoke",
@@ -21,13 +33,14 @@ NUDGE_PREFIXES = (
 
 def push_guidance(messages: list[dict[str, Any]], content: str) -> None:
     """Append a gate nudge, replacing the previous nudge so retries do not stack."""
+    body = content if content.startswith(GUIDANCE_MARKER) else f"{GUIDANCE_MARKER}\n{content}"
     last = messages[-1] if messages else None
     if (
         isinstance(last, dict)
         and last.get("role") == "user"
         and isinstance(last.get("content"), str)
-        and last["content"].startswith(NUDGE_PREFIXES)
+        and is_gate_nudge_content(last["content"])
     ):
-        messages[-1] = {"role": "user", "content": content}
+        messages[-1] = {"role": "user", "content": body}
         return
-    messages.append({"role": "user", "content": content})
+    messages.append({"role": "user", "content": body})

@@ -26,7 +26,12 @@ from core import lmstudio
 from core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
 from core.llm_errors import friendly_llm_error
 from core.llm_retry import is_transient_llm_error
-from core.turn_repair import cap_tool_result, repair_orphan_tool_calls, sanitize_tool_history
+from core.turn_repair import (
+    cap_tool_result,
+    parse_tool_arguments,
+    repair_orphan_tool_calls,
+    sanitize_tool_history,
+)
 from core.llm_stream_stats import SessionTokenTotals, StreamProgress, chars_to_token_estimate
 from core.conversation import (
     augment_user_text_for_read_turn,
@@ -280,6 +285,7 @@ class AgentSession:
     _turn_undo_marks: list[int] = field(default_factory=list)
 
     def __post_init__(self) -> None:
+        self.workspace = self.workspace.expanduser().resolve()
         self.client = create_lm_studio_client()
         self.cancel_event = threading.Event()
         self.backups = BackupStore(self.workspace)
@@ -627,6 +633,19 @@ class AgentSession:
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
+        pending_guidance: list[str] = []
+
+        def queue_guidance(note: str) -> None:
+            pending_guidance.append(note)
+
+        def flush_tool_batch_guidance() -> None:
+            if not pending_guidance:
+                return
+            for note in pending_guidance:
+                push_guidance(self.messages, note)
+            pending_guidance.clear()
+            self.trim_messages(ui)
+
         max_iters = turn.mode_report.max_iterations
         trace_id = new_turn_trace_id()
         trace_t0 = log_turn_begin(
@@ -886,6 +905,19 @@ class AgentSession:
                     for i, tc in enumerate(tool_calls):
                         name = tc.function.name
                         args = repaired_args[i]
+                        arg_dict, arg_err = parse_tool_arguments(args)
+                        if arg_err:
+                            result = {"success": False, "error": arg_err}
+                            ui.tool_result(name, result)
+                            self.messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.id,
+                                    "content": json.dumps(result, ensure_ascii=False),
+                                }
+                            )
+                            continue
+                        tool_path = str(arg_dict.get("path", "") or "").strip()
                         ui.tool_call(name, args)
                         tools_invoked.append(name)
                         signature = tool_call_signature(name, args)
@@ -900,22 +932,17 @@ class AgentSession:
                             ui.activity_note(
                                 "Identical tool call repeated — change arguments or finish."
                             )
-                            push_guidance(
-                                self.messages,
+                            queue_guidance(
                                 "You called the same tool with the same arguments again. "
                                 "Use a different tool, change arguments after read_file, "
-                                "or finish the task.",
+                                "or finish the task."
                             )
-                            self.trim_messages(ui)
                         if identical_tool_call_should_stop(repeat_streak):
                             if name == "validate_syntax" and syntax_valid_since_edit:
                                 result = {**REDUNDANT_VALIDATE_RESULT}
-                                try:
-                                    vp = str(json.loads(args).get("path", "") or "")
-                                    if vp:
-                                        result["path"] = vp
-                                except json.JSONDecodeError:
-                                    pass
+                                vp = str(arg_dict.get("path", "") or "")
+                                if vp:
+                                    result["path"] = vp
                                 ui.activity_note(
                                     "Skipped redundant validate_syntax (already valid this turn)."
                                 )
@@ -972,17 +999,9 @@ class AgentSession:
                             result = {"success": False, "error": "Cancelled by user."}
                         else:
                             if allowed and name == "run_terminal":
-                                try:
-                                    cmd_ok = str(json.loads(args).get("command", "")).strip()
-                                    if cmd_ok:
-                                        self.allowed_shell_commands.add(cmd_ok)
-                                except json.JSONDecodeError:
-                                    pass
-                            tool_path = ""
-                            try:
-                                tool_path = str(json.loads(args).get("path", "") or "").strip()
-                            except json.JSONDecodeError:
-                                pass
+                                cmd_ok = str(arg_dict.get("command", "") or "").strip()
+                                if cmd_ok:
+                                    self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":
                                 from tools.write_file_guard import write_file_arguments_unsafe
 
@@ -1087,10 +1106,6 @@ class AgentSession:
                                         format_preview_confirm_body,
                                     )
 
-                                    try:
-                                        arg_dict = json.loads(args)
-                                    except json.JSONDecodeError:
-                                        arg_dict = {}
                                     preview = build_edit_preview(
                                         self.workspace, name, arg_dict
                                     )
@@ -1124,13 +1139,7 @@ class AgentSession:
                                         "Skipped redundant run_web_smoke (already passed this turn)."
                                     )
                                 elif name == "validate_syntax" and syntax_valid_since_edit:
-                                    vpath = ""
-                                    try:
-                                        vpath = str(
-                                            json.loads(args).get("path", "") or ""
-                                        ).strip()
-                                    except json.JSONDecodeError:
-                                        pass
+                                    vpath = str(arg_dict.get("path", "") or "").strip()
                                     if (
                                         not vpath
                                         or not last_syntax_valid_path
@@ -1175,13 +1184,9 @@ class AgentSession:
                                     norm = tool_path.replace("\\", "/").lower()
                                     slice_key = norm
                                     if name == "read_file":
-                                        try:
-                                            ra = json.loads(args)
-                                            sl = ra.get("start_line")
-                                            el = ra.get("end_line")
-                                            slice_key = f"{norm}@{sl}:{el}"
-                                        except json.JSONDecodeError:
-                                            slice_key = norm
+                                        sl = arg_dict.get("start_line")
+                                        el = arg_dict.get("end_line")
+                                        slice_key = f"{norm}@{sl}:{el}"
                                     read_path_counts[slice_key] = (
                                         read_path_counts.get(slice_key, 0) + 1
                                     )
@@ -1194,12 +1199,10 @@ class AgentSession:
                                         ui.activity_note(
                                             f"Re-read {tool_path} ({n}×) — apply_patch/edit_file next."
                                         )
-                                        push_guidance(
-                                            self.messages,
+                                        queue_guidance(
                                             f"You read {tool_path!r} {n} times. "
-                                            "Edit with apply_patch or edit_file now, or finish.",
+                                            "Edit with apply_patch or edit_file now, or finish."
                                         )
-                                        self.trim_messages(ui)
                             if (
                                 name == "run_terminal"
                                 and config.PROMPT_FOR_FULL_SHELL
@@ -1208,11 +1211,7 @@ class AgentSession:
                                 and "FULL ACCESS" in str(result.get("error", ""))
                                 and hasattr(ui, "confirm_action")
                             ):
-                                cmd = ""
-                                try:
-                                    cmd = str(json.loads(args).get("command", "") or "")
-                                except json.JSONDecodeError:
-                                    pass
+                                cmd = str(arg_dict.get("command", "") or "")
                                 body = (
                                     "SHELL COMMAND (needs FULL ACCESS)\n"
                                     "────────────────────────────\n"
@@ -1263,11 +1262,7 @@ class AgentSession:
                             elif name == "run_terminal":
                                 _log_shell_output(ui, result)
                         if name in EDIT_TOUCH_TOOLS:
-                            rel_path = None
-                            try:
-                                rel_path = json.loads(args).get("path")
-                            except json.JSONDecodeError:
-                                pass
+                            rel_path = arg_dict.get("path")
                             if isinstance(rel_path, str) and rel_path.strip():
                                 if result.get("success"):
                                     touched_paths.add(rel_path.strip())
@@ -1281,13 +1276,11 @@ class AgentSession:
                                         and not minimal_edit_nudge_sent
                                     ):
                                         minimal_edit_nudge_sent = True
-                                        push_guidance(
-                                            self.messages,
+                                        queue_guidance(
                                             "Minimal-change task: the edit succeeded on disk. "
                                             "Reply done in chat and do not call more tools — "
-                                            "no contrast, theme, or other fixes this turn.",
+                                            "no contrast, theme, or other fixes this turn."
                                         )
-                                        self.trim_messages(ui)
                                 else:
                                     failed_edits.append(
                                         {
@@ -1312,40 +1305,34 @@ class AgentSession:
                                                     "named in run_web_smoke output. Then run_web_smoke."
                                                 )
                                             )
-                                            push_guidance(
-                                                self.messages,
+                                            queue_guidance(
                                                 f"edit_file no_op on {rel}: that block is already on disk. "
                                                 "Do not repeat the same old_string/new_string."
-                                                f"{extra}",
+                                                f"{extra}"
                                             )
                                         elif "old_string not found" in err:
-                                            push_guidance(
-                                                self.messages,
+                                            queue_guidance(
                                                 f"edit_file on {rel}: old_string did not match the file. "
                                                 "Call read_file on that path with line_numbers true, copy "
                                                 "4–10 contiguous lines into old_string (no literal \\n in "
-                                                "JSON). Earlier reads may have been trimmed from context.",
+                                                "JSON). Earlier reads may have been trimmed from context."
                                             )
                                     elif name == "apply_patch":
                                         err = str(result.get("error") or "")
                                         rel = rel_path.strip() if rel_path else tool_path
                                         if "context mismatch" in err or "did not match" in err:
-                                            push_guidance(
-                                                self.messages,
+                                            queue_guidance(
                                                 f"apply_patch on {rel} failed: hunk context must match "
                                                 "the file exactly (spaces, comments, blank lines). "
                                                 "read_file with line_numbers true on that path, then "
                                                 "use edit_file with a 4–10 line old_string copied verbatim "
-                                                "— often more reliable than apply_patch with local models.",
+                                                "— often more reliable than apply_patch with local models."
                                             )
                                         elif result.get("no_op"):
-                                            push_guidance(
-                                                self.messages,
+                                            queue_guidance(
                                                 f"apply_patch on {rel}: patch matched file but changed "
-                                                "nothing — read_file and try a different hunk or edit_file.",
+                                                "nothing — read_file and try a different hunk or edit_file."
                                             )
-                                    if name in ("edit_file", "apply_patch"):
-                                        self.trim_messages(ui)
                         if name in ("run_web_smoke", "validate_syntax", "verify_file"):
                             verify_tool_results.append(result)
                         if (
@@ -1354,12 +1341,9 @@ class AgentSession:
                             and result.get("valid") is not False
                         ):
                             syntax_valid_since_edit = True
-                            try:
-                                last_syntax_valid_path = str(
-                                    json.loads(args).get("path", "") or ""
-                                ).strip()
-                            except json.JSONDecodeError:
-                                pass
+                            last_syntax_valid_path = str(
+                                arg_dict.get("path", "") or ""
+                            ).strip()
                         if (
                             name == "run_web_smoke"
                             and result.get("success")
@@ -1384,36 +1368,28 @@ class AgentSession:
                                 if user_wants_smoke_driven_fixes(user_text) and "contrast" in err_blob:
                                     from core.smoke_guidance import smoke_midturn_guidance
 
-                                    push_guidance(
-                                        self.messages,
+                                    queue_guidance(
                                         smoke_midturn_guidance(
                                             user_text, contrast_in_report=True
-                                        ),
+                                        )
                                     )
-                                    self.trim_messages(ui)
                             else:
                                 ui.status(
                                     "Browser smoke noted issues — out of scope for this task."
                                 )
-                                push_guidance(
-                                    self.messages,
+                                queue_guidance(
                                     "[mAgent] Smoke/contrast is not part of this prompt "
                                     "(screenshot fix or scoped edit). Ignore contrast/theme "
                                     "failures and finish what the user asked. Run /smoke "
-                                    "later if they want QA.",
+                                    "later if they want QA."
                                 )
-                                self.trim_messages(ui)
                         ui.tool_result(name, result)
                         if (
                             config.SHOW_EDIT_DIFF_ON_SAVE
                             and name in EDIT_TOUCH_TOOLS
                             and result.get("success")
                         ):
-                            rel = None
-                            try:
-                                rel = json.loads(args).get("path")
-                            except json.JSONDecodeError:
-                                pass
+                            rel = arg_dict.get("path")
                             if isinstance(rel, str) and rel.strip() and ctx.backups:
                                 diff_info = ctx.backups.diff_against_backup(
                                     rel.strip(),
@@ -1428,6 +1404,7 @@ class AgentSession:
                                 "content": json.dumps(result, ensure_ascii=False),
                             }
                         )
+                    flush_tool_batch_guidance()
                     batch_names = [tc.function.name for tc in tool_calls]
                     if is_verify_only_tool_batch(batch_names) and verify_batch_all_ok(
                         batch_names, verify_tool_results

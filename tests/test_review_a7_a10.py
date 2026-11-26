@@ -1,0 +1,58 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from core.context_manager import trim_context
+from core.turn_guidance import GUIDANCE_MARKER, is_gate_nudge_content
+from core.turn_repair import parse_tool_arguments
+
+
+class ParseToolArgumentsTests(unittest.TestCase):
+    def test_array_payload_rejected(self) -> None:
+        d, err = parse_tool_arguments("[]")
+        self.assertEqual(d, {})
+        self.assertIn("object", err or "")
+
+    def test_string_payload_rejected(self) -> None:
+        d, err = parse_tool_arguments('"path"')
+        self.assertEqual(d, {})
+        self.assertIsNotNone(err)
+
+
+class ContextPinTests(unittest.TestCase):
+    def test_trim_pins_real_user_not_gate_nudge(self) -> None:
+        task = "Fix the login button color"
+        nudge = f"{GUIDANCE_MARKER}\nSyntax verification blocked this turn."
+        blob = "x" * 120_000
+        messages = [
+            {"role": "system", "content": "system"},
+            {"role": "user", "content": task},
+            {"role": "assistant", "content": blob},
+            {"role": "user", "content": nudge},
+        ]
+        trimmed = trim_context(messages, max_chars=2000)
+        after_system = [m for m in trimmed if m.get("role") != "system"]
+        self.assertGreater(len(after_system), 0)
+        pinned_user = next(m for m in after_system if m.get("role") == "user")
+        self.assertEqual(pinned_user["content"], task)
+        self.assertFalse(is_gate_nudge_content(pinned_user["content"]))
+
+
+class SmokeAutofixPathTests(unittest.TestCase):
+    def test_relative_to_resolved_workspace(self) -> None:
+        from core.smoke_autofix import patch_css_for_smoke_hints
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td).resolve()
+            (ws / "styles.css").write_text("h1 { color: #000; }\n", encoding="utf-8")
+            # No failure hints → no patch; exercise _css_files + relative_to without ValueError
+            changed = patch_css_for_smoke_hints(ws, "")
+            self.assertEqual(changed, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

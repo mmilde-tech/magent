@@ -314,10 +314,16 @@ def _shrink_tool_results(messages: list[dict[str, Any]], max_chars: int) -> list
 
 
 def _latest_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Pin the current task — the most recent user message — when trimming history."""
+    """Pin the user's task message when trimming (skip gate nudges)."""
+    from core.turn_guidance import is_gate_nudge_content
+
     for m in reversed(messages):
-        if m.get("role") == "user":
-            return m
+        if m.get("role") != "user":
+            continue
+        c = m.get("content")
+        if isinstance(c, str) and is_gate_nudge_content(c):
+            continue
+        return m
     return None
 
 

@@ -10,6 +10,18 @@ from typing import Any
 
 from config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS, TOOL_READ_FILE_MAX_CHARS
 
+def parse_tool_arguments(args: str) -> tuple[dict[str, Any], str | None]:
+    """Parse tool call JSON; non-object payloads return an error string."""
+    raw = (args or "").strip() or "{}"
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}, "Malformed tool arguments (expected a JSON object)."
+    if not isinstance(parsed, dict):
+        return {}, "Tool arguments must be a JSON object."
+    return parsed, None
+
+
 _CANCELLED_TOOL = json.dumps(
     {"success": False, "error": "Cancelled or interrupted before this tool finished."},
     ensure_ascii=False,

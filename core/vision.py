@@ -132,7 +132,7 @@ def downscale_images_for_vision(paths: list[Path], *, max_edge: int = 960) -> li
 
 
 def attachments_dir(workspace: Path) -> Path:
-    d = workspace.resolve() / ".local-agent" / "attachments"
+    d = workspace.expanduser().resolve() / ".local-agent" / "attachments"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
