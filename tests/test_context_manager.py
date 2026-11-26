@@ -215,6 +215,29 @@ class ContextManagerTests(unittest.TestCase):
         grown = out + [{"role": "assistant", "content": "next step"}]
         self.assertEqual(trim_context(grown, max_chars=10_000)[: len(out)], out)
 
+    def test_drop_removes_full_multi_tool_group(self) -> None:
+        """P0-2: trimming must not leave orphan tool messages before the assistant."""
+        messages = [
+            {"role": "system", "content": "s"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {"id": "a", "type": "function", "function": {"name": "x", "arguments": "{}"}},
+                    {"id": "b", "type": "function", "function": {"name": "y", "arguments": "{}"}},
+                    {"id": "c", "type": "function", "function": {"name": "z", "arguments": "{}"}},
+                ],
+            },
+            {"role": "tool", "tool_call_id": "a", "content": "r1" * 800},
+            {"role": "tool", "tool_call_id": "b", "content": "r2" * 800},
+            {"role": "tool", "tool_call_id": "c", "content": "r3" * 800},
+            {"role": "user", "content": "current-task"},
+        ]
+        out = trim_context(messages, max_chars=400)
+        first_non_system = next(m for m in out if m.get("role") != "system")
+        self.assertNotEqual(first_non_system.get("role"), "tool")
+        self.assertTrue(any(m.get("content") == "current-task" for m in out))
+
     def test_tool_pair_removed_together_when_needed(self) -> None:
         messages = [
             {"role": "system", "content": "s"},

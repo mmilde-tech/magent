@@ -321,6 +321,20 @@ def _latest_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
     return None
 
 
+def _drop_head_unit(rest: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop one logical unit from the front — assistant plus all following tool replies."""
+    if not rest:
+        return rest
+    if rest[0].get("role") == "assistant":
+        drop = 1
+        i = 1
+        while i < len(rest) and rest[i].get("role") == "tool":
+            drop += 1
+            i += 1
+        return rest[drop:]
+    return rest[1:]
+
+
 def _drop_oldest(messages: list[dict[str, Any]], max_chars: int) -> list[dict[str, Any]]:
     if not messages:
         return messages
@@ -335,11 +349,9 @@ def _drop_oldest(messages: list[dict[str, Any]], max_chars: int) -> list[dict[st
     if pinned is not None:
         head.append(pinned)
     while rest and estimate_message_chars(head + rest) > max_chars:
-        if len(rest) >= 2 and rest[0].get("role") == "assistant" and rest[1].get("role") == "tool":
-            rest = rest[2:]
-        else:
-            rest = rest[1:]
-    return head + rest
+        rest = _drop_head_unit(rest)
+    merged = head + rest
+    return repair_orphan_tool_calls(sanitize_tool_history(merged))
 
 
 def trim_context(
