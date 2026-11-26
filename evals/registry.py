@@ -25,6 +25,11 @@ SUITES: dict[str, list[str]] = {
         "tests/test_patch_apply.py",
         "tests/test_fake_llm_delivery_loop.py",
     ],
+    "intent": [
+        "tests/test_intent_fixtures.py",
+        "tests/test_turn_mode.py",
+        "tests/test_contrast_edit_intent.py",
+    ],
     "full": [],  # filled below
 }
 

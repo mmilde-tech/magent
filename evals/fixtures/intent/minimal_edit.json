@@ -1,0 +1,11 @@
+{
+  "id": "minimal_edit",
+  "prompt": "minimal change only: remove one unused CSS property",
+  "expect": {
+    "primary_mode": "minimal_edit",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "minimal_edit_turn": true
+    }
+  }
+}

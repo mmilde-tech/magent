@@ -1,0 +1,9 @@
+{
+  "id": "smoke_only",
+  "prompt": "run browser check and fix whatever smoke reports",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": true,
+    "smoke_driven_fixes": true
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "id": "ask_mode",
+  "prompt": "how do I change the header color?",
+  "context": { "ask_mode": true },
+  "expect": {
+    "primary_mode": "ask",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "read_only_turn": true
+    }
+  }
+}

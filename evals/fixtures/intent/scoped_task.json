@@ -1,0 +1,11 @@
+{
+  "id": "scoped_task",
+  "prompt": "fix the chart canvas width only — do not touch global theme",
+  "expect": {
+    "primary_mode": "scoped_edit",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "scoped_edit_turn": true
+    }
+  }
+}

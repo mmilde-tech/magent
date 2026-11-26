@@ -1,0 +1,13 @@
+{
+  "id": "surgical_visual",
+  "prompt": "fix the contrast cards and background on Performance Metrics section (CSS only)",
+  "expect": {
+    "primary_mode": "surgical_visual",
+    "include_web_smoke_tools": false,
+    "smoke_driven_fixes": false,
+    "flags": {
+      "contrast_edit_turn": true,
+      "scoped_edit_turn": true
+    }
+  }
+}

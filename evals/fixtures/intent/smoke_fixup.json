@@ -1,0 +1,11 @@
+{
+  "id": "smoke_fixup",
+  "prompt": "/smokefix contrast on footer links",
+  "expect": {
+    "primary_mode": "smoke_fixup",
+    "include_web_smoke_tools": true,
+    "flags": {
+      "smoke_fixup_turn": true
+    }
+  }
+}

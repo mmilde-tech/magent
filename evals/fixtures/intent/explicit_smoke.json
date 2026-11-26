@@ -1,0 +1,9 @@
+{
+  "id": "explicit_smoke",
+  "prompt": "run smoke test and fix contrast",
+  "expect": {
+    "primary_mode": "default",
+    "include_web_smoke_tools": true,
+    "smoke_driven_fixes": true
+  }
+}

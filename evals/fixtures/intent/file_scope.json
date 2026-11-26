@@ -1,0 +1,12 @@
+{
+  "id": "file_scope",
+  "prompt": "css only: darken .metric-card background",
+  "context": { "file_scope_active": true, "file_scope_summary": "CSS only" },
+  "expect": {
+    "primary_mode": "file_scope",
+    "include_web_smoke_tools": false,
+    "flags": {
+      "file_scope_turn": true
+    }
+  }
+}
