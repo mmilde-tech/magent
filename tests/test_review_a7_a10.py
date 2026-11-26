@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from core.context_manager import trim_context
+from core.tool_batch_guidance import ToolBatchGuidance
 from core.turn_guidance import GUIDANCE_MARKER, is_gate_nudge_content
 from core.turn_repair import parse_tool_arguments
 
@@ -21,6 +22,22 @@ class ParseToolArgumentsTests(unittest.TestCase):
         d, err = parse_tool_arguments('"path"')
         self.assertEqual(d, {})
         self.assertIsNotNone(err)
+
+
+class ToolBatchGuidanceTests(unittest.TestCase):
+    def test_flush_defers_until_end(self) -> None:
+        messages: list[dict] = [
+            {"role": "system", "content": "sys"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1"}]},
+        ]
+        flags = {"trimmed": False}
+        batch = ToolBatchGuidance(messages, lambda: flags.update(trimmed=True))
+        batch.queue("nudge one")
+        self.assertEqual(len(messages), 2)
+        batch.flush()
+        self.assertTrue(flags["trimmed"])
+        self.assertGreater(len(messages), 2)
+        self.assertIn(GUIDANCE_MARKER, messages[-1]["content"])
 
 
 class ContextPinTests(unittest.TestCase):

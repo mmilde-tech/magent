@@ -26,6 +26,7 @@ from core import lmstudio
 from core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
 from core.llm_errors import friendly_llm_error
 from core.llm_retry import is_transient_llm_error
+from core.tool_batch_guidance import ToolBatchGuidance
 from core.turn_repair import (
     cap_tool_result,
     parse_tool_arguments,
@@ -633,18 +634,10 @@ class AgentSession:
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
-        pending_guidance: list[str] = []
-
-        def queue_guidance(note: str) -> None:
-            pending_guidance.append(note)
-
-        def flush_tool_batch_guidance() -> None:
-            if not pending_guidance:
-                return
-            for note in pending_guidance:
-                push_guidance(self.messages, note)
-            pending_guidance.clear()
-            self.trim_messages(ui)
+        batch_guidance = ToolBatchGuidance(
+            self.messages,
+            lambda: self.trim_messages(ui),
+        )
 
         max_iters = turn.mode_report.max_iterations
         trace_id = new_turn_trace_id()
@@ -932,7 +925,7 @@ class AgentSession:
                             ui.activity_note(
                                 "Identical tool call repeated — change arguments or finish."
                             )
-                            queue_guidance(
+                            batch_guidance.queue(
                                 "You called the same tool with the same arguments again. "
                                 "Use a different tool, change arguments after read_file, "
                                 "or finish the task."
@@ -1199,7 +1192,7 @@ class AgentSession:
                                         ui.activity_note(
                                             f"Re-read {tool_path} ({n}×) — apply_patch/edit_file next."
                                         )
-                                        queue_guidance(
+                                        batch_guidance.queue(
                                             f"You read {tool_path!r} {n} times. "
                                             "Edit with apply_patch or edit_file now, or finish."
                                         )
@@ -1276,7 +1269,7 @@ class AgentSession:
                                         and not minimal_edit_nudge_sent
                                     ):
                                         minimal_edit_nudge_sent = True
-                                        queue_guidance(
+                                        batch_guidance.queue(
                                             "Minimal-change task: the edit succeeded on disk. "
                                             "Reply done in chat and do not call more tools — "
                                             "no contrast, theme, or other fixes this turn."
@@ -1305,13 +1298,13 @@ class AgentSession:
                                                     "named in run_web_smoke output. Then run_web_smoke."
                                                 )
                                             )
-                                            queue_guidance(
+                                            batch_guidance.queue(
                                                 f"edit_file no_op on {rel}: that block is already on disk. "
                                                 "Do not repeat the same old_string/new_string."
                                                 f"{extra}"
                                             )
                                         elif "old_string not found" in err:
-                                            queue_guidance(
+                                            batch_guidance.queue(
                                                 f"edit_file on {rel}: old_string did not match the file. "
                                                 "Call read_file on that path with line_numbers true, copy "
                                                 "4–10 contiguous lines into old_string (no literal \\n in "
@@ -1321,7 +1314,7 @@ class AgentSession:
                                         err = str(result.get("error") or "")
                                         rel = rel_path.strip() if rel_path else tool_path
                                         if "context mismatch" in err or "did not match" in err:
-                                            queue_guidance(
+                                            batch_guidance.queue(
                                                 f"apply_patch on {rel} failed: hunk context must match "
                                                 "the file exactly (spaces, comments, blank lines). "
                                                 "read_file with line_numbers true on that path, then "
@@ -1329,7 +1322,7 @@ class AgentSession:
                                                 "— often more reliable than apply_patch with local models."
                                             )
                                         elif result.get("no_op"):
-                                            queue_guidance(
+                                            batch_guidance.queue(
                                                 f"apply_patch on {rel}: patch matched file but changed "
                                                 "nothing — read_file and try a different hunk or edit_file."
                                             )
@@ -1368,7 +1361,7 @@ class AgentSession:
                                 if user_wants_smoke_driven_fixes(user_text) and "contrast" in err_blob:
                                     from core.smoke_guidance import smoke_midturn_guidance
 
-                                    queue_guidance(
+                                    batch_guidance.queue(
                                         smoke_midturn_guidance(
                                             user_text, contrast_in_report=True
                                         )
@@ -1377,7 +1370,7 @@ class AgentSession:
                                 ui.status(
                                     "Browser smoke noted issues — out of scope for this task."
                                 )
-                                queue_guidance(
+                                batch_guidance.queue(
                                     "[mAgent] Smoke/contrast is not part of this prompt "
                                     "(screenshot fix or scoped edit). Ignore contrast/theme "
                                     "failures and finish what the user asked. Run /smoke "
@@ -1404,7 +1397,7 @@ class AgentSession:
                                 "content": json.dumps(result, ensure_ascii=False),
                             }
                         )
-                    flush_tool_batch_guidance()
+                    batch_guidance.flush()
                     batch_names = [tc.function.name for tc in tool_calls]
                     if is_verify_only_tool_batch(batch_names) and verify_batch_all_ok(
                         batch_names, verify_tool_results
