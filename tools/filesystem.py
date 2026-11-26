@@ -372,6 +372,66 @@ def tool_write_file(
     return _ok(out)
 
 
+def tool_replace_lines(
+    workspace: Path,
+    path: str,
+    start_line: int,
+    end_line: int,
+    content: str,
+    permission: PermissionMode = PermissionMode.EDIT,
+    backups: BackupStore | None = None,
+) -> dict:
+    """Replace inclusive 1-based line range with new content (surgical multi-line edit)."""
+    if not can_write(permission):
+        return {"success": False, "error": "Write denied in read-only mode."}
+    try:
+        target = resolve_in_workspace(workspace, path)
+    except PermissionError as e:
+        return _err(str(e))
+    reason = protected_path_reason(path)
+    if reason:
+        return _err(reason)
+    if not target.is_file():
+        return _err(f"File not found: {path}")
+    s = max(1, int(start_line))
+    e = max(s, int(end_line))
+    decoded = read_workspace_text_file(target)
+    if isinstance(decoded, TextReadFailure):
+        return _err(decoded.reason, binary=decoded.binary)
+    lines = decoded.text.splitlines()
+    if s > len(lines):
+        return _err(f"start_line {s} past end of file ({len(lines)} lines).", path=path)
+    e = min(e, len(lines))
+    new_lines = _normalize_newlines(content).splitlines()
+    updated_lines = lines[: s - 1] + new_lines + lines[e:]
+    updated = "\n".join(updated_lines)
+    if decoded.text.endswith("\n"):
+        updated += "\n"
+    rel = path.replace("\\", "/")
+    newline = _detect_newline(decoded.text)
+    if backups:
+        backups.backup_before_write(target, rel, "replace_lines", created=False)
+    try:
+        _atomic_write_text(
+            target,
+            updated,
+            newline=newline,
+            encoding=decoded.encoding,
+            write_bom=decoded.had_bom,
+        )
+    except OSError as err:
+        return _err(str(err))
+    return _ok(
+        {
+            "path": path,
+            "start_line": s,
+            "end_line": e,
+            "lines_replaced": e - s + 1,
+            "encoding": decoded.encoding,
+        }
+    )
+
+
 def tool_edit_file(
     workspace: Path,
     path: str,
@@ -729,6 +789,9 @@ def tool_search_in_files(
     path: str = ".",
     max_matches: int = 40,
     permission: PermissionMode = PermissionMode.EDIT,
+    *,
+    regex: bool = False,
+    ignore_case: bool = False,
 ) -> dict:
     try:
         root = resolve_in_workspace(workspace, path)
@@ -736,6 +799,15 @@ def tool_search_in_files(
         return _err(str(e))
     if not query.strip():
         return _err("Empty search query.")
+    pattern = None
+    if regex:
+        flags = re.IGNORECASE if ignore_case else 0
+        try:
+            pattern = re.compile(query, flags)
+        except re.error as e:
+            return _err(f"Invalid regex: {e}")
+    elif ignore_case:
+        query_cmp = query.lower()
     matches: list[dict] = []
     skip_dirs = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent"}
     ws_root = workspace.resolve()
@@ -764,12 +836,27 @@ def tool_search_in_files(
                 text = dec.text
             except OSError:
                 continue
-            if query not in text:
+            if pattern is not None:
+                if not pattern.search(text):
+                    continue
+            elif ignore_case:
+                if query_cmp not in text.lower():
+                    continue
+            elif query not in text:
                 continue
             rel = os.path.relpath(fp, workspace.resolve())
             line_hits = []
             for i, line in enumerate(text.splitlines(), 1):
-                if query in line:
+                matched = (
+                    pattern.search(line)
+                    if pattern is not None
+                    else (
+                        query_cmp in line.lower()
+                        if ignore_case
+                        else query in line
+                    )
+                )
+                if matched:
                     line_hits.append({"line": i, "text": line.strip()[:200]})
                 if len(line_hits) >= 5:
                     break

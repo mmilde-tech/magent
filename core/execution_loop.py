@@ -35,6 +35,7 @@ from core.conversation import (
     build_system_prompt_for_turn,
 )
 from core.persist_ui import PersistResult
+from core.file_digest import record_path_read_digest
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
     read_before_edit_block_reason,
@@ -602,7 +603,6 @@ class AgentSession:
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
         max_iters = turn.mode_report.max_iterations
-
         ui.begin_turn_activity()
         try:
             warn_at = max(1, int(max_iters * TURN_BUDGET_WARN_RATIO))
@@ -943,19 +943,27 @@ class AgentSession:
                             blocked: str | None = None
                             if (
                                 config.READ_BEFORE_EDIT_ENABLED
-                                and name in ("edit_file", "write_file", "apply_patch")
+                                and name
+                                in ("edit_file", "write_file", "apply_patch", "replace_lines")
                                 and tool_path
                             ):
+                                digests = (
+                                    ctx.path_read_digests
+                                    if config.READ_STALE_GUARD_ENABLED
+                                    else None
+                                )
                                 blocked = read_before_edit_block_reason(
                                     self.workspace,
                                     tool_path,
                                     paths_read_this_turn,
                                     tool=name,
                                     allow_create_without_read=config.READ_BEFORE_EDIT_ALLOW_CREATE,
+                                    path_digests=digests,
                                 )
                             if (
                                 file_scope_turn
-                                and name in ("edit_file", "write_file", "apply_patch")
+                                and name
+                                in ("edit_file", "write_file", "apply_patch", "replace_lines")
                                 and tool_path
                                 and not path_allowed_by_edit_scope(tool_path, edit_file_scope)
                             ):
@@ -1004,7 +1012,8 @@ class AgentSession:
                                 preview_ok = True
                                 if (
                                     config.EDIT_PREVIEW_ENABLED
-                                    and name in ("write_file", "edit_file", "apply_patch")
+                                    and name
+                                    in ("write_file", "edit_file", "apply_patch", "replace_lines")
                                     and tool_path
                                     and hasattr(ui, "confirm_action")
                                 ):
@@ -1080,6 +1089,10 @@ class AgentSession:
                                     )
                             if name == "read_file" and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
+                                if tool_path and config.READ_STALE_GUARD_ENABLED:
+                                    record_path_read_digest(
+                                        ctx.path_read_digests, self.workspace, tool_path
+                                    )
                                 if tool_path:
                                     sl = result.get("start_line")
                                     el = result.get("end_line")

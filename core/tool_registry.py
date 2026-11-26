@@ -27,6 +27,7 @@ class ToolContext:
     backups: BackupStore | None = None
     ask_only: bool = False
     read_line_windows: dict[str, tuple[int, int]] = field(default_factory=dict)
+    path_read_digests: dict[str, str] = field(default_factory=dict)
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -253,14 +254,57 @@ def _build_tool_schemas() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "search_in_files",
-                "description": "Search for a substring in text files under a directory.",
+                "description": (
+                    "Search text files under a directory (substring or regex). "
+                    "Use regex=true for patterns; ignore_case for case-insensitive match."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "query": {"type": "string"},
                         "path": {"type": "string", "default": "."},
+                        "regex": {"type": "boolean", "default": False},
+                        "ignore_case": {"type": "boolean", "default": False},
                     },
                     "required": ["query"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "replace_lines",
+                "description": (
+                    "Replace an inclusive 1-based line range with new content. "
+                    "Prefer after read_file with line_numbers; smaller than whole-file write_file."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "start_line": {"type": "integer"},
+                        "end_line": {"type": "integer"},
+                        "content": {"type": "string"},
+                    },
+                    "required": ["path", "start_line", "end_line", "content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_tests",
+                "description": (
+                    "Run pytest (or unittest discover) under the workspace. "
+                    "Use after edits to confirm tests pass; path defaults to project root."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string", "default": "."},
+                        "timeout_sec": {"type": "integer", "default": 180},
+                    },
+                    "required": [],
                 },
             },
         },
@@ -481,7 +525,34 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "delete_file":
             return fs_tools.tool_delete_file(ws, args["path"], perm, backups)
         if name == "search_in_files":
-            return fs_tools.tool_search_in_files(ws, args["query"], args.get("path", "."), permission=perm)
+            return fs_tools.tool_search_in_files(
+                ws,
+                args["query"],
+                args.get("path", "."),
+                permission=perm,
+                regex=bool(args.get("regex", False)),
+                ignore_case=bool(args.get("ignore_case", False)),
+            )
+        if name == "replace_lines":
+            result = fs_tools.tool_replace_lines(
+                ws,
+                args["path"],
+                args["start_line"],
+                args["end_line"],
+                args["content"],
+                perm,
+                backups,
+            )
+            return _attach_syntax_check(ws, result, args.get("path", ""))
+        if name == "run_tests":
+            from tools.run_tests import tool_run_tests
+
+            return tool_run_tests(
+                ws,
+                args.get("path", "."),
+                perm,
+                timeout_sec=int(args.get("timeout_sec", 180)),
+            )
         if name == "verify_file":
             return verify_tools.tool_verify_file(ws, args["path"])
         if name == "validate_syntax":

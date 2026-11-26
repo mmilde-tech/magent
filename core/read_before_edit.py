@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from core.file_digest import file_content_digest
 from security.protected_paths import normalize_rel_path
 
 READ_TOOLS = frozenset({"read_file"})
@@ -60,6 +61,30 @@ def path_was_read(rel_path: str, paths_read: set[str]) -> bool:
     return norm in paths_read or norm.lower() in low
 
 
+def read_stale_block_reason(
+    workspace: Path,
+    rel_path: str,
+    path_digests: dict[str, str] | None,
+) -> str | None:
+    """Block edits when the file bytes changed since the last read_file this turn."""
+    if not path_digests:
+        return None
+    norm = normalize_rel_path(rel_path)
+    if not norm:
+        return None
+    key = norm.lower()
+    prior = path_digests.get(key)
+    if not prior:
+        return None
+    current = file_content_digest(workspace / norm)
+    if current and current != prior:
+        return (
+            f"{norm!r} changed on disk after your read_file. "
+            "read_file it again, then apply_patch/edit_file."
+        )
+    return None
+
+
 def read_before_edit_block_reason(
     workspace: Path,
     rel_path: str,
@@ -67,6 +92,7 @@ def read_before_edit_block_reason(
     *,
     tool: str,
     allow_create_without_read: bool,
+    path_digests: dict[str, str] | None = None,
 ) -> str | None:
     """None if the write may proceed; else error text for the tool result."""
     norm = normalize_rel_path(rel_path)
@@ -77,6 +103,9 @@ def read_before_edit_block_reason(
         return None
     if not target.is_file() and tool == "edit_file":
         return None
+    stale = read_stale_block_reason(workspace, norm, path_digests)
+    if stale:
+        return stale
     if path_was_read(norm, paths_read):
         return None
     return (
