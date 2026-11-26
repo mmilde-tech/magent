@@ -740,7 +740,8 @@ def evaluate_syntax_gate(
     *,
     strict_unknown: bool,
 ) -> SyntaxGateReport:
-    ordered = sorted(expand_web_related_paths(workspace, list(paths)))
+    touched = {p.replace("\\", "/") for p in paths}
+    ordered = sorted(touched | expand_web_related_paths(workspace, list(paths)))
     failures: list[dict] = []
     unknowns: list[dict] = []
     for path in ordered:

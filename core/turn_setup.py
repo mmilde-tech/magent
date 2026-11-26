@@ -219,7 +219,8 @@ def setup_turn(
             include_web_smoke=smoke_tools,
         )
     )
-    effective_perm = PermissionMode.READ_ONLY if modes.read_only_turn else permission
+    # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
+    effective_perm = permission
     tool_context = ToolContext(
         workspace=workspace,
         permission=effective_perm,

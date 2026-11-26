@@ -131,7 +131,8 @@ _I18N_VISUAL = re.compile(
 
 _WEB_SUFFIX = frozenset({".html", ".htm", ".css", ".scss", ".js", ".mjs", ".cjs"})
 _EN_EDIT_FALLBACK = re.compile(
-    r"(?i)\b(add|remove|delete|change|update|edit|fix|insert|modify|create|build|write)\b"
+    r"(?i)\b(add|remove|delete|change|update|edit|fix|insert|modify|create|build|write|"
+    r"implement|refactor|rewrite|optimize|convert|migrate|extract)\b"
 )
 
 

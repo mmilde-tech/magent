@@ -27,7 +27,12 @@ class _StubUI:
 class WebSmokeGateTests(unittest.TestCase):
     @patch("core.turn_gates.evaluate_builtin_web_smoke")
     def test_passing_smoke_sets_trust(self, mock_eval) -> None:
-        mock_eval.return_value = VerifyGateReport(config_path=None, title="web smoke")
+        mock_eval.return_value = VerifyGateReport(
+            config_path=None,
+            title="web smoke",
+            hooks_run=["builtin web smoke"],
+            passed=True,
+        )
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
             trust = TurnTrustReport()

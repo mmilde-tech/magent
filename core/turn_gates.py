@@ -464,11 +464,15 @@ def run_web_smoke_gate(
             ui.activity_note("Web smoke max retries — turn will finish (not a hard stop).")
         elif not user_fix:
             ui.status("Task finished — browser issues left for later (/smoke).")
-    if web_smoke.passed:
+    ran = bool(
+        web_smoke.hooks_run or web_smoke.failures or web_smoke.artifacts
+    )
+    if ran and web_smoke.passed:
         turn_trust.web_smoke = "passed"
-    elif web_smoke.skipped:
-        turn_trust.web_smoke = "skipped"
-    elif not web_smoke.passed and turn_trust.web_smoke != "failed":
+    elif web_smoke.skipped or not ran:
+        if turn_trust.web_smoke != "failed":
+            turn_trust.web_smoke = "skipped"
+    elif not web_smoke.passed:
         turn_trust.web_smoke = "failed"
     return GateStepResult("proceed")
 
@@ -543,10 +547,12 @@ def run_verify_gate(
                 f"{config.VERIFY_GATE_MAX_RETRIES} retries. See /verify or fix commands."
             ),
         )
-    if verify_report.passed:
+    if verify_report.hooks_run and verify_report.passed:
         turn_trust.verify = "passed"
-    elif verify_report.skipped:
+    elif verify_report.skipped or not verify_report.hooks_run:
         turn_trust.verify = "skipped"
+    elif not verify_report.passed:
+        turn_trust.verify = "failed"
     return GateStepResult("proceed")
 
 

@@ -119,6 +119,8 @@ def assistant_text_after_disk_edits(
         )
     elif turn_trust.web_smoke == "passed":
         body += "\n\nBrowser smoke passed (load, toggle, and contrast checks)."
+    elif turn_trust.web_smoke == "skipped":
+        pass
     return body
 
 
