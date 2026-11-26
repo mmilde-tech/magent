@@ -957,6 +957,7 @@ class AgentSession:
                         needs, reason, pkg_req = tool_needs_confirmation(
                             name,
                             args,
+                            workspace=self.workspace,
                             permission=ctx.permission,
                             allowed_shell_commands=self.allowed_shell_commands,
                         )

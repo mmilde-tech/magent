@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import re
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 PROTECTED_RELATIVE = (
     ".git",
@@ -51,6 +51,21 @@ def is_protected_workspace_path(rel_path: str) -> bool:
         if low == pl or low.startswith(pl + "/"):
             return True
     return False
+
+
+def workspace_relative_path(workspace: Path, user_path: str) -> str:
+    """Resolve user path and return a workspace-relative posix string for policy checks."""
+    from security.workspace_guard import resolve_in_workspace
+
+    try:
+        resolved = resolve_in_workspace(workspace, user_path)
+        return str(resolved.relative_to(workspace.resolve())).replace("\\", "/")
+    except (PermissionError, ValueError, OSError):
+        return normalize_rel_path(user_path)
+
+
+def protected_path_reason_resolved(workspace: Path, user_path: str) -> str | None:
+    return protected_path_reason(workspace_relative_path(workspace, user_path))
 
 
 def protected_path_reason(rel_path: str) -> str | None:

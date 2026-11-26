@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import Path
 
 import config
 from security.package_install import format_package_install_prompt, parse_install_command
 from security.permissions import can_run_shell
-from security.protected_paths import protected_path_reason
+from security.protected_paths import protected_path_reason, protected_path_reason_resolved
 
 
 def _tool_path_candidates(name: str, args: dict) -> list[str]:
@@ -31,6 +32,7 @@ def tool_needs_confirmation(
     name: str,
     arguments_json: str,
     *,
+    workspace: Path | None = None,
     permission=None,
     allowed_shell_commands: frozenset[str] | set[str] | None = None,
 ) -> tuple[bool, str, object | None]:
@@ -41,7 +43,11 @@ def tool_needs_confirmation(
         return True, "Malformed tool arguments", None
 
     for path in _tool_path_candidates(name, args):
-        reason = protected_path_reason(path)
+        reason = (
+            protected_path_reason_resolved(workspace, path)
+            if workspace is not None
+            else protected_path_reason(path)
+        )
         if reason:
             return True, reason, None
 

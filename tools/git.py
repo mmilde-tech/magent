@@ -139,11 +139,28 @@ def tool_git_commit(workspace: Path, message: str, permission: PermissionMode) -
                 ),
             }
         return {"success": False, "error": "Nothing to commit (no changed paths)."}
-    uniq = list(dict.fromkeys(paths))
-    add = _git(workspace, "add", "-A", "--", *uniq[:200])
+    uniq = list(dict.fromkeys(paths))[:200]
+    add = _git(workspace, "add", "--", *uniq)
     if add.returncode != 0:
         return {"success": False, "error": add.stderr or add.stdout or "git add failed"}
-    commit = _git(workspace, "commit", "-m", message.strip())
+    cached = _git(workspace, "diff", "--cached", "--name-only", "-z")
+    staged_bad: list[str] = []
+    for entry in _paths_from_porcelain_z(cached.stdout or ""):
+        if is_protected_workspace_path(entry):
+            staged_bad.append(entry)
+    if staged_bad:
+        _git(workspace, "reset", "HEAD", "--", *staged_bad)
+        return {
+            "success": False,
+            "error": (
+                "Refusing to commit protected paths already staged in git: "
+                f"{', '.join(staged_bad[:8])}. Unstage them manually."
+            ),
+        }
+    safe = [p for p in uniq if p not in staged_bad]
+    if not safe:
+        return {"success": False, "error": "Nothing safe to commit after staging check."}
+    commit = _git(workspace, "commit", "-m", message.strip(), "--", *safe)
     out: dict = {
         "success": commit.returncode == 0,
         "output": (commit.stdout or commit.stderr or "")[:MAX_OUT],

@@ -15,7 +15,11 @@ import config
 from config import PermissionMode
 from security.backups import BackupStore
 from security.permissions import can_write
-from security.protected_paths import protected_path_reason
+from security.protected_paths import (
+    protected_path_reason,
+    protected_path_reason_resolved,
+    workspace_relative_path,
+)
 from security.workspace_guard import resolve_in_workspace
 from tools.text_encoding import (
     DecodedText,
@@ -233,10 +237,10 @@ def tool_read_file(
         target = resolve_in_workspace(workspace, path)
     except PermissionError as e:
         return _err(str(e))
-    secret_block = protected_path_reason(path)
+    rel = workspace_relative_path(workspace, path)
+    secret_block = protected_path_reason(rel)
     if secret_block and (
-        path.replace("\\", "/").lower().endswith(".env")
-        or path.replace("\\", "/").split("/")[-1].lower().startswith(".env.")
+        rel.lower().endswith(".env") or rel.split("/")[-1].lower().startswith(".env.")
     ):
         return _err(
             "Refusing to read credentials file (.env). Use environment or a secrets "
@@ -326,7 +330,7 @@ def tool_write_file(
 ) -> dict:
     if not can_write(permission):
         return _err("Write denied: current permission mode is read-only.")
-    blocked = protected_path_reason(path)
+    blocked = protected_path_reason_resolved(workspace, path)
     if blocked:
         return _err(blocked, path=path)
     try:
@@ -388,7 +392,7 @@ def tool_replace_lines(
         target = resolve_in_workspace(workspace, path)
     except PermissionError as e:
         return _err(str(e))
-    reason = protected_path_reason(path)
+    reason = protected_path_reason_resolved(workspace, path)
     if reason:
         return _err(reason)
     if not target.is_file():
@@ -445,7 +449,7 @@ def tool_edit_file(
 ) -> dict:
     if not can_write(permission):
         return _err("Write denied: current permission mode is read-only.")
-    blocked = protected_path_reason(path)
+    blocked = protected_path_reason_resolved(workspace, path)
     if blocked:
         return _err(blocked, path=path)
     try:
@@ -585,7 +589,7 @@ def tool_apply_patch(
     """Apply unified-diff hunks (@@ lines) to an existing file."""
     if not can_write(permission):
         return _err("Write denied: current permission mode is read-only.")
-    blocked = protected_path_reason(path)
+    blocked = protected_path_reason_resolved(workspace, path)
     if blocked:
         return _err(blocked, path=path)
     try:
@@ -770,6 +774,12 @@ def tool_project_tree(workspace: Path, path: str = ".", max_depth: int = 4) -> d
         except OSError:
             return
         for i, child in enumerate(children):
+            if child.is_symlink():
+                try:
+                    child.resolve().relative_to(workspace.resolve())
+                except (ValueError, OSError):
+                    lines.append(f"{prefix}├── {child.name} -> (outside workspace)")
+                    continue
             if child.name in skip and child.is_dir():
                 continue
             last = i == len(children) - 1
@@ -846,7 +856,9 @@ def tool_search_in_files(
                     continue
             elif query not in text:
                 continue
-            rel = os.path.relpath(fp, workspace.resolve())
+            rel = os.path.relpath(fp, workspace.resolve()).replace("\\", "/")
+            if protected_path_reason(rel):
+                continue
             line_hits = []
             for i, line in enumerate(text.splitlines(), 1):
                 matched = (

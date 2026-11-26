@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from core.file_digest import file_content_digest
-from security.protected_paths import normalize_rel_path
+from security.protected_paths import normalize_rel_path, workspace_relative_path
 
 READ_TOOLS = frozenset({"read_file"})
 WRITE_TOOLS = frozenset({"write_file", "edit_file", "apply_patch"})
@@ -95,10 +95,13 @@ def read_before_edit_block_reason(
     path_digests: dict[str, str] | None = None,
 ) -> str | None:
     """None if the write may proceed; else error text for the tool result."""
-    norm = normalize_rel_path(rel_path)
+    try:
+        norm = workspace_relative_path(workspace, rel_path)
+    except Exception:
+        norm = normalize_rel_path(rel_path)
     if not norm:
         return f"Invalid path for {tool}."
-    target = workspace / norm
+    target = workspace.resolve() / norm
     if tool == "write_file" and allow_create_without_read and not target.is_file():
         return None
     if not target.is_file() and tool == "edit_file":

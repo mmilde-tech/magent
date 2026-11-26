@@ -5,8 +5,16 @@ from __future__ import annotations
 import json
 import unittest
 
+import tempfile
+from pathlib import Path
+
 from security.confirm import tool_needs_confirmation
-from security.protected_paths import is_protected_workspace_path, normalize_rel_path
+from security.protected_paths import (
+    is_protected_workspace_path,
+    normalize_rel_path,
+    protected_path_reason_resolved,
+    workspace_relative_path,
+)
 
 
 class ProtectedPathTests(unittest.TestCase):
@@ -32,6 +40,16 @@ class ProtectedPathTests(unittest.TestCase):
         needs, reason, _ = tool_needs_confirmation("rename_file", args)
         self.assertTrue(needs)
         self.assertTrue(reason)
+
+    def test_traversal_resolves_to_protected(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "sub").mkdir()
+            (ws / ".git" / "hooks").mkdir(parents=True)
+            (ws / ".git" / "hooks" / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
+            rel = workspace_relative_path(ws, "sub/../.git/hooks/pre-commit")
+            self.assertTrue(rel.startswith(".git/"))
+            self.assertIsNotNone(protected_path_reason_resolved(ws, "sub/../.git/hooks/pre-commit"))
 
     def test_move_to_git_requires_confirm(self) -> None:
         args = json.dumps(
