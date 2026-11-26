@@ -1239,10 +1239,24 @@ class AgentSession:
                                         )
                                 if tool_path:
                                     norm = tool_path.replace("\\", "/").lower()
-                                    read_path_counts[norm] = read_path_counts.get(norm, 0) + 1
-                                    n = read_path_counts[norm]
-                                    if n >= config.READ_SAME_PATH_WARN and norm not in read_repeat_nudge:
-                                        read_repeat_nudge.add(norm)
+                                    slice_key = norm
+                                    if name == "read_file":
+                                        try:
+                                            ra = json.loads(args)
+                                            sl = ra.get("start_line")
+                                            el = ra.get("end_line")
+                                            slice_key = f"{norm}@{sl}:{el}"
+                                        except json.JSONDecodeError:
+                                            slice_key = norm
+                                    read_path_counts[slice_key] = (
+                                        read_path_counts.get(slice_key, 0) + 1
+                                    )
+                                    n = read_path_counts[slice_key]
+                                    if (
+                                        n >= config.READ_SAME_PATH_WARN
+                                        and slice_key not in read_repeat_nudge
+                                    ):
+                                        read_repeat_nudge.add(slice_key)
                                         ui.activity_note(
                                             f"Re-read {tool_path} ({n}×) — apply_patch/edit_file next."
                                         )

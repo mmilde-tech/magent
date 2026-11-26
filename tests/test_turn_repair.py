@@ -32,7 +32,7 @@ class TurnRepairTests(unittest.TestCase):
         self.assertFalse(payload["success"])
 
     def test_cap_read_file_result(self) -> None:
-        big = "x" * 9000
+        big = "x" * 13000
         capped = cap_read_file_result(
             {"success": True, "path": "a.html", "content": big, "total_lines": 1}
         )
