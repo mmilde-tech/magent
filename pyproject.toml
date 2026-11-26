@@ -38,7 +38,7 @@ magent = "main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["core*", "interface*", "memory*", "security*", "tools*"]
+include = ["core*", "interface*", "memory*", "security*", "tools*", "evals*"]
 
 [tool.setuptools]
 py-modules = ["main", "config"]

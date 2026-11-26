@@ -13,6 +13,8 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python-version: ["3.12"]
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONPATH: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +31,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Run unit tests (unittest)
-        run: python -m unittest discover -s tests -v
+        run: python -m unittest discover -s tests -p "test_*.py" -v
 
       - name: Run pytest-style tests
         run: python -m pytest tests/ -q --ignore=tests/golden
