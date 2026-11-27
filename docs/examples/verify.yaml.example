@@ -29,7 +29,7 @@ after_edit:
   #   command: python -m compileall -q .
 
   # Browser smoke (per-project Playwright — see docs/PLAYWRIGHT_VERIFY.md)
-  # - name: playwright-smoke
+  # - name: custom-smoke
   #   match: "**/*.{html,htm,css,js}"
   #   command: npm run test:smoke
   #   timeout_sec: 120

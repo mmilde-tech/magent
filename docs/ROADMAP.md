@@ -58,8 +58,6 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 
 ## Next (planned)
 
-**Full prioritized plan:** [FUTURE_IMPROVEMENTS_PLAN.md](FUTURE_IMPROVEMENTS_PLAN.md) (from Claude review + repo audit).
-
 | Tier | Focus |
 |------|--------|
 | **0** | Classic UI crash, pytest CI, resume/read-only (vision-required default: off) |

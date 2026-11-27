@@ -8,7 +8,6 @@ mAgent is **standalone**: browser checks use **Playwright installed in the mAgen
 |-------|----------|---------|
 | **Built-in web smoke** | `tools/builtin_web_smoke.py` | After HTML/CSS/JS edits, serves `index.html` from the workspace and checks load errors, optional `#theme-toggle` behavior |
 | **Optional hooks** | Workspace `.local-agent/verify.yaml` | Extra commands only when you need them (`npm test`, `pytest`, etc.) |
-| **Legacy example** | `docs/examples/playwright-smoke/` | Old “copy into project” pattern — **not required** anymore |
 
 ## One-time setup (mAgent folder only)
 
@@ -47,4 +46,4 @@ No `package.json` or `node_modules` in the user project.
 
 ## Optional `verify.yaml`
 
-Use only for **extra** checks mAgent does not know about. You can remove `playwright-smoke` / `npm run test:smoke` from user repos that relied on the old template.
+Use only for **extra** checks mAgent does not know about (copy from `docs/examples/verify.yaml.example`).
