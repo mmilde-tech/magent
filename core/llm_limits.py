@@ -27,6 +27,14 @@ def loaded_context_tokens(model_id: str | None) -> int | None:
     return lmstudio.model_context_tokens(model_id)
 
 
+def effective_structured_repair_max_tokens(model_id: str | None) -> int:
+    """Tight cap for structured tool repair — avoids long hangs on big max_tokens."""
+    base = effective_llm_max_tokens(model_id)
+    from config import LLAMA_STRUCTURED_REPAIR_MAX_TOKENS
+
+    return min(base, max(512, LLAMA_STRUCTURED_REPAIR_MAX_TOKENS))
+
+
 def effective_llm_max_tokens(model_id: str | None) -> int:
     """Cap completion tokens — agent steps rarely need a huge max_tokens."""
     ctx = loaded_context_tokens(model_id)

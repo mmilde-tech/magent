@@ -539,12 +539,14 @@ class MAgentApp(App[None]):
         self._sidebar_drag_start_w = TEXTUAL_SIDEBAR_WIDTH
         self._sidebar_resized_gesture = False
         self._sidebar_width_before_collapse = TEXTUAL_SIDEBAR_WIDTH
+        self._step_timeline_lines: list[str] = []
 
     def compose(self) -> ComposeResult:
         with Horizontal():
             with VerticalScroll(id="sidebar"):
                 yield Static("[#3b82f6]m[/][#fafafa]Agent[/]", id="sidebar-title", markup=True)
                 yield Static(id="status-sidebar")
+                yield Static("", id="step-timeline", markup=True)
             yield SidebarRail(id="sidebar-rail")
             with Vertical(id="main-pane"):
                 yield Static(id="main-header")
@@ -706,6 +708,7 @@ class MAgentApp(App[None]):
         self.query_one("#activity-status", Static).update(status)
 
     def begin_turn_status(self) -> None:
+        self.clear_step_timeline()
         self._agent_busy = True
         q = len(self._prompt_queue)
         hint = f" · {q} queued" if q else ""
@@ -714,6 +717,34 @@ class MAgentApp(App[None]):
     def append_activity_log(self, markup: str) -> None:
         """Progress lines go into the main chat log (no separate activity pane)."""
         self.write_log(markup + "\n")
+
+    def append_step_timeline(self, event: str, label: str) -> None:
+        """Compact step timeline in the sidebar (last N events)."""
+        icons = {
+            "step_started": "▸",
+            "step_finished": "✓",
+            "tool_invocation": "⚙",
+            "guidance_injected": "↪",
+            "gate_blocked": "⛔",
+            "loop_detected": "↻",
+        }
+        mark = icons.get(event, "·")
+        line = f"[dim]{mark}[/] {label}"
+        self._step_timeline_lines.append(line)
+        if len(self._step_timeline_lines) > 10:
+            self._step_timeline_lines = self._step_timeline_lines[-10:]
+        try:
+            body = "[bold]Steps[/]\n" + "\n".join(self._step_timeline_lines)
+            self.query_one("#step-timeline", Static).update(body)
+        except Exception:
+            pass
+
+    def clear_step_timeline(self) -> None:
+        self._step_timeline_lines.clear()
+        try:
+            self.query_one("#step-timeline", Static).update("")
+        except Exception:
+            pass
 
     def finish_activity_log(self) -> None:
         self._agent_busy = False

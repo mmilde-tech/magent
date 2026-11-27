@@ -428,6 +428,37 @@ BUILTIN_WEB_SMOKE_DEV_TIMEOUT_SEC = int(os.environ.get("MAGENT_SMOKE_DEV_TIMEOUT
 AUDIT_LOG_ENABLED = os.environ.get("MAGENT_AUDIT_LOG", "1").lower() not in ("0", "false", "no")
 # Per-turn summary JSONL (mode, tools, gates) for debugging loops.
 TURN_TRACE_ENABLED = os.environ.get("MAGENT_TURN_TRACE", "1").lower() not in ("0", "false", "no")
+# Fine-grained step/tool/gate events (step-events.jsonl) + UI timeline.
+STEP_TRACE_ENABLED = os.environ.get("MAGENT_STEP_TRACE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# llama-server tool reliability (phase 3): 0=off 1=parse content 2=json_schema retry 3=prefer GBNF
+_struct_default = "1" if LLAMA_SERVER_ENABLED else "0"
+LLAMA_STRUCTURED_TOOLS = int(os.environ.get("MAGENT_LLAMA_STRUCTURED_TOOLS", _struct_default))
+LLAMA_TOOL_GRAMMAR = os.environ.get("MAGENT_LLAMA_TOOL_GRAMMAR", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+LLAMA_TOOL_JSON_SCHEMA = os.environ.get("MAGENT_LLAMA_TOOL_JSON_SCHEMA", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Max extra structured completions per user turn (avoids multi-minute repair loops).
+LLAMA_STRUCTURED_RETRY_MAX_PER_TURN = int(
+    os.environ.get("MAGENT_LLAMA_STRUCTURED_RETRY_MAX", "1")
+)
+# On json_schema failure, try grammars/tool-calls.gbnf in the same repair step.
+LLAMA_STRUCTURED_JSON_THEN_GRAMMAR = os.environ.get(
+    "MAGENT_LLAMA_STRUCTURED_JSON_THEN_GRAMMAR", "1"
+).lower() not in ("0", "false", "no")
+# Smaller completion cap for structured repair only (tool JSON arrays are short).
+LLAMA_STRUCTURED_REPAIR_MAX_TOKENS = int(
+    os.environ.get("MAGENT_LLAMA_STRUCTURED_REPAIR_MAX_TOKENS", "3072")
+)
 
 # Strip Qwen / reasoning-model hidden reasoning blocks from visible output
 THINK_TAG_NAMES = ("think", "redacted_reasoning", "reasoning")

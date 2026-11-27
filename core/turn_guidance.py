@@ -33,6 +33,12 @@ NUDGE_PREFIXES = (
 
 def push_guidance(messages: list[dict[str, Any]], content: str) -> None:
     """Append a gate nudge, replacing the previous nudge so retries do not stack."""
+    try:
+        from core.step_trace import on_guidance
+
+        on_guidance(content[:240])
+    except Exception:
+        pass
     body = content if content.startswith(GUIDANCE_MARKER) else f"{GUIDANCE_MARKER}\n{content}"
     last = messages[-1] if messages else None
     if (

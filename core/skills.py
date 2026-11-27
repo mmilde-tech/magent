@@ -1,0 +1,153 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
+
+"""Discover and load agent skills (SKILL.md trees)."""
+
+from __future__ import annotations
+
+import os
+import re
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+import config
+
+MAX_SKILL_BODY_CHARS = 14_000
+_FRONT_MATTER = re.compile(r"^---\s*\n.*?\n---\s*\n", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class SkillEntry:
+    name: str
+    description: str
+    path: Path
+    source: str  # "workspace" | "global" | "bundled"
+
+
+def _starter_skills_dir() -> Path:
+    override = os.environ.get("MAGENT_STARTER_SKILLS_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    return config.APP_DIR / "starter-skills"
+
+
+def workspace_skills_dir(workspace: Path) -> Path:
+    return workspace.resolve() / ".local-agent" / "skills"
+
+
+def global_skills_dir() -> Path:
+    return config.STATE_DIR / "skills"
+
+
+def seed_starter_skills(*targets: Path) -> None:
+    """Copy bundled starter-skills into each target dir (same name replaces)."""
+    src = _starter_skills_dir()
+    if not src.is_dir():
+        return
+    for target in targets:
+        target.mkdir(parents=True, exist_ok=True)
+        for child in src.iterdir():
+            if not child.is_dir():
+                continue
+            skill_file = child / "SKILL.md"
+            if not skill_file.is_file():
+                continue
+            dest = target / child.name
+            if dest.exists():
+                shutil.rmtree(dest, ignore_errors=True)
+            shutil.copytree(child, dest, ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc"))
+
+
+def ensure_skills_dirs(workspace: Path) -> None:
+    ws_dir = workspace_skills_dir(workspace)
+    gl_dir = global_skills_dir()
+    ws_dir.mkdir(parents=True, exist_ok=True)
+    gl_dir.mkdir(parents=True, exist_ok=True)
+    seed_starter_skills(ws_dir, gl_dir)
+
+
+def _parse_skill_meta(text: str) -> tuple[str, str]:
+    """Return (name, description) from front matter or headings."""
+    name = ""
+    desc = ""
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        if end != -1:
+            block = text[3:end]
+            for line in block.splitlines():
+                if line.startswith("name:"):
+                    name = line.split(":", 1)[1].strip().strip('"')
+                elif line.startswith("description:"):
+                    desc = line.split(":", 1)[1].strip().strip('"')
+    if not name:
+        m = re.search(r"^#\s+(.+)$", text, re.MULTILINE)
+        if m:
+            name = m.group(1).strip()
+    if not desc and name:
+        desc = f"Skill {name}"
+    return name, desc
+
+
+def _read_skill_file(path: Path, source: str) -> SkillEntry | None:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    if not text.strip():
+        return None
+    name, desc = _parse_skill_meta(text)
+    if not name:
+        name = path.parent.name
+    return SkillEntry(name=name, description=desc, path=path, source=source)
+
+
+def discover_skills(workspace: Path) -> list[SkillEntry]:
+    """Workspace skills override global skills with the same folder name."""
+    by_name: dict[str, SkillEntry] = {}
+    gl = global_skills_dir()
+    if gl.is_dir():
+        for child in sorted(gl.iterdir()):
+            skill = child / "SKILL.md"
+            if skill.is_file():
+                ent = _read_skill_file(skill, "global")
+                if ent:
+                    by_name[child.name] = ent
+    ws = workspace_skills_dir(workspace)
+    if ws.is_dir():
+        for child in sorted(ws.iterdir()):
+            skill = child / "SKILL.md"
+            if skill.is_file():
+                ent = _read_skill_file(skill, "workspace")
+                if ent:
+                    by_name[child.name] = ent
+    return sorted(by_name.values(), key=lambda e: e.name.lower())
+
+
+def load_skill_body(workspace: Path, name: str) -> tuple[str | None, str | None]:
+    """Return (markdown body, error). Name may be folder name or front-matter name."""
+    key = name.strip().lower()
+    for ent in discover_skills(workspace):
+        if ent.name.lower() == key or ent.path.parent.name.lower() == key:
+            try:
+                text = ent.path.read_text(encoding="utf-8", errors="replace")
+            except OSError as exc:
+                return None, str(exc)
+            body = _FRONT_MATTER.sub("", text, count=1).strip() or text.strip()
+            if len(body) > MAX_SKILL_BODY_CHARS:
+                body = body[:MAX_SKILL_BODY_CHARS] + "\n\n… (skill truncated)"
+            header = f"# Skill: {ent.name} ({ent.source})\n\n"
+            return header + body, None
+    return None, f"No skill named {name!r}. Use list_skills."
+
+
+def skills_prompt_summary(workspace: Path) -> str:
+    entries = discover_skills(workspace)
+    if not entries:
+        return ""
+    lines = [f"- **{e.name}** ({e.source}): {e.description}" for e in entries[:24]]
+    if len(entries) > 24:
+        lines.append(f"- … and {len(entries) - 24} more (use list_skills)")
+    return "\n".join(lines)

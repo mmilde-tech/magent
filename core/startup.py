@@ -22,6 +22,7 @@ from core import llama_server, lmstudio
 from core.execution_loop import AgentSession
 from memory.global_memory import ensure_global_memory
 from memory.project_analyzer import memory_is_stale, run_project_analysis
+from core.skills import ensure_skills_dirs
 from memory.project_memory import ensure_project_memory, load_project_memory_summary
 from core.resume_safety import full_resume_notice
 from memory.session_memory import SessionRecord
@@ -84,6 +85,7 @@ def bootstrap(
 
     workspace = resolve_startup_workspace(args.workspace)
     ensure_project_memory(workspace)
+    ensure_skills_dirs(workspace)
 
     cli_read_only = bool(args.read_only)
     permission = PermissionMode.READ_ONLY if cli_read_only else PermissionMode.EDIT

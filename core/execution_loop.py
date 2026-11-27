@@ -42,6 +42,9 @@ from core.conversation import (
 )
 from core.persist_ui import PersistResult
 from core.file_digest import record_path_read_digest
+from core.llm_structured_tools import apply_llama_tool_hardening
+from core.structured_tool_policy import StructuredToolTurnState
+from core.step_trace import StepRecorder, active_recorder, loop_reflection_message
 from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
@@ -640,6 +643,7 @@ class AgentSession:
             self.messages,
             lambda: self.trim_messages(ui),
         )
+        struct_tool_state = StructuredToolTurnState()
 
         max_iters = turn.mode_report.max_iterations
         trace_id = new_turn_trace_id()
@@ -655,6 +659,13 @@ class AgentSession:
         self._trace_turn_iters = 0
         self._trace_turn_err: str | None = None
         ui.begin_turn_activity()
+
+        def _timeline(event: str, label: str) -> None:
+            if hasattr(ui, "step_timeline_event"):
+                ui.step_timeline_event(event, label)
+
+        _step_rec = StepRecorder(trace_id, workspace=self.workspace, on_timeline=_timeline)
+        _step_rec.__enter__()
         try:
             warn_at = max(1, int(max_iters * TURN_BUDGET_WARN_RATIO))
             iteration = 0
@@ -724,6 +735,10 @@ class AgentSession:
                     break
                 iteration += 1
                 ui.iteration_start(iteration)
+                _rec = active_recorder()
+                if _rec is not None:
+                    _rec.step_started(iteration)
+                iter_tool_count = 0
                 if read_only_turn and iteration == max_iters - 1:
                     ui.activity_note(
                         "Read turn — next step should be your summary (no more tools)."
@@ -838,6 +853,51 @@ class AgentSession:
                             error=friendly_llm_error(llm_err),
                             iterations=iteration,
                         )
+                    if tools and message is not None:
+                        hardened, outcome, nudge, hprog = apply_llama_tool_hardening(
+                            message,
+                            tools,
+                            client=self.client,
+                            model=self.model_id,
+                            messages=self.messages,
+                            stream=False,
+                            on_live=_on_live,
+                            should_cancel=self.cancel_event.is_set,
+                            state=struct_tool_state,
+                        )
+                        if hardened is not None:
+                            had_tools = bool(message.tool_calls)
+                            message = hardened
+                            if outcome == "parsed_content":
+                                ui.activity_note(
+                                    "Recovered tool call(s) from assistant text (parse)."
+                                )
+                            elif outcome == "healed_inline":
+                                ui.activity_note(
+                                    "Fixed tool JSON locally (aliases/defaults — no extra model call)."
+                                )
+                            elif outcome == "structured_retry":
+                                method = struct_tool_state.last_method or "structured"
+                                ui.activity_note(
+                                    f"Repaired tool JSON via llama {method} "
+                                    f"({struct_tool_state.retries_used}/"
+                                    f"{config.LLAMA_STRUCTURED_RETRY_MAX_PER_TURN} repair budget)."
+                                )
+                                _rec = active_recorder()
+                                if _rec is not None:
+                                    _rec.structured_tool_retry(ok=True, method=method)
+                            elif outcome == "retry_exhausted":
+                                ui.activity_note(
+                                    "Structured tool repair could not fix JSON — "
+                                    "see guidance (next step uses normal tool API)."
+                                )
+                                _rec = active_recorder()
+                                if _rec is not None:
+                                    _rec.structured_tool_retry(ok=False)
+                                if nudge:
+                                    batch_guidance.queue(nudge)
+                        if hprog is not None:
+                            self._note_llm_usage(ui, hprog)
                 finally:
                     stop_heartbeat.set()
                     ui.llm_wait_end()
@@ -897,6 +957,17 @@ class AgentSession:
                     ui.activity_note(f"Model returned {len(tool_calls)} tool call(s)")
                     repeated_name = ""
                     verify_tool_results: list[dict[str, Any]] = []
+
+                    def _note_tool(name: str, path: str, result: dict[str, Any]) -> None:
+                        nonlocal iter_tool_count
+                        iter_tool_count += 1
+                        tr = active_recorder()
+                        if tr is not None:
+                            ok = result.get("success")
+                            if not isinstance(ok, bool):
+                                ok = None
+                            tr.tool_invocation(name, path=path, ok=ok)
+
                     for i, tc in enumerate(tool_calls):
                         name = tc.function.name
                         args = repaired_args[i]
@@ -904,6 +975,7 @@ class AgentSession:
                         if arg_err:
                             result = {"success": False, "error": arg_err}
                             ui.tool_result(name, result)
+                            _note_tool(name, "", result)
                             self.messages.append(
                                 {
                                     "role": "tool",
@@ -927,11 +999,9 @@ class AgentSession:
                             ui.activity_note(
                                 "Identical tool call repeated — change arguments or finish."
                             )
-                            batch_guidance.queue(
-                                "You called the same tool with the same arguments again. "
-                                "Use a different tool, change arguments after read_file, "
-                                "or finish the task."
-                            )
+                            if _rec is not None:
+                                _rec.loop_detected(name, repeat_streak)
+                            batch_guidance.queue(loop_reflection_message(name, repeat_streak))
                         if identical_tool_call_should_stop(repeat_streak):
                             if name == "validate_syntax" and syntax_valid_since_edit:
                                 result = {**REDUNDANT_VALIDATE_RESULT}
@@ -957,6 +1027,7 @@ class AgentSession:
                                 }
                                 ui.activity_note(f"Stopped repeating {name}.")
                                 ui.tool_result(name, result)
+                                _note_tool(name, tool_path, result)
                                 self.messages.append(
                                     {
                                         "role": "tool",
@@ -966,6 +1037,7 @@ class AgentSession:
                                 )
                                 continue
                             ui.tool_result(name, result)
+                            _note_tool(name, tool_path, result)
                             if name in ("run_web_smoke", "validate_syntax", "verify_file"):
                                 verify_tool_results.append(result)
                             self.messages.append(
@@ -1006,6 +1078,7 @@ class AgentSession:
                                     ui.activity_note("Blocked write_file — truncated tool JSON.")
                                     result = {"success": False, "error": unsafe}
                                     ui.tool_result(name, result)
+                                    _note_tool(name, tool_path, result)
                                     self.messages.append(
                                         {
                                             "role": "tool",
@@ -1408,6 +1481,7 @@ class AgentSession:
                                     "later if they want QA."
                                 )
                         ui.tool_result(name, result)
+                        _note_tool(name, tool_path, result)
                         if (
                             config.SHOW_EDIT_DIFF_ON_SAVE
                             and name in EDIT_TOUCH_TOOLS
@@ -1429,6 +1503,8 @@ class AgentSession:
                             }
                         )
                     batch_guidance.flush()
+                    if _rec is not None:
+                        _rec.step_finished(iteration, tool_count=iter_tool_count)
                     batch_names = [tc.function.name for tc in tool_calls]
                     if is_verify_only_tool_batch(batch_names) and verify_batch_all_ok(
                         batch_names, verify_tool_results
@@ -1473,6 +1549,8 @@ class AgentSession:
                 if assistant_content:
                     ui.assistant_message(assistant_content)
                 final_text = assistant_content
+                if _rec is not None and not tool_calls:
+                    _rec.step_finished(iteration, tool_count=0)
 
                 syn_step = run_syntax_gate(
                     workspace=self.workspace,
@@ -1762,6 +1840,7 @@ class AgentSession:
                 error=f"Stopped after {max_iters} tool steps (safety limit).",
             )
         finally:
+            _step_rec.__exit__(None, None, None)
             ui.end_turn_activity()
             self.last_turn_touched = {p.replace("\\", "/") for p in touched_paths}
             if len(self.backups.changes) > turn_change_start:

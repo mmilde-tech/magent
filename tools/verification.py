@@ -92,6 +92,74 @@ def _strip_css_comments(text: str) -> str:
     return "".join(out)
 
 
+_AT_BLOCK_OPEN = re.compile(r"^\s*@(media|supports|layer)\b", re.IGNORECASE)
+
+
+def _css_selector_duplicates(text: str, *, max_issues: int = 12) -> list[str]:
+    """Same selector twice in the same scope (@media stack) — common after blind edit_file."""
+    stripped = _strip_css_comments(text)
+    seen: dict[tuple[tuple[str, ...], str], int] = {}
+    issues: list[str] = []
+    stack: list[str] = []
+    depth = 0
+    block_start = 0
+    line = 1
+    in_string: str | None = None
+    i = 0
+    n = len(stripped)
+
+    def _norm_sel(sel: str) -> str:
+        return " ".join(sel.split())
+
+    while i < n:
+        ch = stripped[i]
+        if in_string:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_string:
+                in_string = None
+            if ch == "\n":
+                line += 1
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_string = ch
+            i += 1
+            continue
+        if ch == "{":
+            prelude = stripped[block_start:i].strip()
+            if depth == len(stack):
+                if prelude.startswith("@"):
+                    if _AT_BLOCK_OPEN.match(prelude):
+                        stack.append(_norm_sel(prelude))
+                else:
+                    sel = _norm_sel(prelude)
+                    if sel:
+                        key = (tuple(stack), sel)
+                        if key in seen:
+                            first = seen[key]
+                            issues.append(
+                                f"Duplicate selector (first at line {first}, again at line {line}): {sel[:100]}"
+                            )
+                        else:
+                            seen[key] = line
+                        if len(issues) >= max_issues:
+                            return issues
+            depth += 1
+            block_start = i + 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+            while len(stack) > depth:
+                stack.pop()
+            block_start = i + 1
+        if ch == "\n":
+            line += 1
+        i += 1
+
+    return issues
+
+
 def lint_css(text: str) -> list[str]:
     """Heuristic CSS checks (no external deps). Catches common agent/file corruption."""
     issues: list[str] = []
@@ -148,6 +216,12 @@ def lint_css(text: str) -> list[str]:
         issues.append(f"Unclosed '{{' — missing {brace_depth} closing brace(s)")
     elif brace_depth < 0:
         issues.append("Extra closing '}' in file")
+
+    if len(issues) < _MAX_ISSUES:
+        for dup in _css_selector_duplicates(text, max_issues=_MAX_ISSUES - len(issues)):
+            issues.append(dup)
+            if len(issues) >= _MAX_ISSUES:
+                break
 
     return issues
 
@@ -794,6 +868,15 @@ def syntax_gate_nudge_message(report: SyntaxGateReport) -> str:
     parts = [
         "Syntax verification blocked finishing this turn. Resolve every item below, then edit and validate_syntax.",
     ]
+    if any(
+        "Duplicate selector" in str(f.get("error") or "")
+        or any("Duplicate selector" in e for e in (f.get("errors") or []))
+        for f in report.failures
+    ):
+        parts.append(
+            "For duplicate CSS selectors: remove the extra rule block or merge declarations into one rule — "
+            "do not append the same selector again with edit_file."
+        )
     if any(f.get("language") == "eslint" for f in report.failures):
         parts.append(
             "ESLint reported issues on touched JS/TS files — fix lint errors "

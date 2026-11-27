@@ -218,6 +218,15 @@ SETTING_REGISTRY: list[SettingSpec] = [
         "LLM",
         hint="Experimental — LM Studio may ignore",
     ),
+    SettingSpec(
+        "llama_structured_tools",
+        "LLAMA_STRUCTURED_TOOLS",
+        "int",
+        "Llama tool repair",
+        "LLM",
+        hint="0 off 1 parse 2 json_schema+GBNF retry",
+        int_choices=(0, 1, 2, 3),
+    ),
     # Chat / UI
     SettingSpec("edit_diff", "SHOW_EDIT_DIFF_ON_SAVE", "bool", "Edit diffs", "Chat & UI"),
     SettingSpec("stream_tokens", "LLM_SHOW_STREAM_TOKENS", "bool", "Token stats", "Chat & UI"),

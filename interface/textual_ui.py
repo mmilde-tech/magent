@@ -264,6 +264,9 @@ class TextualAgentUI:
     def activity_note(self, message: str) -> None:
         self._activity_line(message)
 
+    def step_timeline_event(self, event: str, label: str) -> None:
+        self._call_ui(self.app.append_step_timeline, event, label)
+
     def _activity_line(self, message: str) -> None:
         ts = datetime.now().strftime("%H:%M:%S")
         self._call_ui(

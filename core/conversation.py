@@ -12,6 +12,7 @@ from config import PermissionMode
 from core.shell_runtime import shell_name
 from memory.global_memory import load_global_memory
 from memory.project_memory import load_project_memory_summary
+from core.skills import ensure_skills_dirs, skills_prompt_summary
 from memory.project_rules import load_project_rules
 from core.model_profiles import profile_prompt_addon
 from security.permissions import mode_label
@@ -131,6 +132,21 @@ def build_system_prompt(
     if rules:
         memory_block += f"\n\n## Project rules (user-defined; follow when consistent with safety)\n{rules}"
 
+    skills_block = ""
+    try:
+        ensure_skills_dirs(ws)
+        summary = skills_prompt_summary(ws)
+        if summary:
+            skills_block = (
+                "\n\n## Skills (procedure packs — load when relevant)\n"
+                "- For work with **3+ steps** or before claiming **done** on code edits: "
+                "`list_skills` then `load_skill` (start with **verify-work**).\n"
+                "- Keep a checklist with `update_plan` (`.local-agent/plan.md`) on multi-step tasks.\n"
+                f"Available:\n{summary}"
+            )
+    except OSError:
+        skills_block = ""
+
     web_rules = ""
     if config.SYSTEM_PROMPT_WEB_RULES and _workspace_has_web_root(ws):
         web_rules = "\nStatic web project (index.html present):\n" + WEB_PROJECT_RULES
@@ -185,7 +201,7 @@ Rules:
 - Give concise status to the user; do not dump long internal reasoning.
 - When the task is done, summarize what changed and how to verify.
 - Project continuity lives under .local-agent/project_memory/ (project_memory.md, project_history.md only). mAgent updates those markdown files automatically — do not create index.html or other project files under .local-agent/. Never use a folder named project_history; history is project_history.md inside project_memory/.
-{profile_block}{web_rules}{memory_block}"""
+{profile_block}{skills_block}{web_rules}{memory_block}"""
 
 
 def build_system_prompt_for_turn(

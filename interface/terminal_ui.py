@@ -172,6 +172,10 @@ class AgentUI:
     def activity_note(self, message: str) -> None:
         self.status(message)
 
+    def step_timeline_event(self, event: str, label: str) -> None:
+        ts = datetime.now().strftime("%H:%M:%S")
+        self.status(f"{ts} │ {label}")
+
     def verify_gate_summary(self, report) -> None:
         if not hasattr(report, "activity_lines"):
             return

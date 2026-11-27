@@ -1,0 +1,56 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
+
+"""Required tool argument keys enforced before tool execution."""
+
+from __future__ import annotations
+
+from typing import Any
+
+# Empty string counts as missing for required keys.
+_REQUIRED: dict[str, tuple[str, ...]] = {
+    "read_file": ("path",),
+    "write_file": ("path", "content"),
+    "edit_file": ("path", "old_string", "new_string"),
+    "apply_patch": ("path", "patch"),
+    "replace_lines": ("path", "start_line", "end_line", "content"),
+    "run_terminal": ("command",),
+    "search_in_files": ("query",),
+    "load_skill": ("name",),
+    "git_commit": ("message",),
+    "rename_file": ("old_path", "new_path"),
+    "move_file": ("source_path", "destination_path"),
+    "delete_file": ("path",),
+    "create_directory": ("path",),
+    "validate_syntax": ("path",),
+    "verify_file": ("path",),
+    "outline_file": ("path",),
+}
+
+
+def _present(args: dict[str, Any], key: str) -> bool:
+    if key not in args:
+        return False
+    val = args[key]
+    if val is None:
+        return False
+    if isinstance(val, str) and not val.strip():
+        return False
+    return True
+
+
+def missing_required_tool_args(name: str, args: dict[str, Any]) -> list[str]:
+    req = _REQUIRED.get(name)
+    if not req:
+        return []
+    return [k for k in req if not _present(args, k)]
+
+
+def required_args_error(name: str, missing: list[str]) -> str:
+    return (
+        f"Tool {name} refused: missing or empty required argument(s): "
+        + ", ".join(missing)
+        + ". read_file/list_directory before edit; pass non-empty values."
+    )

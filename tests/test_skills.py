@@ -1,0 +1,47 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from core.skills import discover_skills, ensure_skills_dirs, load_skill_body, seed_starter_skills
+from tools.skills_tools import tool_list_skills, tool_load_skill, tool_update_plan
+
+
+class SkillsTests(unittest.TestCase):
+    def test_seed_and_load_verify_work(self) -> None:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            target = ws / "skills"
+            seed_starter_skills(target)
+            self.assertTrue((target / "verify-work" / "SKILL.md").is_file())
+            # discover uses workspace/.local-agent/skills — mirror seed there
+            ensure_skills_dirs(ws)
+            names = {e.name for e in discover_skills(ws)}
+            self.assertIn("verify-work", names)
+
+    def test_load_skill_tool(self) -> None:
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            ensure_skills_dirs(ws)
+            listed = tool_list_skills(ws)
+            self.assertTrue(listed["success"])
+            self.assertGreaterEqual(listed["count"], 2)
+            loaded = tool_load_skill(ws, "verify-work")
+            self.assertTrue(loaded["success"])
+            self.assertIn("Writing a file is not evidence", loaded["content"])
+
+    def test_update_plan(self) -> None:
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            r = tool_update_plan(ws, "set", text="- [ ] one\n- [ ] two")
+            self.assertTrue(r["success"])
+            r2 = tool_update_plan(ws, "read")
+            self.assertIn("one", r2["content"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -202,3 +202,6 @@ class OverlayCollectUI(AgentUI):
 
     def activity_note(self, text: str) -> None:
         self.status(text)
+
+    def step_timeline_event(self, event: str, label: str) -> None:
+        self.status(f"│ {label}")

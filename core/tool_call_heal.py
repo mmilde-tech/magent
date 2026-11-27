@@ -1,0 +1,229 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
+
+"""Fix weak native tool_calls locally — avoids a full structured repair LLM call."""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+from openai.types.chat import ChatCompletionMessage
+from openai.types.chat.chat_completion_message_tool_call import (
+    ChatCompletionMessageToolCall,
+    Function,
+)
+
+from core.context_manager import repair_tool_arguments
+from core.tool_args_required import missing_required_tool_args
+from core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
+from core.turn_repair import parse_tool_arguments
+
+# Canonical arg ← alternate keys models often emit
+_ARG_ALIASES: dict[str, tuple[str, ...]] = {
+    "path": ("file", "filepath", "file_path", "filename", "directory", "dir", "folder"),
+    "old_path": ("from", "source", "old", "src"),
+    "new_path": ("to", "dest", "destination", "target"),
+    "source_path": ("from", "source", "src"),
+    "destination_path": ("to", "dest", "destination", "target"),
+    "query": ("pattern", "search", "q"),
+    "command": ("cmd", "shell", "script"),
+    "old_string": ("old", "find", "search_string", "needle"),
+    "new_string": ("new", "replace", "replacement"),
+    "patch": ("diff", "hunk"),
+    "message": ("msg", "commit_message"),
+    "name": ("skill", "skill_name"),
+}
+
+# Safe defaults when the model omitted optional args (not a substitute for real paths on edits)
+_TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
+    "list_directory": {"path": "."},
+    "project_tree": {"path": "."},
+    "run_tests": {"path": "."},
+    "search_in_files": {"path": "."},
+    "git_diff": {},
+    "git_log": {},
+    "git_status": {},
+    "list_skills": {},
+    "run_web_smoke": {},
+    "update_plan": {"action": "read"},
+}
+
+
+def _coerce_tool_name(raw: str, allowed: set[str]) -> str:
+    name = (raw or "").strip()
+    if name in allowed:
+        return name
+    low = name.lower()
+    for n in allowed:
+        if n.lower() == low:
+            return n
+    return name
+
+
+def _apply_aliases(args: dict[str, Any]) -> dict[str, Any]:
+    out = dict(args)
+    for canonical, aliases in _ARG_ALIASES.items():
+        if _non_empty(out.get(canonical)):
+            continue
+        for alt in aliases:
+            if _non_empty(out.get(alt)):
+                out[canonical] = out.pop(alt)
+                break
+    return out
+
+
+def _non_empty(val: Any) -> bool:
+    if val is None:
+        return False
+    if isinstance(val, str):
+        return bool(val.strip())
+    return True
+
+
+def _apply_defaults(name: str, args: dict[str, Any]) -> dict[str, Any]:
+    defaults = _TOOL_DEFAULTS.get(name)
+    if not defaults:
+        return args
+    out = dict(args)
+    for key, val in defaults.items():
+        if not _non_empty(out.get(key)):
+            out[key] = val
+    return out
+
+
+def _parse_args_loose(raw: str) -> dict[str, Any]:
+    fixed = repair_tool_arguments(raw or "{}")
+    args, err = parse_tool_arguments(fixed)
+    if not err:
+        return args
+    from core.context_manager import _parse_tool_json
+
+    parsed = _parse_tool_json(raw or "")
+    if isinstance(parsed, dict):
+        return parsed
+    return {}
+
+
+def _heal_one_call(
+    name: str,
+    raw_args: str,
+    *,
+    allowed: set[str],
+) -> tuple[str, str, list[str]]:
+    """Returns (tool_name, arguments_json, notes)."""
+    notes: list[str] = []
+    name = _coerce_tool_name(name, allowed)
+    before = raw_args or "{}"
+    args = _parse_args_loose(before)
+    args = _apply_aliases(args)
+    args = _apply_defaults(name, args)
+    after = json.dumps(args, ensure_ascii=False)
+    if after != before:
+        notes.append(f"{name}: normalized arguments")
+    missing = missing_required_tool_args(name, args)
+    if missing:
+        notes.append(f"{name}: still missing {', '.join(missing)}")
+    return name, after, notes
+
+
+def _entries_to_native_calls(
+    entries: list[dict[str, Any]],
+    template: Any,
+) -> list[Any]:
+    """Match harness SimpleNamespace or OpenAI tool call objects."""
+    use_openai = isinstance(template, ChatCompletionMessageToolCall)
+    if use_openai:
+        from core.tool_call_parse import _to_openai_tool_calls
+
+        return _to_openai_tool_calls(entries)
+    out: list[Any] = []
+    for i, ent in enumerate(entries):
+        call_id = getattr(template, "id", None) or f"call_heal_{i}"
+        out.append(
+            SimpleNamespace(
+                id=call_id,
+                type="function",
+                function=SimpleNamespace(
+                    name=ent["name"],
+                    arguments=json.dumps(ent["arguments"], ensure_ascii=False),
+                ),
+            )
+        )
+    return out
+
+
+def heal_message_tool_calls(
+    message: ChatCompletionMessage | Any,
+    tool_schemas: list[dict[str, Any]] | None,
+    *,
+    _depth: int = 0,
+) -> tuple[Any, bool, list[str]]:
+    """
+    Repair native tool_calls in-process (JSON repair, aliases, safe defaults).
+    If all calls are hollow but assistant text has parseable tool JSON, merge that in.
+    """
+    allowed = _allowed_names(tool_schemas)
+    notes: list[str] = []
+    healed = False
+    tool_calls = getattr(message, "tool_calls", None) or []
+
+    if tool_calls:
+        for tc in tool_calls:
+            fn = getattr(tc, "function", None)
+            if fn is None:
+                continue
+            raw_name = getattr(fn, "name", "") or ""
+            raw_args = getattr(fn, "arguments", "") or "{}"
+            new_name, new_args, call_notes = _heal_one_call(
+                raw_name, raw_args, allowed=allowed
+            )
+            notes.extend(call_notes)
+            if new_name != raw_name:
+                healed = True
+                fn.name = new_name
+            if new_args != raw_args:
+                healed = True
+                fn.arguments = new_args
+
+    if tool_calls:
+        all_hollow = all(
+            missing_required_tool_args(
+                getattr(getattr(tc, "function", None), "name", "") or "",
+                _parse_args_loose(getattr(getattr(tc, "function", None), "arguments", "") or "{}"),
+            )
+            for tc in tool_calls
+        )
+        content = getattr(message, "content", "") or ""
+        if all_hollow and content:
+            entries = extract_tool_calls_from_text(content, allowed_names=allowed)
+            if entries:
+                healed = True
+                notes.append("replaced empty tool_calls from assistant JSON text")
+                message.tool_calls = _entries_to_native_calls(entries, tool_calls[0])
+                if _depth < 1:
+                    message, sub_healed, sub_notes = heal_message_tool_calls(
+                        message, tool_schemas, _depth=_depth + 1
+                    )
+                    healed = healed or sub_healed
+                    notes.extend(sub_notes)
+
+    return message, healed, notes
+
+
+def still_needs_structured_retry(message: Any) -> bool:
+    tool_calls = getattr(message, "tool_calls", None) or []
+    if not tool_calls:
+        return False
+    for tc in tool_calls:
+        fn = getattr(tc, "function", None)
+        name = getattr(fn, "name", "") or ""
+        args, err = parse_tool_arguments(getattr(fn, "arguments", "") or "{}")
+        if err:
+            return True
+        if missing_required_tool_args(name, args):
+            return True
+    return False

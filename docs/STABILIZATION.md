@@ -18,7 +18,7 @@ python scripts/run_evals.py --suite full -q
 python scripts/run_evals.py --intent-report
 ```
 
-**Traces:** `%STATE_DIR%/logs/turn-trace.jsonl` (alongside `magent-audit.jsonl`).
+**Traces:** `%STATE_DIR%/logs/turn-trace.jsonl` (alongside `magent-audit.jsonl`). **Step events:** `step-events.jsonl` (tool/gate/loop timeline; disable with `MAGENT_STEP_TRACE=0`). **Skills:** bundled `starter-skills/` → workspace `.local-agent/skills/` + global `STATE_DIR/skills/` on startup.
 
 **Local repo hygiene:** Runtime data defaults to `magent/.local-agent/` (`config.STATE_DIR`), not the repo root. To wipe stray root `backups/`, `sessions/`, `logs/`, and pytest caches after older runs:
 

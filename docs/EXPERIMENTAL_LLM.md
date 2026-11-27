@@ -9,6 +9,15 @@ All flags below are **off by default** except where noted. Override with environ
 | `MAGENT_MODEL_PROFILES` | on (`1`) | Qwen/Gemma/DeepSeek prompt add-ons + optional temperature |
 | `MAGENT_EDIT_FILE_RELAXED` | on (`1`) | Whitespace-tolerant `edit_file` when exact match fails |
 | `MAGENT_LLM_JSON_TOOLS` | **off** (`0`) | Set `strict: true` on tool schemas (LM Studio support varies) |
+| `MAGENT_LLAMA_STRUCTURED_TOOLS` | **`1` if llama-server**, else `0` | `0` off · `1` parse chat · `2` repair · `3` prefer GBNF first |
+| `MAGENT_LLAMA_STRUCTURED_RETRY_MAX` | `1` | Extra structured completions **per user turn** (limits latency) |
+| `MAGENT_LLAMA_STRUCTURED_JSON_THEN_GRAMMAR` | on (`1`) | Level 2: try json_schema, then `grammars/tool-calls.gbnf` in the same repair |
+| `MAGENT_LLAMA_TOOL_JSON_SCHEMA` | on (`1`) | Use OpenAI `response_format` json_schema when not grammar-first |
+| `MAGENT_LLAMA_TOOL_GRAMMAR` | off (`0`) | Grammar-first (skip json_schema unless json-then-grammar fallback) |
+| `MAGENT_TOOL_GRAMMAR_FILE` | — | Override path to custom `.gbnf` |
+| `MAGENT_LLAMA_STRUCTURED_REPAIR_MAX_TOKENS` | `3072` | Cap tokens on repair-only completion (shorter than main step) |
+
+**Latency:** Before a paid repair call, mAgent runs **inline heal** (JSON repair, arg aliases like `directory`→`path`, safe defaults for `list_directory`). `/status` shows repair budget.
 | `MAGENT_SMOKE_DEV_SERVER` | **off** (`0`) | Vite/Next: `npm run dev` + Playwright probe (needs **FULL** shell + `npm` on PATH) |
 | `MAGENT_SMOKE_DEV_TIMEOUT_SEC` | `50` | Wait for dev server URL before smoke |
 | `MAGENT_AUDIT_LOG` | on (`1`) | JSONL audit at `magent/logs/magent-audit.jsonl` |

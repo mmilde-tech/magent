@@ -1,0 +1,90 @@
+# mAgent structured tool batch for llama-server `grammar` on /v1/chat/completions.
+# Output shape: [{"name":"<tool>","arguments":{...}}, ...]  (1–8 calls; runtime clamps too)
+# Required keys first per tool — blocks {"arguments":{}} escapes from small local models.
+
+root ::= tool-call-array
+
+tool-call-array ::= "[" ws tool-call ( ws "," ws tool-call ){0,7} ws "]"
+
+tool-call ::=
+    read-call | write-call | edit-call | patch-call | replace-lines-call
+  | move-rename-call | grep-call | shell-call | skill-call | plan-call
+  | git-commit-call | path-call | empty-args-call | other-call
+
+# --- read / write / edit ---
+read-call ::= "{" ws "\"name\"" ws ":" ws "\"read_file\"" ws "," ws "\"arguments\"" ws ":" ws path-args ws "}"
+write-call ::= "{" ws "\"name\"" ws ":" ws "\"write_file\"" ws "," ws "\"arguments\"" ws ":" ws write-args ws "}"
+edit-call ::= "{" ws "\"name\"" ws ":" ws "\"edit_file\"" ws "," ws "\"arguments\"" ws ":" ws edit-args ws "}"
+patch-call ::= "{" ws "\"name\"" ws ":" ws "\"apply_patch\"" ws "," ws "\"arguments\"" ws ":" ws patch-args ws "}"
+replace-lines-call ::= "{" ws "\"name\"" ws ":" ws "\"replace_lines\"" ws "," ws "\"arguments\"" ws ":" ws replace-lines-args ws "}"
+
+write-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"content\"" ws ":" ws string ( ws "," ws pair )* ws "}"
+edit-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"old_string\"" ws ":" ws required-string ws "," ws "\"new_string\"" ws ":" ws string ( ws "," ws pair )* ws "}"
+patch-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"patch\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+replace-lines-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"start_line\"" ws ":" ws integer ws "," ws "\"end_line\"" ws ":" ws integer ws "," ws "\"content\"" ws ":" ws string ( ws "," ws pair )* ws "}"
+
+# --- move / rename ---
+move-rename-call ::= rename-call | move-call
+rename-call ::= "{" ws "\"name\"" ws ":" ws "\"rename_file\"" ws "," ws "\"arguments\"" ws ":" ws rename-args ws "}"
+move-call ::= "{" ws "\"name\"" ws ":" ws "\"move_file\"" ws "," ws "\"arguments\"" ws ":" ws move-args ws "}"
+rename-args ::= "{" ws "\"old_path\"" ws ":" ws required-string ws "," ws "\"new_path\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+move-args ::= "{" ws "\"source_path\"" ws ":" ws required-string ws "," ws "\"destination_path\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+
+# --- search / shell / skills ---
+grep-call ::= "{" ws "\"name\"" ws ":" ws "\"search_in_files\"" ws "," ws "\"arguments\"" ws ":" ws query-args ws "}"
+shell-call ::= "{" ws "\"name\"" ws ":" ws "\"run_terminal\"" ws "," ws "\"arguments\"" ws ":" ws shell-args ws "}"
+skill-call ::= load-skill-call | list-skills-call
+load-skill-call ::= "{" ws "\"name\"" ws ":" ws "\"load_skill\"" ws "," ws "\"arguments\"" ws ":" ws name-args ws "}"
+list-skills-call ::= "{" ws "\"name\"" ws ":" ws "\"list_skills\"" ws "," ws "\"arguments\"" ws ":" ws empty-object ws "}"
+
+query-args ::= "{" ws "\"query\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+shell-args ::= "{" ws "\"command\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+name-args ::= "{" ws "\"name\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+
+# --- plan / git commit ---
+plan-call ::= "{" ws "\"name\"" ws ":" ws "\"update_plan\"" ws "," ws "\"arguments\"" ws ":" ws plan-args ws "}"
+plan-args ::= "{" ws "\"action\"" ws ":" ws plan-action ( ws "," ws pair )* ws "}"
+plan-action ::= "\"" ( "read" | "set" | "append" | "clear" ) "\""
+
+git-commit-call ::= "{" ws "\"name\"" ws ":" ws "\"git_commit\"" ws "," ws "\"arguments\"" ws ":" ws git-commit-args ws "}"
+git-commit-args ::= "{" ws "\"message\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+
+# --- path-required inspect / edit touch ---
+path-call ::= "{" ws "\"name\"" ws ":" ws path-tool ws "," ws "\"arguments\"" ws ":" ws path-args ws "}"
+path-tool ::=
+    "\"validate_syntax\"" | "\"verify_file\"" | "\"outline_file\""
+  | "\"delete_file\"" | "\"create_directory\""
+path-args ::= "{" ws "\"path\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
+
+# --- optional-args tools (path may appear; {} is legal but discouraged) ---
+empty-args-call ::= "{" ws "\"name\"" ws ":" ws empty-tool ws "," ws "\"arguments\"" ws ":" ws empty-object ws "}"
+empty-tool ::=
+    "\"git_status\"" | "\"run_web_smoke\"" | "\"list_skills\""
+  | "\"list_directory\"" | "\"project_tree\"" | "\"run_tests\""
+  | "\"git_diff\"" | "\"git_log\""
+empty-object ::= "{" ws ( pair ( ws "," ws pair )* )? ws "}"
+
+# --- remaining names (arguments free-form; registry still validates required keys) ---
+other-call ::= "{" ws "\"name\"" ws ":" ws other-tool-name ws "," ws "\"arguments\"" ws ":" ws object ws "}"
+other-tool-name ::= "\"" other-tool-chars+ "\""
+other-tool-chars ::= [a-z0-9_]
+
+required-string ::= "\"" chars-nonempty "\""
+
+value ::= object | array | string | number | boolean | null-lit
+object ::= "{" ws ( pair ( ws "," ws pair )* )? ws "}"
+pair ::= string ws ":" ws value
+array ::= "[" ws ( value ( ws "," ws value )* )? ws "]"
+string ::= "\"" chars "\""
+chars ::= char*
+chars-nonempty ::= char+
+char ::= [^"\\\x00-\x1f] | "\\" escape
+escape ::= "\"" | "\\" | "/" | "b" | "f" | "n" | "r" | "t" | "u" hex hex hex hex
+hex ::= [0-9a-fA-F]
+number ::= integer fraction? exponent?
+integer ::= "-"? ( "0" | [1-9] [0-9]* )
+fraction ::= "." [0-9]+
+exponent ::= ("e" | "E") ("+" | "-")? [0-9]+
+boolean ::= "true" | "false"
+null-lit ::= "null"
+ws ::= ( [ \t\n\r] ){0,64}

@@ -34,6 +34,16 @@ def trust_config_lines() -> list[str]:
             )
         ),
         f"Max agent steps per turn: {config.MAX_AGENT_ITERATIONS}",
+        (
+            "Llama structured tools: "
+            + (
+                f"level {config.LLAMA_STRUCTURED_TOOLS} "
+                f"(repair max {config.LLAMA_STRUCTURED_RETRY_MAX_PER_TURN}/turn, "
+                f"json→grammar {'on' if config.LLAMA_STRUCTURED_JSON_THEN_GRAMMAR else 'off'})"
+                if config.LLAMA_SERVER_ENABLED
+                else "n/a (not llama-server)"
+            )
+        ),
     ]
 
 

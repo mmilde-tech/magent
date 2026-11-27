@@ -53,6 +53,8 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 | **Edit/fix stability** | Web repair turn, read-before-edit auto-peek, re-read loop guard, shell activity log, smoke deferred on fix turns |
 | **User file scope** | `core/edit_file_scope.py` — css/js/html only, named paths, forbid types; tool gate + prompts |
 | **Reliability Nov 2026** | Default `STATE_DIR` → `.local-agent/`, `clean_dev_state.ps1`, `/server` + auto-recover, Windows shell hints, web duplicate-script fix — [STABILIZATION.md](STABILIZATION.md) |
+| **Skills + step runtime (Nov 2026)** | `starter-skills/`, `list_skills` / `load_skill` / `update_plan`, `core/step_trace.py` + sidebar timeline, `step-events.jsonl` (`MAGENT_STEP_TRACE`) |
+| **llama structured tools (Nov 2026)** | `MAGENT_LLAMA_STRUCTURED_TOOLS`, `grammars/tool-calls.gbnf`, required-arg guard — [EXPERIMENTAL_LLM.md](EXPERIMENTAL_LLM.md) |
 
 ## Next (planned)
 

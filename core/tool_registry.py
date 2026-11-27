@@ -43,6 +43,9 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "git_diff",
         "git_log",
         "outline_file",
+        "list_skills",
+        "load_skill",
+        "update_plan",
     }
 )
 
@@ -409,6 +412,62 @@ def _build_tool_schemas() -> list[dict]:
                 },
             },
         },
+        {
+            "type": "function",
+            "function": {
+                "name": "list_skills",
+                "description": (
+                    "List SKILL.md procedure packs (workspace .local-agent/skills + global install). "
+                    "Use before multi-step work."
+                ),
+                "parameters": {"type": "object", "properties": {}, "required": []},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "load_skill",
+                "description": (
+                    "Load a skill's instructions into context (e.g. verify-work, static-web-edit). "
+                    "Call before claiming done on code edits."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Skill folder or front-matter name",
+                        }
+                    },
+                    "required": ["name"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "update_plan",
+                "description": (
+                    "Read or update the turn checklist at .local-agent/plan.md "
+                    "(action read|set|append|clear)."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "action": {
+                            "type": "string",
+                            "enum": ["read", "set", "append", "clear"],
+                            "default": "read",
+                        },
+                        "text": {
+                            "type": "string",
+                            "description": "Markdown checklist (required for set/append)",
+                        },
+                    },
+                    "required": [],
+                },
+            },
+        },
     ]
 
 
@@ -464,6 +523,12 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             "success": False,
             "error": f"Tool {name} is not available in ASK mode. Use /act then retry with edit tools.",
         }
+
+    from core.tool_args_required import missing_required_tool_args, required_args_error
+
+    missing = missing_required_tool_args(name, args)
+    if missing:
+        return {"success": False, "error": required_args_error(name, missing)}
 
     ws, perm, backups = ctx.workspace, ctx.permission, ctx.backups
 
@@ -572,6 +637,28 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             return git_tools.tool_git_log(ws, args.get("limit", 15), perm)
         if name == "git_commit":
             return git_tools.tool_git_commit(ws, args["message"], perm)
+        if name == "list_skills":
+            from tools.skills_tools import tool_list_skills
+
+            return tool_list_skills(ws)
+        if name == "load_skill":
+            from tools.skills_tools import tool_load_skill
+
+            return tool_load_skill(ws, args.get("name", ""))
+        if name == "update_plan":
+            from tools.skills_tools import tool_update_plan
+
+            action = str(args.get("action", "read") or "read")
+            if ctx.ask_only and action not in ("read",):
+                return {
+                    "success": False,
+                    "error": "update_plan write actions need /act (not ASK mode).",
+                }
+            return tool_update_plan(
+                ws,
+                action,
+                text=str(args.get("text", "") or ""),
+            )
     except KeyError as e:
         return {"success": False, "error": f"Missing required argument: {e}"}
     except Exception as e:

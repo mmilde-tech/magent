@@ -569,6 +569,17 @@ def emit_gate_retry(
     """UI + guidance for a retry step. Returns True when the turn loop should continue."""
     if step.action != "retry":
         return False
+    try:
+        from core.step_trace import active_recorder
+
+        rec = active_recorder()
+        if rec:
+            rec.gate_blocked(
+                step.status_line or "gate",
+                detail=(step.activity_line or step.nudge or "")[:200],
+            )
+    except Exception:
+        pass
     if step.status_line:
         ui.status(step.status_line)
     if step.activity_line:

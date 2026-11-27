@@ -1,0 +1,27 @@
+---
+name: static-web-edit
+description: Minimal, gate-friendly edits for static HTML/CSS/JS sites (read → patch → validate).
+version: 1.0.0
+---
+
+# static-web-edit
+
+For static sites with `index.html` at the project root.
+
+## Workflow
+
+1. `list_directory` or `project_tree` — confirm entry HTML and asset paths.
+2. `read_file` (with line numbers on large files) on files you will change **before** `apply_patch` / `edit_file`.
+3. Prefer `apply_patch` for surgical hunks; use `edit_file` only for short unique `old_string` snippets.
+4. After each edit, use `syntax_check` in the tool result; call `validate_syntax` if unsure.
+5. If the user named specific `.html` paths, edit those paths — not only `styles.css`.
+
+## Scope
+
+- Do the user's stated task first; do not refactor theme/contrast unless they asked.
+- Local `href`/`src` assets must exist on disk before you finish — create with `write_file` in the same turn.
+- One `</body>` and coherent script/CSS links; mAgent's web coherence gate checks tag balance and duplicate bundles.
+
+## Done
+
+When syntax is valid and the user's ask is on disk, summarize paths changed and how to open/check the page. Load **verify-work** before claiming "done" on behavioral changes.
