@@ -51,10 +51,21 @@ class StreamProgress:
             return self.completion_tokens
         return self.completion_est
 
+    def generation_elapsed_sec(self) -> float:
+        """Wall time spent after the first completion token (excludes prompt / TTFT)."""
+        if self.first_token_sec is not None:
+            return max(0.0, self.elapsed_sec - self.first_token_sec)
+        return self.elapsed_sec
+
     def speed_display(self) -> float | None:
+        tok = self.completion_display()
+        # Pair ~out (char÷4 estimate) with average gen speed so the bar is self-consistent.
+        if self.completion_tokens is None and tok > 0:
+            gen_el = self.generation_elapsed_sec()
+            if gen_el > 0.25:
+                return tok / gen_el
         if self.tokens_per_sec is not None and self.tokens_per_sec > 0:
             return self.tokens_per_sec
-        tok = self.completion_display()
         if tok > 0 and self.elapsed_sec > 0.25:
             return tok / self.elapsed_sec
         return None

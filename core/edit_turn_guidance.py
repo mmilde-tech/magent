@@ -22,6 +22,8 @@ def web_repair_user_suffix(user_text: str) -> str:
         "unless they asked for /smoke or theme in this message.\n"
         "• Prefer apply_patch on css/js; touch index.html only when markup/DOM/script order is wrong.\n"
         "• If edit_file fails, read_file again — do not repeat the same old_string.\n"
+        "• When validate_syntax fails, fix issues one at a time (replace_lines / edit_file / "
+        "any fix_* tool the error suggests) — avoid one patch with many hunks.\n"
         "• After a successful disk edit, call validate_syntax on touched paths before claiming done.\n"
         "• run_web_smoke is optional mid-turn; mAgent may run browser checks at turn end only when "
         "you asked for QA — otherwise finish the user's fix first."

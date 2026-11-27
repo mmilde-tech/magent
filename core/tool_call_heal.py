@@ -18,6 +18,7 @@ from openai.types.chat.chat_completion_message_tool_call import (
 )
 
 from core.context_manager import repair_tool_arguments
+from core.edit_string_normalize import denormalize_llm_tool_string
 from core.tool_args_required import missing_required_tool_args
 from core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
 from core.turn_repair import parse_tool_arguments
@@ -121,6 +122,9 @@ def _heal_one_call(
     args = _parse_args_loose(before)
     args = _apply_aliases(args)
     args = _apply_defaults(name, args)
+    for key in ("patch", "old_string", "new_string", "content"):
+        if isinstance(args.get(key), str):
+            args[key] = denormalize_llm_tool_string(args[key])
     after = json.dumps(args, ensure_ascii=False)
     if after != before:
         notes.append(f"{name}: normalized arguments")

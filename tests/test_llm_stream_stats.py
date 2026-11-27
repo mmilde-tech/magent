@@ -67,6 +67,16 @@ class LlmStreamStatsTests(unittest.TestCase):
         self.assertAlmostEqual(p.prompt_per_sec or 0, 31.5)
         self.assertEqual(p.completion_tokens, 6)
 
+    def test_live_est_speed_matches_out_over_gen_time(self) -> None:
+        p = StreamProgress(
+            completion_est=100,
+            elapsed_sec=50.0,
+            first_token_sec=10.0,
+            tokens_per_sec=3.7,
+            server_timings=True,
+        )
+        self.assertAlmostEqual(p.speed_display() or 0, 100 / 40.0)
+
 
 if __name__ == "__main__":
     unittest.main()

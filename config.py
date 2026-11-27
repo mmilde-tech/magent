@@ -225,6 +225,8 @@ EDIT_FILE_RELAXED_MATCH = os.environ.get("MAGENT_EDIT_FILE_RELAXED", "1").lower(
     "true",
     "yes",
 )
+# Local models often emit one giant multi-hunk patch that never matches — split instead.
+APPLY_PATCH_MAX_HUNKS = int(os.environ.get("MAGENT_APPLY_PATCH_MAX_HUNKS", "6"))
 # Experimental: strict JSON tool schemas (MAGENT_LLM_JSON_TOOLS=1). LM Studio support varies.
 LLM_JSON_TOOLS_EXPERIMENTAL = os.environ.get("MAGENT_LLM_JSON_TOOLS", "0").lower() in (
     "1",

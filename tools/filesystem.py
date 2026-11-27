@@ -466,9 +466,11 @@ def tool_edit_file(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
+    from core.edit_string_normalize import denormalize_llm_tool_string
+
     text_n = _normalize_newlines(text)
-    old_n = _normalize_newlines(old_string)
-    new_n = _normalize_newlines(new_string)
+    old_n = _normalize_newlines(denormalize_llm_tool_string(old_string))
+    new_n = _normalize_newlines(denormalize_llm_tool_string(new_string))
     applied_as = "edit_file"
     match_mode = "exact"
 
@@ -606,7 +608,19 @@ def tool_apply_patch(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from tools.patch_apply import apply_unified_patch_to_text
+    from core.edit_string_normalize import denormalize_llm_tool_string
+    from tools.patch_apply import _parse_hunks, apply_unified_patch_to_text
+
+    patch = denormalize_llm_tool_string(patch or "")
+    max_hunks = getattr(config, "APPLY_PATCH_MAX_HUNKS", 6)
+    hunks = _parse_hunks(patch)
+    if len(hunks) > max_hunks:
+        return _err(
+            f"Patch has {len(hunks)} hunks (limit {max_hunks}). "
+            "Split into smaller apply_patch calls or use edit_file / replace_lines "
+            "one duplicate block at a time.",
+            path=path,
+        )
 
     updated, perr = apply_unified_patch_to_text(text, patch, read_window=read_window)
     if perr:

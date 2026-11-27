@@ -354,6 +354,21 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "fix_css_duplicate_selectors",
+                "description": (
+                    "Deterministic fix: remove later duplicate CSS rule blocks (same selector, same scope). "
+                    "Use when validate_syntax errors mention Duplicate selector on .css/.scss."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "run_terminal",
                 "description": (
                     f"Run a {shell_name()} command in the workspace directory. Requires FULL ACCESS."
@@ -622,6 +637,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             return verify_tools.tool_verify_file(ws, args["path"])
         if name == "validate_syntax":
             return verify_tools.tool_validate_syntax(ws, args["path"])
+        if name == "fix_css_duplicate_selectors":
+            result = verify_tools.tool_fix_css_duplicate_selectors(
+                ws, args["path"], backups=backups
+            )
+            return _attach_syntax_check(ws, result, args.get("path", ""))
         if name == "run_web_smoke":
             from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
             from tools.builtin_web_smoke import tool_run_web_smoke

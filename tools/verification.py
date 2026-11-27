@@ -27,7 +27,9 @@ from tools.validator_capabilities import (
 import config
 from tools.web_coherence import expand_web_related_paths, web_coherence_checks
 
-EDIT_TOUCH_TOOLS = frozenset({"write_file", "edit_file", "apply_patch", "replace_lines"})
+EDIT_TOUCH_TOOLS = frozenset(
+    {"write_file", "edit_file", "apply_patch", "replace_lines", "fix_css_duplicate_selectors"}
+)
 
 SYNTAX_CHECK_EXTENSIONS = frozenset(
     {
@@ -158,6 +160,199 @@ def _css_selector_duplicates(text: str, *, max_issues: int = 12) -> list[str]:
         i += 1
 
     return issues
+
+
+@dataclass
+class CssDuplicateRule:
+    first_line: int
+    dup_line: int
+    selector: str
+
+
+def css_duplicate_rules(text: str, *, max_issues: int = 32) -> list[CssDuplicateRule]:
+    """Structured duplicate-selector list (same logic as _css_selector_duplicates)."""
+    stripped = _strip_css_comments(text)
+    seen: dict[tuple[tuple[str, ...], str], int] = {}
+    out: list[CssDuplicateRule] = []
+    stack: list[str] = []
+    depth = 0
+    block_start = 0
+    line = 1
+    in_string: str | None = None
+    i = 0
+    n = len(stripped)
+
+    def _norm_sel(sel: str) -> str:
+        return " ".join(sel.split())
+
+    while i < n:
+        ch = stripped[i]
+        if in_string:
+            if ch == "\\" and i + 1 < n:
+                i += 2
+                continue
+            if ch == in_string:
+                in_string = None
+            if ch == "\n":
+                line += 1
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            in_string = ch
+            i += 1
+            continue
+        if ch == "{":
+            prelude = stripped[block_start:i].strip()
+            if depth == len(stack):
+                if prelude.startswith("@"):
+                    if _AT_BLOCK_OPEN.match(prelude):
+                        stack.append(_norm_sel(prelude))
+                else:
+                    sel = _norm_sel(prelude)
+                    if sel:
+                        key = (tuple(stack), sel)
+                        if key in seen:
+                            out.append(
+                                CssDuplicateRule(
+                                    first_line=seen[key],
+                                    dup_line=line,
+                                    selector=sel[:200],
+                                )
+                            )
+                        else:
+                            seen[key] = line
+                        if len(out) >= max_issues:
+                            return out
+            depth += 1
+            block_start = i + 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+            while len(stack) > depth:
+                stack.pop()
+            block_start = i + 1
+        if ch == "\n":
+            line += 1
+        i += 1
+
+    return out
+
+
+def _rule_line_span(lines: list[str], open_brace_line: int) -> tuple[int, int]:
+    """1-based inclusive line range for the rule whose `{` is on open_brace_line."""
+    start = max(1, open_brace_line)
+    while start > 1:
+        prev = lines[start - 2].strip()
+        if not prev or prev.endswith("}"):
+            break
+        start -= 1
+    depth = 0
+    for j in range(start - 1, len(lines)):
+        for ch in lines[j]:
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    return start, j + 1
+    return start, len(lines)
+
+
+def remove_css_duplicate_selectors(text: str, *, max_removals: int = 24) -> tuple[str, int, list[str]]:
+    """
+    Drop later duplicate rule blocks (same selector + @scope as lint_css reports).
+    Returns (new_text, removed_count, notes).
+    """
+    dups = css_duplicate_rules(text)
+    if not dups:
+        return text, 0, []
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    notes: list[str] = []
+    removed = 0
+    had_trailing_nl = text.endswith("\n")
+    for item in sorted(dups, key=lambda d: d.dup_line, reverse=True):
+        if removed >= max_removals:
+            break
+        start, end = _rule_line_span(lines, item.dup_line)
+        if start < 1 or end > len(lines):
+            continue
+        chunk = "\n".join(lines[start - 1 : end])
+        if item.selector[:80] not in chunk.replace("\n", " "):
+            continue
+        del lines[start - 1 : end]
+        while start - 2 >= 0 and not lines[start - 2].strip():
+            del lines[start - 2]
+            start -= 1
+        removed += 1
+        notes.append(
+            f"Removed duplicate at lines {start}–{end}: {item.selector[:80]}"
+        )
+    body = "\n".join(lines)
+    if had_trailing_nl and not body.endswith("\n"):
+        body += "\n"
+    return body, removed, notes
+
+
+def tool_fix_css_duplicate_selectors(
+    workspace: Path,
+    path: str,
+    *,
+    backups: object | None = None,
+) -> dict:
+    """Deterministic removal of duplicate CSS rule blocks (later copy wins delete)."""
+    from security.backups import BackupStore
+    from tools.filesystem import _atomic_write_text, _detect_newline, _read_text_or_err
+
+    try:
+        target = resolve_in_workspace(workspace, path)
+    except PermissionError as e:
+        return {"success": False, "error": str(e)}
+    if not target.is_file():
+        return {"success": False, "error": f"Not a file: {path}"}
+    if target.suffix.lower() not in (".css", ".scss"):
+        return {"success": False, "error": "fix_css_duplicate_selectors applies to .css / .scss only."}
+    decoded = _read_text_or_err(target)
+    if isinstance(decoded, dict):
+        return decoded
+    text = decoded.text
+    before = css_duplicate_rules(text)
+    if not before:
+        return {
+            "success": True,
+            "path": path,
+            "removed_rules": 0,
+            "message": "No duplicate selectors detected.",
+        }
+    updated, removed, notes = remove_css_duplicate_selectors(text)
+    if removed == 0:
+        return {
+            "success": False,
+            "error": "Duplicates reported but none removed — fix manually with replace_lines.",
+            "path": path,
+            "duplicates": [f"line {d.dup_line}: {d.selector[:80]}" for d in before[:12]],
+        }
+    rel = path.replace("\\", "/")
+    if isinstance(backups, BackupStore):
+        backups.backup_before_write(target, rel, "fix_css_duplicate_selectors", created=False)
+    newline = _detect_newline(text)
+    try:
+        _atomic_write_text(
+            target,
+            updated,
+            newline=newline,
+            encoding=decoded.encoding,
+            write_bom=decoded.had_bom,
+        )
+    except OSError as e:
+        return {"success": False, "error": str(e)}
+    check = tool_validate_syntax(workspace, path)
+    return {
+        "success": True,
+        "path": path,
+        "removed_rules": removed,
+        "notes": notes[:16],
+        "syntax_check": check,
+        "valid": check.get("valid"),
+    }
 
 
 def lint_css(text: str) -> list[str]:
@@ -868,15 +1063,10 @@ def syntax_gate_nudge_message(report: SyntaxGateReport) -> str:
     parts = [
         "Syntax verification blocked finishing this turn. Resolve every item below, then edit and validate_syntax.",
     ]
-    if any(
-        "Duplicate selector" in str(f.get("error") or "")
-        or any("Duplicate selector" in e for e in (f.get("errors") or []))
-        for f in report.failures
-    ):
-        parts.append(
-            "For duplicate CSS selectors: remove the extra rule block or merge declarations into one rule — "
-            "do not append the same selector again with edit_file."
-        )
+    from core.syntax_remediation import syntax_gate_remediation_lines
+
+    for line in syntax_gate_remediation_lines(report.failures):
+        parts.append(line)
     if any(f.get("language") == "eslint" for f in report.failures):
         parts.append(
             "ESLint reported issues on touched JS/TS files — fix lint errors "

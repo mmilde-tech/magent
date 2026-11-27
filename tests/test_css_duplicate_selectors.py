@@ -4,7 +4,12 @@ from __future__ import annotations
 
 import unittest
 
-from tools.verification import lint_css, tool_validate_syntax
+from tools.verification import (
+    lint_css,
+    remove_css_duplicate_selectors,
+    tool_fix_css_duplicate_selectors,
+    tool_validate_syntax,
+)
 
 
 class CssDuplicateSelectorTests(unittest.TestCase):
@@ -27,6 +32,37 @@ class CssDuplicateSelectorTests(unittest.TestCase):
 """
         issues = lint_css(css)
         self.assertFalse(any("Duplicate selector" in i for i in issues))
+
+    def test_remove_duplicate_blocks(self) -> None:
+        css = (
+            ".header-nav a {\n"
+            "    display: flex;\n"
+            "}\n"
+            "\n"
+            ".header-nav a {\n"
+            "    display: block;\n"
+            "}\n"
+        )
+        fixed, n, _notes = remove_css_duplicate_selectors(css)
+        self.assertEqual(n, 1)
+        self.assertEqual(fixed.count(".header-nav a {"), 1)
+        self.assertNotIn("display: block", fixed)
+
+    def test_fix_tool_on_disk(self) -> None:
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            p = ws / "styles.css"
+            p.write_text(
+                ".x { color: red; }\n.x { color: blue; }\n",
+                encoding="utf-8",
+            )
+            out = tool_fix_css_duplicate_selectors(ws, "styles.css")
+            self.assertTrue(out.get("success"))
+            self.assertEqual(out.get("removed_rules"), 1)
+            self.assertTrue(tool_validate_syntax(ws, "styles.css").get("valid"))
 
     def test_validate_syntax_invalid(self) -> None:
         import tempfile

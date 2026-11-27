@@ -80,6 +80,8 @@ from core.turn_gates import (
     run_work_claim_gate,
 )
 from core.turn_guidance import push_guidance
+from core.syntax_remediation import patch_failure_extra_hint, remediation_hints
+from tools.verification import evaluate_syntax_gate
 from core.edit_file_scope import (
     edit_file_scope_user_suffix,
     edit_scope_block_message,
@@ -719,6 +721,34 @@ class AgentSession:
                             if is_reasoning_only_reply(last_raw_cap)
                             else "empty"
                         )
+                        gate_cap = evaluate_syntax_gate(
+                            self.workspace,
+                            touched_paths,
+                            strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
+                        )
+                        if not gate_cap.passed:
+                            syn_cap = run_syntax_gate(
+                                workspace=self.workspace,
+                                touched_paths=touched_paths,
+                                counters=syntax_gate_ct,
+                                turn_trust=turn_trust,
+                                ui=ui,
+                            )
+                            err = (
+                                f"Turn hit the {iter_limit}-step limit with edits on disk, "
+                                "but syntax checks still fail. "
+                            )
+                            if syn_cap.nudge:
+                                err += syn_cap.nudge[:800]
+                            elif gate_cap.failures:
+                                err += str(gate_cap.failures[0].get("error", ""))[:400]
+                            self.persist(last_user_preview=user_text)
+                            return AgentRunResult(
+                                False,
+                                assistant_text=final_text,
+                                iterations=iteration,
+                                error=err,
+                            )
                         wrap = assistant_text_after_disk_edits(
                             final_text,
                             turn_trust,
@@ -1364,6 +1394,8 @@ class AgentSession:
                                     syntax_valid_since_edit = False
                                     last_syntax_valid_path = ""
                                     verify_only_steps_since_edit = 0
+                                    sc = result.get("syntax_check") or {}
+                                    syntax_still_bad = sc.get("valid") is False
                                     if (
                                         (
                                             minimal_edit_turn
@@ -1371,6 +1403,7 @@ class AgentSession:
                                             or ui_feature_turn
                                         )
                                         and not minimal_edit_nudge_sent
+                                        and not syntax_still_bad
                                     ):
                                         minimal_edit_nudge_sent = True
                                         batch_guidance.queue(
@@ -1418,18 +1451,28 @@ class AgentSession:
                                         err = str(result.get("error") or "")
                                         rel = rel_path.strip() if rel_path else tool_path
                                         if "context mismatch" in err or "did not match" in err:
+                                            extra = patch_failure_extra_hint(err)
                                             batch_guidance.queue(
                                                 f"apply_patch on {rel} failed: hunk context must match "
-                                                "the file exactly (spaces, comments, blank lines). "
-                                                "read_file with line_numbers true on that path, then "
-                                                "use edit_file with a 4–10 line old_string copied verbatim "
-                                                "— often more reliable than apply_patch with local models."
+                                                "the file exactly (spaces, comments, blank lines)."
+                                                f"{extra} "
+                                                "read_file with line_numbers true, then edit_file or "
+                                                "replace_lines (one contiguous block per call)."
                                             )
                                         elif result.get("no_op"):
                                             batch_guidance.queue(
                                                 f"apply_patch on {rel}: patch matched file but changed "
                                                 "nothing — read_file and try a different hunk or edit_file."
                                             )
+                        if (
+                            name == "validate_syntax"
+                            and result.get("success")
+                            and result.get("valid") is False
+                        ):
+                            rel = str(arg_dict.get("path", "")).strip()
+                            errs = result.get("errors") or []
+                            for hint in remediation_hints(rel, errs):
+                                batch_guidance.queue(f"validate_syntax on {rel}: {hint}")
                         if name in ("run_web_smoke", "validate_syntax", "verify_file"):
                             verify_tool_results.append(result)
                         if (

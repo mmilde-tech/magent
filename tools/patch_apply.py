@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from core.edit_string_normalize import denormalize_llm_tool_string, patch_lines_equivalent
+
 @dataclass
 class _Hunk:
     old_start: int
@@ -32,10 +34,15 @@ def _normalize_line_for_match(line: str) -> str:
 
 
 def _line_equal(a: str, b: str) -> bool:
-    return _normalize_line_for_match(a) == _normalize_line_for_match(b)
+    na = _normalize_line_for_match(denormalize_llm_tool_string(a))
+    nb = _normalize_line_for_match(b)
+    if na == nb:
+        return True
+    return patch_lines_equivalent(denormalize_llm_tool_string(a), b)
 
 
 def _normalize_patch(patch: str) -> str:
+    patch = denormalize_llm_tool_string(patch)
     lines = patch.replace("\r\n", "\n").strip().split("\n")
     out: list[str] = []
     for ln in lines:
