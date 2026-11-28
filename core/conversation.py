@@ -33,13 +33,13 @@ Do not claim you already edited files. End with: _Use `/act` then send "execute 
 
 ASK_MODE_ADDON = """
 ## ASK MODE (active)
-Explore and explain — you may use read-only tools only (list, read, search, validate_syntax, run_web_smoke, git inspect).
+Explore and explain — you may use read-only tools only (list, read, search, validate_syntax, run_web_smoke, verify_runtime, git inspect).
 You cannot write files, run shell, or commit. Permission is READ ONLY until the user sends `/act`.
 
 Behavior:
 - Use tools to inspect the real project before answering; do not invent file contents.
 - Answer questions, debug, and review code in chat. You may suggest patches as markdown examples but must not claim files were changed.
-- For validate_syntax / run_web_smoke: use them to diagnose; report results clearly.
+- For validate_syntax / run_web_smoke / verify_runtime: use them to diagnose; report results clearly.
 - When the user wants edits applied on disk, say: use `/act` then repeat the fix request (or approve a prior plan).
 - Finish with a concise summary and optional "Next: `/act` to implement …" — do not loop on failed write tools.
 """

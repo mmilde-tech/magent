@@ -63,6 +63,7 @@ from core.turn_setup import setup_turn
 from core.turn_gates import (
     DeliveryGateCounters,
     ReadBeforeEditGateCounters,
+    RuntimeVerifyGateCounters,
     SyntaxGateCounters,
     TargetFileGateCounters,
     TypecheckGateCounters,
@@ -72,6 +73,7 @@ from core.turn_gates import (
     emit_gate_retry,
     run_delivery_gate,
     run_read_before_edit_gate,
+    run_runtime_verify_gate,
     run_syntax_gate,
     run_target_file_gate,
     run_typecheck_gate,
@@ -80,7 +82,11 @@ from core.turn_gates import (
     run_work_claim_gate,
 )
 from core.turn_guidance import push_guidance
-from core.syntax_remediation import patch_failure_extra_hint, remediation_hints
+from core.syntax_remediation import (
+    apply_syntax_autofixes,
+    patch_failure_extra_hint,
+    remediation_hints,
+)
 from tools.verification import evaluate_syntax_gate
 from core.edit_file_scope import (
     edit_file_scope_user_suffix,
@@ -623,6 +629,7 @@ class AgentSession:
         target_file_gate_ct = TargetFileGateCounters()
         read_before_edit_gate_ct = ReadBeforeEditGateCounters()
         web_smoke_gate_ct = WebSmokeGateCounters()
+        runtime_verify_gate_ct = RuntimeVerifyGateCounters()
         verify_gate_ct = VerifyGateCounters()
         paths_read_this_turn: set[str] = set()
         touched_paths: set[str] = set()
@@ -726,22 +733,21 @@ class AgentSession:
                             touched_paths,
                             strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
                         )
+                        gate_cap = apply_syntax_autofixes(
+                            self.workspace,
+                            gate_cap,
+                            backups=self.backups,
+                            ui=ui,
+                            strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
+                        )
                         if not gate_cap.passed:
-                            syn_cap = run_syntax_gate(
-                                workspace=self.workspace,
-                                touched_paths=touched_paths,
-                                counters=syntax_gate_ct,
-                                turn_trust=turn_trust,
-                                ui=ui,
-                            )
+                            from tools.verification import syntax_gate_nudge_message
+
                             err = (
                                 f"Turn hit the {iter_limit}-step limit with edits on disk, "
                                 "but syntax checks still fail. "
                             )
-                            if syn_cap.nudge:
-                                err += syn_cap.nudge[:800]
-                            elif gate_cap.failures:
-                                err += str(gate_cap.failures[0].get("error", ""))[:400]
+                            err += syntax_gate_nudge_message(gate_cap)[:900]
                             self.persist(last_user_preview=user_text)
                             return AgentRunResult(
                                 False,
@@ -749,6 +755,8 @@ class AgentSession:
                                 iterations=iteration,
                                 error=err,
                             )
+                        turn_trust.syntax = "passed"
+                        ui.syntax_gate_summary(gate_cap)
                         wrap = assistant_text_after_disk_edits(
                             final_text,
                             turn_trust,
@@ -1601,6 +1609,7 @@ class AgentSession:
                     counters=syntax_gate_ct,
                     turn_trust=turn_trust,
                     ui=ui,
+                    backups=self.backups,
                 )
                 if syn_step.action == "fail":
                     self.persist(last_user_preview=user_text)
@@ -1642,6 +1651,24 @@ class AgentSession:
                     ui=ui,
                 )
                 if emit_gate_retry(ws_step, self.messages, ui, self.trim_messages):
+                    continue
+
+                rv_step = run_runtime_verify_gate(
+                    workspace=self.workspace,
+                    touched_paths=touched_paths,
+                    counters=runtime_verify_gate_ct,
+                    turn_trust=turn_trust,
+                    ui=ui,
+                )
+                if rv_step.action == "fail":
+                    self.persist(last_user_preview=user_text)
+                    return AgentRunResult(
+                        False,
+                        assistant_text=final_text,
+                        iterations=iteration,
+                        error=rv_step.error or "Runtime verify gate failed.",
+                    )
+                if emit_gate_retry(rv_step, self.messages, ui, self.trim_messages):
                     continue
 
                 verify_step = run_verify_gate(

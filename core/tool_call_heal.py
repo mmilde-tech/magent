@@ -50,6 +50,7 @@ _TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
     "git_status": {},
     "list_skills": {},
     "run_web_smoke": {},
+    "verify_runtime": {"page": "index.html", "steps": []},
     "update_plan": {"action": "read"},
 }
 

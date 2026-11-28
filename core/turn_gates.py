@@ -56,6 +56,7 @@ from tools.project_verify import (
     format_verify_full_access_prompt,
     verify_gate_nudge_message,
 )
+from core.syntax_remediation import apply_syntax_autofixes
 from tools.verification import evaluate_syntax_gate, syntax_gate_nudge_message
 from tools.web_smoke_vision import review_smoke_screenshots
 
@@ -107,6 +108,11 @@ class WebSmokeGateCounters:
 
 
 @dataclass
+class RuntimeVerifyGateCounters:
+    retries: int = 0
+
+
+@dataclass
 class VerifyGateCounters:
     retries: int = 0
 
@@ -118,12 +124,20 @@ def run_syntax_gate(
     counters: SyntaxGateCounters,
     turn_trust: TurnTrustReport,
     ui: AgentUI,
+    backups: object | None = None,
 ) -> GateStepResult:
     if not config.SYNTAX_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
     gate_report = evaluate_syntax_gate(
         workspace,
         touched_paths,
+        strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
+    )
+    gate_report = apply_syntax_autofixes(
+        workspace,
+        gate_report,
+        backups=backups,
+        ui=ui,
         strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
     )
     ui.syntax_gate_summary(gate_report)
@@ -479,6 +493,55 @@ def run_web_smoke_gate(
     elif not web_smoke.passed:
         turn_trust.web_smoke = "failed"
     return GateStepResult("proceed")
+
+
+def run_runtime_verify_gate(
+    *,
+    workspace: Path,
+    touched_paths: set[str],
+    counters: RuntimeVerifyGateCounters,
+    turn_trust: TurnTrustReport,
+    ui: AgentUI,
+) -> GateStepResult:
+    if not config.RUNTIME_VERIFY_GATE_ENABLED or not touched_paths:
+        return GateStepResult("proceed")
+    from tools.runtime_verify_config import (
+        evaluate_runtime_verify_gate,
+        runtime_verify_gate_nudge_message,
+        runtime_verify_path,
+    )
+
+    if not runtime_verify_path(workspace).is_file():
+        return GateStepResult("proceed")
+    result = evaluate_runtime_verify_gate(workspace, touched_paths)
+    if not result.get("ran"):
+        return GateStepResult("proceed")
+    if result.get("passed"):
+        turn_trust.runtime_verify = "passed"
+        ui.activity_note("Runtime verify gate: passed")
+        return GateStepResult("proceed")
+    for f in (result.get("failures") or [])[:6]:
+        ui.activity_note(f"Runtime verify: {f}")
+    if counters.retries < config.RUNTIME_VERIFY_GATE_MAX_RETRIES:
+        counters.retries += 1
+        turn_trust.runtime_verify = "failed"
+        return GateStepResult(
+            "retry",
+            nudge=runtime_verify_gate_nudge_message(result),
+            status_line="Runtime verify blocked completion — fix behavior (DOM/CSSOM/JS)…",
+            activity_line=(
+                f"Runtime verify retry {counters.retries}/"
+                f"{config.RUNTIME_VERIFY_GATE_MAX_RETRIES}"
+            ),
+        )
+    return GateStepResult(
+        "fail",
+        error=(
+            "Runtime behavioral checks still failing after "
+            f"{config.RUNTIME_VERIFY_GATE_MAX_RETRIES} retries. "
+            "See verify_runtime / .local-agent/runtime-verify.yaml."
+        ),
+    )
 
 
 def run_verify_gate(

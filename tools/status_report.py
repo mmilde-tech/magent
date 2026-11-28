@@ -25,6 +25,7 @@ def trust_config_lines() -> list[str]:
         f"Delivery gate: {'on' if config.DELIVERY_GATE_ENABLED else 'off'}",
         f"Read-before-edit: {'on' if config.READ_BEFORE_EDIT_ENABLED else 'off'}",
         f"Web smoke: {'on' if config.BUILTIN_WEB_SMOKE_ENABLED else 'off'}",
+        f"Runtime verify gate: {'on' if config.RUNTIME_VERIFY_GATE_ENABLED else 'off'}",
         (
             "Vision required on web edit: "
             + (

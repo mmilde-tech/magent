@@ -305,6 +305,10 @@ DOCTOR_TOOL_CALLING_TIMEOUT_SEC = int(os.environ.get("MAGENT_DOCTOR_TOOL_SMOKE_T
 # Phase A: block turn completion until edited files pass validate_syntax (when a checker exists).
 SYNTAX_GATE_ENABLED = True
 SYNTAX_GATE_MAX_RETRIES = 4
+# After edits or at syntax gate: strip duplicate CSS rules locally (no extra LLM step).
+SYNTAX_GATE_AUTO_FIX_CSS_DUPLICATES = os.environ.get(
+    "MAGENT_SYNTAX_AUTO_FIX_CSS_DUPLICATES", "1"
+).lower() in ("1", "true", "yes")
 # If True, valid=null (missing Node/tsc/PyYAML, etc.) also blocks completion.
 SYNTAX_GATE_STRICT_UNKNOWN = False
 # When .ts/.tsx were edited and tsconfig exists, run tsc --noEmit before finishing.
@@ -426,6 +430,18 @@ BUILTIN_WEB_SMOKE_DEV_SERVER = os.environ.get("MAGENT_SMOKE_DEV_SERVER", "0").lo
     "yes",
 )
 BUILTIN_WEB_SMOKE_DEV_TIMEOUT_SEC = int(os.environ.get("MAGENT_SMOKE_DEV_TIMEOUT_SEC", "50"))
+# Optional `.local-agent/runtime-verify.yaml` Playwright behavioral suites (computed style, evaluate).
+RUNTIME_VERIFY_GATE_ENABLED = os.environ.get("MAGENT_RUNTIME_VERIFY_GATE", "1").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+RUNTIME_VERIFY_GATE_MAX_RETRIES = int(
+    os.environ.get("MAGENT_RUNTIME_VERIFY_GATE_MAX_RETRIES", "1")
+)
+RUNTIME_VERIFY_SKIP_UNAVAILABLE = os.environ.get(
+    "MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE", "1"
+).lower() in ("1", "true", "yes")
 # JSONL audit beside magent.log (tool calls, confirmations).
 AUDIT_LOG_ENABLED = os.environ.get("MAGENT_AUDIT_LOG", "1").lower() not in ("0", "false", "no")
 # Per-turn summary JSONL (mode, tools, gates) for debugging loops.

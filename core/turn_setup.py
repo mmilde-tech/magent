@@ -173,6 +173,12 @@ def build_user_message_content(
         scope = turn_scope_user_suffix(user_text, workspace)
         if scope and scope.strip() not in user_content:
             user_content = user_content.rstrip() + scope
+    if isinstance(user_content, str):
+        from core.syntax_remediation import runtime_behavior_hint
+
+        bh = runtime_behavior_hint(user_text)
+        if bh and bh not in user_content:
+            user_content = user_content.rstrip() + "\n\n" + bh
     return user_content
 
 

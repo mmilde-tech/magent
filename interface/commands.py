@@ -334,6 +334,7 @@ def handle_slash_command(
     if cmd == "/doctor":
         from tools.builtin_web_smoke import doctor_web_smoke_lines
         from tools.project_verify import doctor_verify_lines
+        from tools.runtime_verify_config import doctor_runtime_verify_lines
         from tools.verification import toolchain_status_lines
 
         from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
@@ -352,6 +353,8 @@ def handle_slash_command(
         for line in doctor_verify_lines(ws):
             ui.status(line)
         for line in doctor_web_smoke_lines():
+            ui.status(line)
+        for line in doctor_runtime_verify_lines(ws):
             ui.status(line)
         ui.status("Syntax toolchain:")
         for line in toolchain_status_lines():

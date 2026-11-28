@@ -10,7 +10,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
-VERIFY_ONLY_TOOLS = frozenset({"run_web_smoke", "validate_syntax", "verify_file"})
+VERIFY_ONLY_TOOLS = frozenset(
+    {"run_web_smoke", "validate_syntax", "verify_file", "verify_runtime"}
+)
 
 _DONE_HINT = re.compile(
     r"(?i)\b("

@@ -1,0 +1,19 @@
+# Copy to .local-agent/runtime-verify.yaml in the workspace.
+suites:
+  - name: index preview
+    page: index.html
+    when_touched: "*.js"
+    steps:
+      - wait_for: "#app"
+      - assert_computed_style:
+          selector: "#gradientPreview"
+          property: backgroundImage
+          not_equals: "none"
+          contains: "gradient"
+      - click: "#generateBtn"
+      - sleep_ms: 100
+      - assert_style_changed:
+          selector: "#gradientPreview"
+          property: backgroundImage
+          after:
+            click: "#generateBtn"

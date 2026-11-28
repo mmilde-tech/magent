@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from core.syntax_remediation import (
+    errors_are_css_duplicates_only,
     patch_failure_extra_hint,
     remediation_hints,
     syntax_gate_remediation_lines,
@@ -10,6 +11,18 @@ from core.syntax_remediation import (
 
 
 class SyntaxRemediationTests(unittest.TestCase):
+    def test_duplicate_only_detector(self) -> None:
+        self.assertTrue(
+            errors_are_css_duplicates_only(
+                ["Duplicate selector (first at line 1, again at line 2): .a"]
+            )
+        )
+        self.assertFalse(
+            errors_are_css_duplicates_only(
+                ["Duplicate selector …", "Line 3: unexpected token"]
+            )
+        )
+
     def test_patch_escape_hint(self) -> None:
         err = (
             'context mismatch: expected \'[data-theme=\\\\"dark\\\\"]\' but file has '

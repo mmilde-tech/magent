@@ -39,6 +39,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "verify_file",
         "validate_syntax",
         "run_web_smoke",
+        "verify_runtime",
         "git_status",
         "git_diff",
         "git_log",
@@ -49,7 +50,9 @@ ASK_MODE_TOOL_NAMES = frozenset(
     }
 )
 
-EXPLORE_READ_TOOL_NAMES = ASK_MODE_TOOL_NAMES - frozenset({"run_web_smoke"})
+EXPLORE_READ_TOOL_NAMES = ASK_MODE_TOOL_NAMES - frozenset(
+    {"run_web_smoke", "verify_runtime"}
+)
 
 _ALL_TOOL_SCHEMAS: list[dict] | None = None
 
@@ -338,6 +341,33 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "verify_runtime",
+                "description": (
+                    "Playwright behavioral checks on a workspace HTML page (mAgent venv). "
+                    "Steps: wait_for, click, fill, evaluate, assert_computed_style, "
+                    "assert_style_changed, assert_evaluate, assert_no_js_errors, sleep_ms. "
+                    "Use when preview/UI logic fails but validate_syntax passes."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "page": {
+                            "type": "string",
+                            "description": "HTML path relative to workspace (default index.html).",
+                        },
+                        "steps": {
+                            "type": "array",
+                            "description": "Ordered assertion/interaction steps.",
+                            "items": {"type": "object"},
+                        },
+                    },
+                    "required": ["page", "steps"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "validate_syntax",
                 "description": (
                     "Syntax-check a file (universal lint + language rules). "
@@ -486,13 +516,22 @@ def _build_tool_schemas() -> list[dict]:
     ]
 
 
-def _attach_syntax_check(workspace: Path, result: dict[str, Any], path: str) -> dict[str, Any]:
+def _attach_syntax_check(
+    workspace: Path,
+    result: dict[str, Any],
+    path: str,
+    *,
+    backups: BackupStore | None = None,
+) -> dict[str, Any]:
     if not result.get("success") or not path:
         return result
     ext = Path(path).suffix.lower()
     if ext not in verify_tools.SYNTAX_CHECK_EXTENSIONS:
         return result
     check = verify_tools.tool_validate_syntax(workspace, path)
+    from core.syntax_remediation import maybe_autofix_syntax_after_edit
+
+    check = maybe_autofix_syntax_after_edit(workspace, path, check, backups=backups)
     result = dict(result)
     result["syntax_check"] = check
     if check.get("valid") is False:
@@ -563,7 +602,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             )
         if name == "write_file":
             result = fs_tools.tool_write_file(ws, args["path"], args["content"], perm, backups)
-            return _attach_syntax_check(ws, result, args.get("path", ""))
+            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "edit_file":
             result = fs_tools.tool_edit_file(
                 ws,
@@ -574,7 +613,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 args.get("replace_all", False),
                 backups,
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""))
+            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "apply_patch":
             from core.read_before_edit import path_read_window
 
@@ -587,7 +626,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 backups,
                 read_window=rw,
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""))
+            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "outline_file":
             from tools.outline import tool_outline_file
 
@@ -623,7 +662,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 perm,
                 backups,
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""))
+            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "run_tests":
             from tools.run_tests import tool_run_tests
 
@@ -641,12 +680,20 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             result = verify_tools.tool_fix_css_duplicate_selectors(
                 ws, args["path"], backups=backups
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""))
+            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "run_web_smoke":
             from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
             from tools.builtin_web_smoke import tool_run_web_smoke
 
             return tool_run_web_smoke(ws, skip_if_unavailable=BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE)
+        if name == "verify_runtime":
+            from tools.runtime_assertions import tool_verify_runtime
+
+            return tool_verify_runtime(
+                ws,
+                str(args.get("page") or "index.html"),
+                args.get("steps") or [],
+            )
         if name == "run_terminal":
             return shell_tools.tool_run_terminal(ws, args["command"], perm, args.get("timeout_sec", 120))
         if name == "git_status":

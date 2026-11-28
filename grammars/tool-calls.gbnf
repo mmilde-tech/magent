@@ -59,7 +59,7 @@ path-args ::= "{" ws "\"path\"" ws ":" ws required-string ( ws "," ws pair )* ws
 # --- optional-args tools (path may appear; {} is legal but discouraged) ---
 empty-args-call ::= "{" ws "\"name\"" ws ":" ws empty-tool ws "," ws "\"arguments\"" ws ":" ws empty-object ws "}"
 empty-tool ::=
-    "\"git_status\"" | "\"run_web_smoke\"" | "\"list_skills\""
+    "\"git_status\"" | "\"run_web_smoke\"" | "\"verify_runtime\"" | "\"list_skills\""
   | "\"list_directory\"" | "\"project_tree\"" | "\"run_tests\""
   | "\"git_diff\"" | "\"git_log\""
 empty-object ::= "{" ws ( pair ( ws "," ws pair )* )? ws "}"

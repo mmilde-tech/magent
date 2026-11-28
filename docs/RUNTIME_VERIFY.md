@@ -1,0 +1,61 @@
+# Runtime behavioral verification
+
+Syntax checks and built-in web smoke catch many static-site bugs, but they do not prove that **computed styles** or **DOM updates** work after user interaction (for example, assigning a CSS declaration string to `element.style.backgroundImage`).
+
+mAgent adds **runtime assertions** via:
+
+1. **Tool** `verify_runtime` — on-demand Playwright steps in the mAgent venv (not npm in the workspace).
+2. **Gate** — optional suites in `.local-agent/runtime-verify.yaml` run at turn end when matching files were edited.
+
+## Setup
+
+Playwright must be installed in the mAgent environment:
+
+```bash
+pip install -r requirements.txt
+python -m playwright install chromium
+```
+
+Copy the example config:
+
+```bash
+mkdir -p .local-agent
+cp docs/examples/runtime-verify.yaml.example .local-agent/runtime-verify.yaml
+```
+
+## `verify_runtime` step types
+
+| Step | Purpose |
+|------|---------|
+| `wait_for` | Wait for a CSS selector (visible) |
+| `sleep_ms` | Pause |
+| `click` | Click selector |
+| `fill` | `{ selector, value }` |
+| `evaluate` | Run JS in the page |
+| `assert_computed_style` | Check `getComputedStyle` (rules: `contains`, `equals`, `not_equals`, `regex`, `min_length`) |
+| `assert_style_changed` | Same property must change after `after.click` or `after.evaluate` |
+| `assert_evaluate` | JS must return truthy |
+| `assert_no_js_errors` | Fail if `pageerror` was recorded |
+
+## YAML gate
+
+Suites in `runtime-verify.yaml`:
+
+- `page` — HTML path (e.g. `index.html`)
+- `when_touched` — optional glob (e.g. `*.js`); omit to run on any edit when gate runs
+- `steps` — same objects as the tool
+
+Config (mAgent `config.py` / env):
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `RUNTIME_VERIFY_GATE_ENABLED` | on | Run matching YAML suites at turn end |
+| `RUNTIME_VERIFY_GATE_MAX_RETRIES` | 1 | Model fix loops when behavioral checks fail |
+| `RUNTIME_VERIFY_SKIP_UNAVAILABLE` | on | Skip (do not block) if Playwright is missing |
+
+## When to use
+
+- Preview panels, gradients, toggles, “works in editor but not in browser”
+- After `validate_syntax` and `run_web_smoke` pass but the user still sees wrong UI
+
+See also `docs/PLAYWRIGHT_VERIFY.md` for built-in smoke vs project hooks.

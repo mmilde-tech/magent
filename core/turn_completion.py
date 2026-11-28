@@ -39,6 +39,7 @@ class TurnTrustReport:
     delivery: str = _GATE_SKIPPED
     read_before_edit: str = _GATE_SKIPPED
     web_smoke: str = _GATE_SKIPPED
+    runtime_verify: str = _GATE_SKIPPED
     verify: str = _GATE_SKIPPED
 
     def as_completion_lines(self) -> list[str]:
@@ -47,6 +48,7 @@ class TurnTrustReport:
             f"Delivery: {self.delivery}",
             f"Read-before-edit: {self.read_before_edit}",
             f"Web smoke: {self.web_smoke}",
+            f"Runtime verify: {self.runtime_verify}",
             f"Verify hooks: {self.verify}",
         ]
 
