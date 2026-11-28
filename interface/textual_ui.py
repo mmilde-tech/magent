@@ -123,6 +123,14 @@ class TextualAgentUI:
         )
         self._activity_line(f"Step {step}: calling {config.MODEL_SERVER_NAME} ({short}){ctx_note}")
 
+    def _status_bar_tail(self, hint: str, *, short: str) -> str:
+        """Activity bar caption — not the full transcript (that lives in the chat log)."""
+        if hint.startswith("Preparing tool(s):") or hint.startswith("Reading prompt"):
+            return short
+        if config.STREAM_VERBOSE:
+            return "Streaming…"
+        return short
+
     def llm_live_preview(
         self,
         hint: str,
@@ -131,13 +139,12 @@ class TextualAgentUI:
         *,
         progress: StreamProgress | None = None,
     ) -> None:
-        status_cap = (
-            config.STREAM_VERBOSE_STATUS_MAX_CHARS
-            if config.STREAM_VERBOSE
-            else 100
-        )
-        short = hint if len(hint) <= status_cap else hint[: status_cap - 1] + "…"
-        self._last_live_hint = short
+        if config.STREAM_VERBOSE:
+            short = hint
+        else:
+            cap = 100
+            short = hint if len(hint) <= cap else hint[: cap - 1] + "…"
+        self._last_live_hint = self._status_bar_tail(hint, short=short)
         self._last_stream_hint_full = hint
         self._last_progress = progress
         tok = ""
@@ -145,7 +152,8 @@ class TextualAgentUI:
             suffix = progress_status_suffix(progress)
             if suffix:
                 tok = f" · [{FG_DIM}]{escape(suffix)}[/]"
-        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(short)}[/]"
+        tail = self._status_bar_tail(hint, short=short)
+        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(tail)}[/]"
         self._call_ui(self.app.set_activity_busy, True, bar)
         line = self._format_stream_hint(hint)
         if not line:
@@ -231,6 +239,7 @@ class TextualAgentUI:
         self._llm_elapsed = elapsed_sec
         hint = self._last_live_hint or "waiting for first tokens…"
         short = hint if len(hint) <= 80 else hint[:79] + "…"
+        bar_tail = "Streaming…" if config.STREAM_VERBOSE else short
         tok = ""
         if config.LLM_SHOW_STREAM_TOKENS:
             if self._last_progress:
@@ -246,7 +255,7 @@ class TextualAgentUI:
                 tok = f" · [{FG_DIM}]{elapsed_sec}s[/]"
         else:
             tok = f" · [{FG_DIM}]{elapsed_sec}s[/]"
-        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(short)}[/]"
+        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(bar_tail)}[/]"
         self._call_ui(self.app.set_activity_busy, True, bar)
         if elapsed_sec - self._last_heartbeat_log < ACTIVITY_HEARTBEAT_LOG_SEC:
             return

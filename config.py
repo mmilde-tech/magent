@@ -278,6 +278,7 @@ STREAM_VERBOSE = os.environ.get("MAGENT_STREAM_VERBOSE", "1").lower() in (
 STREAM_VERBOSE_LOG_MAX_CHARS = int(
     os.environ.get("MAGENT_STREAM_VERBOSE_LOG_MAX_CHARS", "8000")
 )
+# Legacy cap — verbose mode no longer mirrors model text in the activity bar (chat log only).
 STREAM_VERBOSE_STATUS_MAX_CHARS = int(
     os.environ.get("MAGENT_STREAM_VERBOSE_STATUS_MAX_CHARS", "2000")
 )
