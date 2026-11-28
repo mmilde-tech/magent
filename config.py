@@ -245,6 +245,23 @@ ACTIVITY_HEARTBEAT_LOG_SEC = 20
 STREAM_PREVIEW_LOG_INTERVAL_SEC = float(
     os.environ.get("MAGENT_STREAM_PREVIEW_LOG_INTERVAL_SEC", "2.0")
 )
+# Live status while the model streams (not the full chat bubble).
+LIVE_PREVIEW_MAX_CHARS = int(os.environ.get("MAGENT_LIVE_PREVIEW_MAX_CHARS", "120"))
+STREAM_PREVIEW_LOG_MAX_CHARS = int(
+    os.environ.get("MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS", "360")
+)
+# Runtime + `/verbose` / ui_settings; when True, activity log shows much more streaming text.
+STREAM_VERBOSE = os.environ.get("MAGENT_STREAM_VERBOSE", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+STREAM_VERBOSE_LOG_MAX_CHARS = int(
+    os.environ.get("MAGENT_STREAM_VERBOSE_LOG_MAX_CHARS", "8000")
+)
+STREAM_VERBOSE_STATUS_MAX_CHARS = int(
+    os.environ.get("MAGENT_STREAM_VERBOSE_STATUS_MAX_CHARS", "2000")
+)
 MAX_AGENT_ITERATIONS = int(os.environ.get("MAGENT_MAX_AGENT_ITERATIONS", "50" if _POWER_PROFILE else "40"))
 # Read/explore-only turns (Agent mode, no /ask): cap steps so explore cannot burn the full edit budget.
 MAX_READ_TURN_ITERATIONS = int(

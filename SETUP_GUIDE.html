@@ -89,6 +89,8 @@
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/STABILIZATION.md">STABILIZATION</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/SHELL_SAFETY.md">SHELL_SAFETY</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/PLAYWRIGHT_VERIFY.md">Web smoke</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/RUNTIME_VERIFY.md">Runtime verify</a>
       </div>
     </nav>
 
@@ -176,6 +178,8 @@ magent</pre></div>
       <a href="#doc" class="doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
       <a href="#doc" class="doc-link" data-doc="docs/STABILIZATION.md">Reliability updates</a>
       <a href="#doc" class="doc-link" data-doc="docs/SHELL_SAFETY.md">Shell safety</a>
+      <a href="#doc" class="doc-link" data-doc="docs/PLAYWRIGHT_VERIFY.md">Web smoke</a>
+      <a href="#doc" class="doc-link" data-doc="docs/RUNTIME_VERIFY.md">Runtime verify</a>
     </div>
 
     <details class="more" id="llama-setup">
@@ -225,6 +229,9 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
           <tr><td>Shell blocked</td><td><code>/permissions</code> → <b>full</b></td></tr>
           <tr><td>Cannot reach server / offline after long turn</td><td><code>/doctor</code> · <code>/server</code> or <code>/server restart</code> · <code>/serverlog</code> · coder <code>:8080</code> · vision <code>:8081</code></td></tr>
           <tr><td>Shell failed after Allow</td><td>Usually exit code ≠ 0 (PowerShell syntax) — see <code>docs/SHELL_SAFETY.md</code></td></tr>
+          <tr><td>Agent edits mAgent repo instead of your app</td><td>Run <code>magent</code> from <b>your project</b> folder or <code>magent -w path</code> · <code>/workspace</code></td></tr>
+          <tr><td>Syntax/smoke pass but preview/UI wrong</td><td><code>docs/RUNTIME_VERIFY.md</code> — <code>verify_runtime</code> or <code>runtime-verify.yaml</code></td></tr>
+          <tr><td>Smoke “heading contrast” on gradients</td><td>Often <b>NOTE — not measured</b>, not a hard FAIL — <code>docs/PLAYWRIGHT_VERIFY.md</code></td></tr>
         </table></div>
       </div>
     </details>
@@ -232,7 +239,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     <details class="more" id="commands">
       <summary>Slash commands &amp; permissions</summary>
       <div class="details-body">
-        <p><code>/help</code> · <code>/doctor</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
+        <p><code>/help</code> · <code>/doctor</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/verbose</code> · <code>/smoke</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
         <p><b>Permissions:</b> read_only → edit (default) → full (PowerShell in workspace, with confirmations).</p>
         <p>Sessions + backups under <code>magent\.local-agent\</code> (<code>sessions\</code>, <code>backups\</code>, logs) · resume with <code>--resume ID</code>. Project memory stays in <code>&lt;your-project&gt;\.local-agent\</code>.</p>
       </div>
@@ -443,12 +450,16 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     "TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
     "STABILIZATION.md": "docs/STABILIZATION.md",
     "SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
+    "PLAYWRIGHT_VERIFY.md": "docs/PLAYWRIGHT_VERIFY.md",
+    "RUNTIME_VERIFY.md": "docs/RUNTIME_VERIFY.md",
     "docs/MAGENT_KIT.md": "docs/MAGENT_KIT.md",
     "docs/STABILIZATION.md": "docs/STABILIZATION.md",
     "docs/SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
     "docs/TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
     "docs/LLAMA_SERVER.md": "docs/LLAMA_SERVER.md",
     "docs/QUICKSTART.md": "docs/QUICKSTART.md",
+    "docs/PLAYWRIGHT_VERIFY.md": "docs/PLAYWRIGHT_VERIFY.md",
+    "docs/RUNTIME_VERIFY.md": "docs/RUNTIME_VERIFY.md",
     "SETUP_GUIDE.html": null
   };
 

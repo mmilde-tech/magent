@@ -40,8 +40,11 @@ User-facing fixes and ops — separate from the P0–P5 table above.
 | **llama mid-session** | **`/server`**, **`/server restart`**, one-shot auto-recover on coder connection errors | [LLAMA_SERVER.md](LLAMA_SERVER.md) |
 | **Web syntax gate** | Duplicate `<script src>` checks compare **URLs**, not tag prefix (CDN + local JS OK) | [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) |
 | **CI / tests** | `tests/test_shell_runtime.py`, llama `recover_all_running`, web coherence tests | `.github/workflows/test.yml` |
+| **Runtime verify gate** | `verify_runtime`, `runtime-verify.yaml`, turn gate in `core/turn_gates.py` | [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) |
+| **Web smoke contrast** | Gradient darkest-stop heuristic; skip unmeasurable backgrounds as NOTE | [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) · `tests/test_web_smoke_contrast.py` |
+| **Streaming UX** | `/verbose`, `MAGENT_STREAM_VERBOSE`, live preview char limits in `config.py` | [QUICKSTART.md](QUICKSTART.md) |
 
-**Slash commands added/ clarified:** `/server` · help footers in Textual/classic UI · connection error text mentions `/server` (not “only `/clear`”).
+**Slash commands added/ clarified:** `/server` · `/verbose` · help footers in Textual/classic UI · connection error text mentions `/server` (not “only `/clear`”).
 
 ## Round 2 (cross-platform + tools)
 

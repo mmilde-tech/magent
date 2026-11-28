@@ -50,8 +50,15 @@ def _looks_like_tool_schema_spam(text: str) -> bool:
     return hits >= 2 and ('"description"' in low or '"properties"' in low)
 
 
-def live_preview_text(buffer: str, *, max_chars: int = 120) -> str:
-    """Short status line from partial assistant output."""
+def live_preview_text(buffer: str, *, max_chars: int | None = None) -> str:
+    """Short status line from partial assistant output (activity bar, not full transcript)."""
+    if max_chars is None:
+        import config
+
+        if config.STREAM_VERBOSE:
+            max_chars = config.STREAM_VERBOSE_LOG_MAX_CHARS
+        else:
+            max_chars = config.LIVE_PREVIEW_MAX_CHARS
     if not buffer:
         return ""
     if inside_think_block(buffer) and not strip_think_blocks(buffer).strip():
@@ -194,6 +201,7 @@ def complete_chat(
     tool_acc: dict[int, dict[str, Any]] = {}
     last_tool_hint = ""
     last_live_at = 0.0
+    last_narrative_flush = ""
     cancelled = False
     stream_started = time.monotonic()
     tool_arg_chars = 0
@@ -239,6 +247,22 @@ def complete_chat(
                 if names and joined != last_tool_hint:
                     last_tool_hint = joined
                     if on_live:
+                        visible = strip_think_blocks(content_buf).strip()
+                        if visible and visible != last_narrative_flush:
+                            import config
+
+                            if config.STREAM_VERBOSE:
+                                cap = config.STREAM_VERBOSE_LOG_MAX_CHARS
+                                flush = (
+                                    visible
+                                    if len(visible) <= cap
+                                    else visible[: cap - 1] + "…"
+                                )
+                            else:
+                                flush = live_preview_text(content_buf)
+                            if flush:
+                                last_narrative_flush = visible
+                                _emit(flush)
                         _emit(f"Preparing tool(s): {', '.join(names)}")
                 if (
                     WRITE_FILE_STREAM_WARN_CHARS > 0

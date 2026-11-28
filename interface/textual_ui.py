@@ -128,7 +128,12 @@ class TextualAgentUI:
         *,
         progress: StreamProgress | None = None,
     ) -> None:
-        short = hint if len(hint) <= 100 else hint[:99] + "…"
+        status_cap = (
+            config.STREAM_VERBOSE_STATUS_MAX_CHARS
+            if config.STREAM_VERBOSE
+            else 100
+        )
+        short = hint if len(hint) <= status_cap else hint[: status_cap - 1] + "…"
         self._last_live_hint = short
         self._last_stream_hint_full = hint
         self._last_progress = progress
@@ -152,15 +157,25 @@ class TextualAgentUI:
 
     def _maybe_log_stream_preview(self, short: str, preview: str) -> None:
         """Throttle streaming assistant text into the copyable log (Cursor-style)."""
-        if not preview or short == self._last_logged_hint:
+        if not preview:
+            return
+        verbose = config.STREAM_VERBOSE
+        dedupe_key = preview if verbose else short
+        if dedupe_key == self._last_logged_hint:
             return
         now = time.monotonic()
+        interval = 0.25 if verbose else STREAM_PREVIEW_LOG_INTERVAL_SEC
         first = self._last_model_output_log_at == 0.0
-        if not first and now - self._last_model_output_log_at < STREAM_PREVIEW_LOG_INTERVAL_SEC:
+        if not first and now - self._last_model_output_log_at < interval:
             return
         self._last_model_output_log_at = now
-        self._last_logged_hint = short
-        shown = preview if len(preview) <= 360 else preview[:359] + "…"
+        self._last_logged_hint = dedupe_key
+        cap = (
+            config.STREAM_VERBOSE_LOG_MAX_CHARS
+            if verbose
+            else config.STREAM_PREVIEW_LOG_MAX_CHARS
+        )
+        shown = preview if len(preview) <= cap else preview[: cap - 1] + "…"
         self._activity_line(f"⋯ {shown}")
 
     def _format_stream_hint(self, hint: str) -> str | None:
@@ -449,7 +464,8 @@ class TextualAgentUI:
         d = FG_DIM
         self._write(
             f"\n[bold {LABEL_AGENT}]Commands[/] [{d}](type at the prompt)[/]\n\n"
-            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/server[/]  [{c}]/smoke[/]  [{c}]/smokefix[/]  [{c}]/verify[/]  [{c}]/status[/]  "
+            f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/verbose[/]  [{c}]/smoke[/]  "
+            f"[{c}]/verify[/]  [{c}]/status[/]  "
             f"[{c}]/settings[/]  "
             f"[{c}]/plan[/]  [{c}]/ask[/]  [{c}]/act[/]  "
             f"[{c}]/attach[/]  [{c}]/model[/]  [{c}]/workspace[/]  [{c}]/permissions[/]\n"

@@ -58,4 +58,6 @@ Config (mAgent `config.py` / env):
 - Preview panels, gradients, toggles, “works in editor but not in browser”
 - After `validate_syntax` and `run_web_smoke` pass but the user still sees wrong UI
 
-See also `docs/PLAYWRIGHT_VERIFY.md` for built-in smoke vs project hooks.
+**Workflow:** launch `magent` from the **project folder** (not the mAgent install dir) or `magent -w path`. Run **`/doctor`** to confirm Playwright.
+
+See also [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) (generic smoke + contrast) and [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) (prompt patterns).

@@ -136,6 +136,27 @@ After each successful `write_file` / `edit_file`:
 
 ---
 
+## Implemented: Runtime behavioral verification
+
+**Goal:** Catch bugs where **syntax and smoke pass** but **computed style or interaction** is wrong (e.g. invalid `backgroundImage` value, preview not updating).
+
+| Mechanism | Description |
+|-----------|-------------|
+| **`verify_runtime` tool** | On-demand Playwright steps in the mAgent venv (`assert_computed_style`, `click`, `assert_evaluate`, …) |
+| **`runtime-verify.yaml` gate** | Optional `.local-agent/runtime-verify.yaml` in the **workspace** — suites run at turn end when matched files were edited |
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `RUNTIME_VERIFY_GATE_ENABLED` | on | Run YAML suites when the file exists |
+| `RUNTIME_VERIFY_GATE_MAX_RETRIES` | `1` | Nudge loop when behavioral checks fail |
+| `RUNTIME_VERIFY_SKIP_UNAVAILABLE` | on | Skip gate if Playwright missing (do not block) |
+
+Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`docs/RUNTIME_VERIFY.md`**.
+
+**Contrast vs behavior:** Web smoke contrast checks a fixed selector list (`h1`, buttons, …) and may show **NOTE — not measured** on photos/gradients — not a FAIL. Use **runtime verify** when the user cares about a specific preview element or control.
+
+---
+
 ## Phase D — operational habits (no code required)
 
 | Habit | Why |
@@ -161,6 +182,7 @@ After each successful `write_file` / `edit_file`:
 ## Suggested order when you return to this
 
 1. Phase **C** — `verify.yaml` for `npm run lint` / custom scripts.
-2. Phase **E** — `/doctor` + automated tests for the gate.
+2. **Runtime verify** — `runtime-verify.yaml` for static pages with interactive previews.
+3. Phase **E** — `/doctor` + automated tests for the gate.
 
-Phase A enforces completion; Phase B adds parsers and toolchain checks; Phase C adds **whole-project** truth beyond single files.
+Phase A enforces completion; Phase B adds parsers and toolchain checks; Phase C adds **whole-project** truth beyond single files; runtime verify adds **browser behavior** beyond syntax and generic smoke.

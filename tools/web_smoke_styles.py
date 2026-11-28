@@ -3,12 +3,19 @@
 # Free use; no sale, rebrand, or profit from this software.
 # See LICENSE.
 
-"""Non-AI visual checks via Playwright getComputedStyle (contrast)."""
+"""Non-AI contrast checks for built-in web smoke (every workspace).
+
+Policy:
+- Walk ancestors for a solid background-color, or parse CSS gradient stops.
+- Use the **darkest** gradient stop as a conservative bg estimate (avoids false
+  FAIL when text sits on a gradient band but an ancestor panel is white).
+- If background is not measurable (e.g. url(...) photos), **skip** — no FAIL.
+"""
 
 from __future__ import annotations
 
-import math
 import re
+from dataclasses import dataclass, field
 from typing import Any
 
 # Runs in the browser via page.evaluate
@@ -44,15 +51,74 @@ CONTRAST_AUDIT_JS = """
     const darker = Math.min(L1, L2);
     return (lighter + 0.05) / (darker + 0.05);
   }
-  function effectiveBackground(el) {
+  function hexToRgb(hex) {
+    let h = String(hex).replace('#', '');
+    if (h.length === 3) {
+      h = h.split('').map((c) => c + c).join('');
+    }
+    if (h.length < 6) return null;
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  function darkestRgbFromGradient(cssImage) {
+    if (!cssImage || cssImage === 'none') return null;
+    const s = String(cssImage);
+    const hexes = s.match(/#[0-9a-fA-F]{3,8}/g) || [];
+    const candidates = [];
+    for (const hex of hexes) {
+      const rgb = hexToRgb(hex);
+      if (rgb) candidates.push(rgb);
+    }
+    const rgbCalls = s.match(/rgba?\\([^)]+\\)/gi) || [];
+    for (const chunk of rgbCalls) {
+      const p = parseRgb(chunk);
+      if (p) candidates.push(p);
+    }
+    if (!candidates.length) return null;
+    let darkest = candidates[0];
+    let minL = lum(darkest[0], darkest[1], darkest[2]);
+    for (const c of candidates.slice(1)) {
+      const L = lum(c[0], c[1], c[2]);
+      if (L < minL) {
+        minL = L;
+        darkest = c;
+      }
+    }
+    return `rgb(${darkest[0]}, ${darkest[1]}, ${darkest[2]})`;
+  }
+  /** Solid bg or darkest gradient stop; null = skip (unmeasurable). */
+  function backgroundForContrast(el) {
+    const fg = getComputedStyle(el).color;
     let node = el;
     while (node && node !== document.documentElement) {
-      const bg = getComputedStyle(node).backgroundColor;
-      const p = parseRgb(bg);
-      if (p) return bg;
+      const cs = getComputedStyle(node);
+      const bi = cs.backgroundImage;
+      if (bi && bi !== 'none') {
+        const g = darkestRgbFromGradient(bi);
+        if (g) return { fg, bg: g, estimated: true };
+        return { skip: true, reason: 'background image not parseable' };
+      }
+      const solid = parseRgb(cs.backgroundColor);
+      if (solid) return { fg, bg: cs.backgroundColor, estimated: false };
       node = node.parentElement;
     }
-    return getComputedStyle(document.body).backgroundColor;
+    const bcs = getComputedStyle(document.body);
+    if (bcs.backgroundImage && bcs.backgroundImage !== 'none') {
+      const g = darkestRgbFromGradient(bcs.backgroundImage);
+      if (g) return { fg, bg: g, estimated: true };
+      return { skip: true, reason: 'background image not parseable' };
+    }
+    return { fg, bg: bcs.backgroundColor, estimated: false };
+  }
+  function resolveBackgroundColor(el) {
+    const cs = getComputedStyle(el);
+    const solid = parseRgb(cs.backgroundColor);
+    if (solid) return { bg: cs.backgroundColor, estimated: false };
+    const bi = cs.backgroundImage;
+    if (bi && bi !== 'none') {
+      const g = darkestRgbFromGradient(bi);
+      if (g) return { bg: g, estimated: true };
+    }
+    return null;
   }
   const checks = [
     { sel: 'body', label: 'page text', min: 3.0 },
@@ -63,27 +129,51 @@ CONTRAST_AUDIT_JS = """
     { sel: '.secondary-btn', label: 'secondary button', min: 3.0 },
   ];
   const issues = [];
-  const bodyBg = getComputedStyle(document.body).backgroundColor;
+  const skipped = [];
+  const bodyPair = backgroundForContrast(document.body);
+  const bodyBg = bodyPair && !bodyPair.skip ? bodyPair.bg : null;
   for (const spec of checks) {
     const el = document.querySelector(spec.sel);
     if (!el) continue;
     const cs = getComputedStyle(el);
     let fg = cs.color;
     let bg = cs.backgroundColor;
+    let estimated = false;
     if (spec.sel === 'body') {
-      fg = cs.color;
-      bg = cs.backgroundColor;
+      const pair = backgroundForContrast(document.body);
+      if (pair && pair.skip) {
+        skipped.push({ selector: spec.sel, label: spec.label, reason: pair.reason });
+        continue;
+      }
+      fg = pair.fg;
+      bg = pair.bg;
+      estimated = Boolean(pair.estimated);
     } else if (
       spec.sel === 'h1' ||
       spec.sel === '#theme-toggle' ||
       spec.sel === '.card-text'
     ) {
-      fg = cs.color;
-      bg = effectiveBackground(el);
+      const pair = backgroundForContrast(el);
+      if (pair && pair.skip) {
+        skipped.push({ selector: spec.sel, label: spec.label, reason: pair.reason });
+        continue;
+      }
+      fg = pair.fg;
+      bg = pair.bg;
+      estimated = Boolean(pair.estimated);
     } else {
       fg = cs.color;
       const parsed = parseRgb(bg);
-      if (!parsed) bg = effectiveBackground(el);
+      if (!parsed) {
+        const pair = backgroundForContrast(el);
+        if (pair && pair.skip) {
+          skipped.push({ selector: spec.sel, label: spec.label, reason: pair.reason });
+          continue;
+        }
+        fg = pair.fg;
+        bg = pair.bg;
+        estimated = Boolean(pair.estimated);
+      }
     }
     const ratio = contrastRatio(fg, bg);
     if (ratio === null) continue;
@@ -95,27 +185,51 @@ CONTRAST_AUDIT_JS = """
         min: spec.min,
         fg,
         bg,
+        estimated,
       });
     }
   }
   const card = document.querySelector('.card');
   if (card) {
-    const cardBg = getComputedStyle(card).backgroundColor;
-    const bodyRatio = contrastRatio(cardBg, bodyBg);
-    if (bodyRatio !== null && bodyRatio < 1.15) {
-      issues.push({
+    if (!bodyBg) {
+      skipped.push({
         selector: '.card',
         label: 'card vs page background',
-        ratio: Math.round(bodyRatio * 100) / 100,
-        min: 1.15,
-        fg: cardBg,
-        bg: bodyBg,
+        reason: 'page background not measurable',
       });
+    } else {
+      const cardResolved = resolveBackgroundColor(card);
+      if (!cardResolved) {
+        skipped.push({
+          selector: '.card',
+          label: 'card vs page background',
+          reason: 'card background not measurable',
+        });
+      } else {
+        const bodyRatio = contrastRatio(cardResolved.bg, bodyBg);
+        if (bodyRatio !== null && bodyRatio < 1.15) {
+          issues.push({
+            selector: '.card',
+            label: 'card vs page background',
+            ratio: Math.round(bodyRatio * 100) / 100,
+            min: 1.15,
+            fg: cardResolved.bg,
+            bg: bodyBg,
+            estimated: cardResolved.estimated,
+          });
+        }
+      }
     }
   }
-  return issues;
+  return { issues, skipped };
 }
 """
+
+
+@dataclass
+class ContrastAuditResult:
+  failures: list[str] = field(default_factory=list)
+  skipped: list[dict[str, Any]] = field(default_factory=list)
 
 
 def parse_css_rgb(color: str) -> tuple[int, int, int] | None:
@@ -182,6 +296,30 @@ def contrast_issue_fix_hint(item: dict[str, Any]) -> str:
     return ""
 
 
+def format_contrast_skipped(item: dict[str, Any], *, theme: str) -> str:
+    label = item.get("label") or item.get("selector", "?")
+    sel = item.get("selector", "?")
+    reason = item.get("reason", "not measurable")
+    return (
+        f"Contrast ({theme}): {label} ({sel}) — not measured ({reason}); "
+        "not counted as failure"
+    )
+
+
+def contrast_skipped_for_report(items: list[dict[str, Any]], *, theme: str, page: str) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for item in items:
+        name = f"contrast ({theme}): {item.get('selector', '?')}"
+        out.append(
+            {
+                "name": name,
+                "reason": format_contrast_skipped(item, theme=theme),
+                "page": page,
+            }
+        )
+    return out
+
+
 def format_contrast_issues(raw: list[dict[str, Any]], *, theme: str) -> list[str]:
     out: list[str] = []
     for item in raw:
@@ -196,9 +334,14 @@ def format_contrast_issues(raw: list[dict[str, Any]], *, theme: str) -> list[str
             "#theme-toggle",
             ".card-text",
         ) else ""
+        grad = (
+            " (bg = darkest gradient stop — conservative estimate)"
+            if item.get("estimated")
+            else ""
+        )
         line = (
             f"Contrast ({theme}): {label} ({sel}) ratio {ratio}:1 < {need}:1 "
-            f"(fg {fg}, bg {bg}){eff} — adjust color on {sel}, not body background unless listed"
+            f"(fg {fg}, bg {bg}){eff}{grad} — adjust color on {sel}, not body background unless listed"
         )
         hint = contrast_issue_fix_hint(item)
         if hint:
@@ -207,11 +350,22 @@ def format_contrast_issues(raw: list[dict[str, Any]], *, theme: str) -> list[str
     return out
 
 
-def audit_page_contrast(page: Any, *, theme: str) -> list[str]:
+def audit_page_contrast(page: Any, *, theme: str) -> ContrastAuditResult:
     try:
         raw = page.evaluate(CONTRAST_AUDIT_JS)
     except Exception as exc:
-        return [f"Contrast audit failed ({theme}): {exc!s}"[:300]]
-    if not isinstance(raw, list):
-        return []
-    return format_contrast_issues(raw, theme=theme)
+        return ContrastAuditResult(
+            failures=[f"Contrast audit failed ({theme}): {exc!s}"[:300]],
+        )
+    if isinstance(raw, list):
+        issues = raw
+        skipped: list[dict[str, Any]] = []
+    elif isinstance(raw, dict):
+        issues = raw.get("issues") if isinstance(raw.get("issues"), list) else []
+        skipped = raw.get("skipped") if isinstance(raw.get("skipped"), list) else []
+    else:
+        return ContrastAuditResult()
+    return ContrastAuditResult(
+        failures=format_contrast_issues(issues, theme=theme),
+        skipped=skipped,
+    )

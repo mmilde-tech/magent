@@ -10,6 +10,7 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
+import config
 from config import PermissionMode
 from core import lmstudio
 from core.agent_mode import mode_status_line, set_agent_mode
@@ -43,6 +44,7 @@ _PASSIVE_SLASH: frozenset[str] = frozenset(
         "/history",
         "/memory",
         "/status",
+        "/verbose",
         "/settings",
         "/diff",
         "/serverlog",
@@ -426,6 +428,26 @@ def handle_slash_command(
             ui.status(f"Hooks matching {args}: {len(matched)}")
         return CommandResult(True)
 
+    if cmd == "/verbose":
+        if args and args[0].lower() in ("on", "1", "true", "yes"):
+            session.stream_verbose = True
+        elif args and args[0].lower() in ("off", "0", "false", "no"):
+            session.stream_verbose = False
+        else:
+            session.stream_verbose = not session.stream_verbose
+        config.STREAM_VERBOSE = session.stream_verbose
+        from core.user_settings import _spec_by_key, set_value
+
+        spec = _spec_by_key().get("stream_verbose")
+        if spec:
+            set_value(spec, session.stream_verbose)
+        state = "on" if session.stream_verbose else "off"
+        ui.status(
+            f"Stream verbose {state} (saved) — activity log shows more model text while steps run. "
+            "When the model picks a tool, mAgent prints the full narrative line first."
+        )
+        return CommandResult(True)
+
     if cmd == "/settings":
         from core.user_settings import (
             SETTING_REGISTRY,
@@ -499,6 +521,7 @@ def handle_slash_command(
         ui.status(vision_line(session.model_id))
         ui.status(f"Workspace: {session.workspace.resolve()}")
         ui.status(f"Permission: {session.permission.value}")
+        ui.status(f"Stream verbose: {'on' if session.stream_verbose else 'off'} (/verbose)")
         sid = session.session_record.id if session.session_record else "—"
         ui.status(f"Session: {sid}")
         ui.status(f"Messages in context: {len(session.messages)}")

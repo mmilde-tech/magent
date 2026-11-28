@@ -182,6 +182,8 @@ class AgentUI:
         for line in report.activity_lines():
             if line.startswith("FAIL"):
                 style = "status.bad"
+            elif line.startswith("NOTE"):
+                style = "muted"
             elif line.startswith("SKIP"):
                 style = "status.warn"
             elif line.startswith("OK") or "passed" in line.lower():
@@ -436,13 +438,14 @@ class AgentUI:
 | `/project` | Project memory paths |
 | `/project analyze` | Re-scan workspace + LLM refine memory |
 | `/project forget` | Drop past tasks + open threads from memory (keeps manual notes) |
-| `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, toolchain |
+| `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, runtime-verify.yaml, Playwright |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
 | `/serverlog [N]` | Last N lines of the llama-server log (default 30) |
 | `/smoke` | Built-in headless browser smoke (mAgent Playwright; not npm) |
 | `/smokefix` | Autofix + focused agent pass for contrast/theme failures |
 | `/verify` | List project hooks; `/verify run` runs them (FULL) |
 | `/status` | Model server, session, syntax toolchain (Node/tsc/esbuild) |
+| `/verbose` | Toggle fuller model text in the activity log while steps run (`/verbose on` / `off`) |
 | `/exit` | Quit |
 
 Natural language tasks use the agent (tools: files, git, verify, PowerShell in full mode)."""

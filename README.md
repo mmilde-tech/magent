@@ -60,14 +60,18 @@ magent
 
 Or: `magent -w "C:\path\to\your\project"`.
 
+**Workspace:** `magent` sets the workspace to the folder you launched from (`MAGENT_START_DIR`). Running `magent` from the **mAgent install folder** edits the agent repo — for your app, `cd` into that project first (e.g. `E:\work\my-site`) or use `-w`.
+
 | Flag | Effect |
 |------|--------|
-| `--classic` | Rich inline UI instead of Textual |
+| *(default)* | **Textual** full-screen UI (best in Windows Terminal) |
+| `--classic` | Rich inline UI + single prompt (less activity log) |
+| `--tui` | Force Textual |
 | `--no-analyze` | Skip auto project memory on startup |
 | `--analyze` | Force re-scan project memory |
 | `--resume ID` | Restore session |
 
-**Windows details:** [docs/QUICKSTART.md](docs/QUICKSTART.md) (`run.bat`, Ctrl+Shift+Q quit).
+**Windows details:** [docs/QUICKSTART.md](docs/QUICKSTART.md) (`magent.cmd`, `run.bat`, Ctrl+Shift+Q quit).
 
 ## Features
 
@@ -83,7 +87,9 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Syntax gate (Phase A)** + **validators (Phase B)** — universal lint, py/js/css/html, React TS via `tsc`/esbuild; `/status` shows toolchain. See [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) for Phases C–E.
 - **Edit diffs** — after `write_file` / `edit_file` / `apply_patch`, colored unified diff in chat (`path +N -M`); `/diff path` anytime
 - **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; project rules from `.local-agent/rules.md` or `AGENTS.md`
-- **Browser smoke** — optional Playwright QA; scoped fix rules so the agent does not invent contrast/transparency bugs; subjective VLM smoke notes are **advisory** — use `/settings` (`smoke_vision_on_edit`, `smoke_contrast`, …)
+- **Browser smoke** — Playwright in the mAgent venv (`run_web_smoke`, `/smoke`); contrast on gradients uses conservative rules (no false “white on white” on gradient headers); unmeasurable backgrounds show **NOTE — not measured**, not FAIL — [docs/PLAYWRIGHT_VERIFY.md](docs/PLAYWRIGHT_VERIFY.md)
+- **Runtime verify** — `verify_runtime` tool + optional `.local-agent/runtime-verify.yaml` gate (computed style, clicks) for “syntax OK but preview broken” — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
+- **`/verbose`** — fuller model streaming text in the activity log (saved in `/settings` → `stream_verbose`)
 - **ESLint in syntax gate** — when the repo has eslint config, touched `.js`/`.ts` files are linted at gate time (`MAGENT_ESLINT_GATE=0` to disable)
 - **Edit preview** — optional `MAGENT_EDIT_PREVIEW=1`: unified diff + Apply/Reject before each write/edit/patch
 - **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
@@ -139,7 +145,7 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
-**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`).
+**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`.
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 
@@ -183,6 +189,8 @@ docs/TRUST_AND_VERIFICATION.md  # Trust roadmap (Phases A–E)
 docs/ROADMAP.md                 # Feature tiers + what's done / next
 docs/STABILIZATION.md           # P0–P5 program + local hygiene
 docs/RELIABLE_STATIC_WEB.md     # Static HTML/CSS/JS on small GPU
+docs/RUNTIME_VERIFY.md          # Behavioral Playwright checks (preview/DOM)
+docs/PLAYWRIGHT_VERIFY.md       # Built-in web smoke + contrast policy
 docs/LLAMA_SERVER.md            # Primary setup: llama + optional dual VLM
 docs/SHELL_SAFETY.md            # FULL shell, Allow vs exit code, Windows PowerShell
 docs/MAGENT_KIT.md              # Portable kit layout + bootstrap scripts

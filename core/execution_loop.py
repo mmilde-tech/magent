@@ -277,6 +277,7 @@ class AgentSession:
     model_id: str
     permission: PermissionMode
     streaming: bool = True
+    stream_verbose: bool = False
     planning_mode: bool = False
     ask_mode: bool = False
     permission_stash: PermissionMode | None = None
@@ -576,6 +577,7 @@ class AgentSession:
     ) -> AgentRunResult:
         image_paths = list(image_paths or [])
         self.cancel_event.clear()
+        config.STREAM_VERBOSE = self.stream_verbose
         self._ensure_client()
         if self.planning_mode:
             return self._run_plan_turn(user_text, ui, image_paths=image_paths)
@@ -1941,6 +1943,7 @@ class AgentSession:
         image_paths: list[Path] | None = None,
     ) -> AgentRunResult:
         image_paths = list(image_paths or [])
+        config.STREAM_VERBOSE = self.stream_verbose
         resolved_id, sync_note = lmstudio.reconcile_model_choice(self.model_id)
         if resolved_id != self.model_id:
             self.model_id = resolved_id

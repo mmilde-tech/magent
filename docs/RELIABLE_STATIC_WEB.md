@@ -2,7 +2,7 @@
 
 Practical setup for **vanilla static sites** (`index.html`, `css/`, `js/`) with **Qwen Coder on llama-server** (or LM Studio) on a **~4 GB VRAM** GPU. mAgent verifies **paths and bytes on disk**, not a catalog of CSS classes or HTML widgets.
 
-Related: [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md), [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md).
+Related: [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md), [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md), [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md).
 
 ---
 
@@ -84,7 +84,8 @@ cd C:\tools\magent
 | **Theme CSS lint** | Duplicate `body.dark-mode` blocks, light `--color-bg` tokens (`tools/web_coherence.py`) |
 | **Syntax** | HTML/CSS/JS structure heuristics + validators |
 | **Delivery** | User-named files touched; `index.html` for markup tasks; file **hash** changed (no no-op “success”) |
-| **Web smoke** | HTML source lint, flex/grid orphan DOM, load/JS, theme toggle, contrast |
+| **Web smoke** | HTML source lint, flex/grid orphan DOM, load/JS, theme toggle, contrast (gradient-safe; **NOTE** when not measurable) |
+| **Runtime verify** | Optional YAML gate — clicks + computed style on elements you name (`#preview`, …) |
 | **Work-claim** | No “I fixed it” in chat without tool writes |
 
 No need to list every component name in config — name **files** in the prompt when you can.
@@ -113,6 +114,15 @@ read_file css/styles.css before editing.
 Only touch index.html and css/styles.css — add a footer section to the page markup in index.html.
 ```
 
+### Preview or control “does not work” (syntax OK)
+
+```
+Fix #myPreview so it updates in the browser after I click Add.
+Use verify_runtime on index.html with assert_computed_style on #myPreview.
+```
+
+Copy `docs/examples/runtime-verify.yaml.example` into the project for automatic turn-end checks.
+
 ### After a failed turn
 
 - `/diff index.html` — what changed on disk  
@@ -130,11 +140,12 @@ your-project/
   css/styles.css
   js/scripts.js
   .local-agent/
-    verify.yaml          # optional extra hooks
+    verify.yaml          # optional shell hooks (npm test, …)
+    runtime-verify.yaml  # optional behavioral Playwright suites (preview/DOM)
     smoke-captures/      # smoke PNGs (git-ignore if you want)
 ```
 
-Optional `verify.yaml` — use for **your** checks (e.g. `npm test`). The stock “files exist” hook does **not** validate layout. Built-in smoke is the main web gate.
+Optional `verify.yaml` — **your** shell commands (e.g. `npm test`). Built-in smoke is the main **generic** web gate. For **preview panels and controls**, add `runtime-verify.yaml` or ask the agent to call **`verify_runtime`** — see [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md).
 
 **Never edit** paths like `backups/<hash>/…` — those are mAgent snapshots, not your live files.
 

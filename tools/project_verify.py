@@ -47,7 +47,12 @@ class VerifyGateReport:
         for item in self.failures:
             lines.append(f"FAIL {item.get('name', item.get('command', '?'))}: {str(item.get('error', ''))[:100]}")
         for item in self.skipped:
-            lines.append(f"SKIP {item.get('name', '?')}: {item.get('reason', '')[:80]}")
+            name = str(item.get("name", "?"))
+            reason = str(item.get("reason", ""))[:200]
+            if name.startswith("contrast ("):
+                lines.append(f"NOTE {name}: {reason}")
+            else:
+                lines.append(f"SKIP {item.get('name', '?')}: {reason[:80]}")
         for rel in self.artifacts:
             lines.append(f"SHOT {rel}")
         if self.passed and not self.failures:

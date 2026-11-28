@@ -22,7 +22,7 @@ from tools.web_coherence import (
     theme_smoke_nudge_lines,
 )
 from tools.web_smoke_dom import audit_flex_orphan_siblings
-from tools.web_smoke_styles import audit_page_contrast
+from tools.web_smoke_styles import audit_page_contrast, contrast_skipped_for_report
 from tools.web_smoke_vision import smoke_screenshot_dir
 
 WEB_TOUCH_SUFFIXES = frozenset({".html", ".htm", ".css", ".js"})
@@ -151,7 +151,11 @@ def doctor_web_smoke_lines() -> list[str]:
         with sync_playwright() as pw:
             exe = Path(pw.chromium.executable_path)
             if exe.is_file():
-                return [f"builtin web smoke: OK — Chromium ({exe.name})"]
+                return [
+                    f"builtin web smoke: OK — Chromium ({exe.name})",
+                    "contrast audit: solid colors measured; CSS gradients use darkest stop; "
+                    "photos/unparseable backgrounds reported as SKIP (not measured), never FAIL",
+                ]
             return [
                 "builtin web smoke: Chromium missing — from mAgent folder run: "
                 "python -m playwright install chromium"
@@ -173,7 +177,7 @@ def _run_checks(
     dom_layout_check: bool,
     run_theme_toggle: bool,
     run_contrast: bool | None = None,
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[dict[str, Any]]]:
     from core.project_profile import ProjectKind, get_project_profile
 
     if run_contrast is None:
@@ -195,6 +199,7 @@ def _run_checks(
     js_errors: list[str] = []
     failures: list[str] = []
     artifacts: list[str] = []
+    contrast_skipped: list[dict[str, Any]] = []
     url = f"http://127.0.0.1:{port}/{page_rel.replace(chr(92), '/')}"
     shot_dir = smoke_screenshot_dir(workspace) if capture_screenshots else None
 
@@ -209,15 +214,15 @@ def _run_checks(
             resp = page.goto(url, wait_until="domcontentloaded", timeout=25_000)
             if resp is None or not resp.ok:
                 status = resp.status if resp else "no response"
-                return [f"GET {page_rel} failed (HTTP {status})"], artifacts
+                return [f"GET {page_rel} failed (HTTP {status})"], artifacts, contrast_skipped
             page.wait_for_timeout(150)
             if js_errors:
-                return [f"JavaScript error on load: {js_errors[0][:500]}"], artifacts
+                return [f"JavaScript error on load: {js_errors[0][:500]}"], artifacts, contrast_skipped
 
             if dom_layout_check:
                 layout_issues = audit_flex_orphan_siblings(page)
                 if layout_issues:
-                    return layout_issues[:3], artifacts
+                    return layout_issues[:3], artifacts, contrast_skipped
 
             if shot_dir is not None and capture_screenshots:
                 light_name = _screenshot_filename(page_rel, "light")
@@ -226,7 +231,11 @@ def _run_checks(
                 artifacts.append(_rel_smoke_path(workspace, light_name))
 
             if run_contrast:
-                failures.extend(audit_page_contrast(page, theme="light"))
+                light = audit_page_contrast(page, theme="light")
+                failures.extend(light.failures)
+                contrast_skipped.extend(
+                    contrast_skipped_for_report(light.skipped, theme="light", page=page_rel)
+                )
 
             toggle = page.locator("#theme-toggle")
             if run_theme_toggle and toggle.count() > 0 and toggle.first.is_visible():
@@ -237,20 +246,26 @@ def _run_checks(
                     return [
                         "#theme-toggle clicked but dark mode did not activate — "
                         "set body.dark-mode, html.dark-mode, or data-theme=\"dark\" in JS."
-                    ], artifacts
+                    ], artifacts, contrast_skipped
                 bg_after = page.evaluate(_JS_PAGE_BG)
                 if bg_after == bg_before:
-                    return [format_theme_background_unchanged_smoke_error(workspace)], artifacts
+                    return [
+                        format_theme_background_unchanged_smoke_error(workspace)
+                    ], artifacts, contrast_skipped
                 if shot_dir is not None and capture_screenshots:
                     dark_name = _screenshot_filename(page_rel, "dark")
                     dark_path = shot_dir / dark_name
                     page.screenshot(path=str(dark_path), full_page=True)
                     artifacts.append(_rel_smoke_path(workspace, dark_name))
                 if run_contrast:
-                    failures.extend(audit_page_contrast(page, theme="dark"))
+                    dark = audit_page_contrast(page, theme="dark")
+                    failures.extend(dark.failures)
+                    contrast_skipped.extend(
+                        contrast_skipped_for_report(dark.skipped, theme="dark", page=page_rel)
+                    )
         finally:
             browser.close()
-    return failures, artifacts
+    return failures, artifacts, contrast_skipped
 
 
 def _run_checks_all_pages(
@@ -258,12 +273,13 @@ def _run_checks_all_pages(
     port: int,
     pages: list[str],
     primary_rel: str,
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[dict[str, Any]]]:
     failures: list[str] = []
     artifacts: list[str] = []
+    contrast_skipped: list[dict[str, Any]] = []
     for page_rel in pages:
         is_primary = page_rel == primary_rel
-        page_failures, page_artifacts = _run_checks(
+        page_failures, page_artifacts, page_skipped = _run_checks(
             workspace,
             port,
             page_rel,
@@ -276,9 +292,11 @@ def _run_checks_all_pages(
         for art in page_artifacts:
             if art not in artifacts:
                 artifacts.append(art)
+        for item in page_skipped:
+            contrast_skipped.append(item)
         if len(failures) >= 8:
             break
-    return failures, artifacts
+    return failures, artifacts, contrast_skipped
 
 
 def should_run_builtin_web_smoke(workspace: Path, touched_paths: set[str] | list[str]) -> bool:
@@ -354,8 +372,13 @@ def _execute_web_smoke(
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        failures, artifacts = _run_checks_all_pages(ws, port, pages, primary_rel)
+        failures, artifacts, contrast_skipped = _run_checks_all_pages(
+            ws, port, pages, primary_rel
+        )
         report.artifacts = artifacts
+        if contrast_skipped:
+            report.skipped.extend(contrast_skipped)
+            report.hooks_run.append("contrast audit (partial)")
     except Exception as e:
         msg = str(e)
         if skip_if_unavailable and "Executable doesn't exist" in msg:
@@ -408,15 +431,26 @@ def tool_run_web_smoke(workspace: Path, *, skip_if_unavailable: bool) -> dict[st
     out: dict[str, Any] = {
         "success": True,
         "passed": report.passed,
-        "skipped": bool(report.skipped),
+        "skipped": False,
         "hooks_run": list(report.hooks_run),
     }
     if report.failures:
         out["passed"] = False
         out["error"] = report.failures[0].get("error", "web smoke failed")
         out["failures"] = report.failures
-    if report.skipped:
-        out["skipped_reason"] = report.skipped[0].get("reason", "skipped")
+    contrast_notes = [
+        str(x.get("reason", ""))
+        for x in report.skipped
+        if str(x.get("name", "")).startswith("contrast (")
+    ]
+    if contrast_notes:
+        out["contrast_not_measured"] = contrast_notes[:12]
+    other_skip = [
+        x for x in report.skipped if not str(x.get("name", "")).startswith("contrast (")
+    ]
+    if other_skip:
+        out["skipped"] = True
+        out["skipped_reason"] = other_skip[0].get("reason", "skipped")
     if report.artifacts:
         out["screenshots"] = list(report.artifacts)
     if report.passed and report.hooks_run:
@@ -428,6 +462,11 @@ def tool_run_web_smoke(workspace: Path, *, skip_if_unavailable: bool) -> dict[st
         )
         if report.artifacts:
             out["message"] += f" Screenshots: {', '.join(report.artifacts)}"
+        if contrast_notes:
+            out["message"] += (
+                f" Contrast not measured for {len(contrast_notes)} selector(s) "
+                "(not failures) — see contrast_not_measured."
+            )
     return out
 
 

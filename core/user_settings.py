@@ -229,6 +229,14 @@ SETTING_REGISTRY: list[SettingSpec] = [
     ),
     # Chat / UI
     SettingSpec("edit_diff", "SHOW_EDIT_DIFF_ON_SAVE", "bool", "Edit diffs", "Chat & UI"),
+    SettingSpec(
+        "stream_verbose",
+        "STREAM_VERBOSE",
+        "bool",
+        "Verbose stream",
+        "Chat & UI",
+        hint="Fuller model text in activity log (/verbose)",
+    ),
     SettingSpec("stream_tokens", "LLM_SHOW_STREAM_TOKENS", "bool", "Token stats", "Chat & UI"),
     SettingSpec("llm_stream", "LLM_STREAM_RESPONSE", "bool", "Stream replies", "Chat & UI"),
     SettingSpec("busy_prompt_dialog", "PROMPT_BUSY_CHOICE_DIALOG", "bool", "Busy queue dialog", "Chat & UI"),

@@ -19,6 +19,25 @@ magent
 
 `run.bat` creates `.venv`, installs `requirements.txt`, and installs Playwright Chromium once.
 
+### Workspace vs install folder
+
+| You run | Workspace (files the agent edits) |
+|---------|-----------------------------------|
+| `cd C:\projects\my-site` → `magent` | `C:\projects\my-site` |
+| `cd E:\work\magent` → `magent` | **The mAgent repo** (usually wrong for app fixes) |
+| Anywhere → `magent -w E:\work\my-site` | Path you pass |
+
+Use **`/workspace`** or **`/status`** to confirm the active workspace.
+
+### Textual vs classic UI
+
+| Launcher | UI |
+|----------|-----|
+| `magent` or `run.bat` (default) | **Textual** — sidebar, timestamped activity log, `/verbose` previews |
+| `magent --classic` | **Classic** — simpler Rich + prompt; shorter live model text |
+
+Windows Terminal works well with the default Textual UI. There is no separate “Windows Terminal mode.”
+
 ## First launch
 
 ### A — mAgent Kit (recommended on Windows)
@@ -89,8 +108,9 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 
 - **`/undo`** — revert all file changes from the **last** turn (backups stack).
 - **`/rollback path`** — restore one file to its latest backup.
-- **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json`.
-- **`/doctor`** — coder **online/offline**, workspace, vision, tool smoke.
+- **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
+- **`/verbose`** or **`/verbose on`** — more model text in the activity log while a step runs; persisted across restarts.
+- **`/doctor`** — coder **online/offline**, workspace, verify.yaml, Playwright, contrast policy note.
 - **`/server`** — restart coder **:8080** without quitting mAgent (after long turns or **`/new`** when `/doctor` says offline). **`/server restart`** = force stop + start.
 - **`/serverlog`** — coder llama log; **`/serverlog vision`** — VLM llama log.
 
@@ -102,5 +122,16 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 | Red **`run_terminal`** after **Allow** | Command ran but failed (PowerShell syntax, missing `grep`). See [SHELL_SAFETY.md](SHELL_SAFETY.md). |
 | WEB gate: duplicate `<script src>` with CDN + local JS | Upgrade mAgent — old builds false-failed; gate compares real URLs now. |
 | Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -File scripts/clean_dev_state.ps1` once; new builds use `.local-agent/`. |
+| Syntax/smoke pass but preview/UI wrong | Add [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) — `verify_runtime` or `runtime-verify.yaml` |
+| Smoke “heading contrast” on gradient sites | Often a measurement limit — see **NOTE** lines in smoke; contrast FAIL on bad solids still applies |
+
+### Static HTML: smoke vs behavioral verify
+
+| Check | What it proves |
+|-------|----------------|
+| **`/smoke`**, `run_web_smoke` | Load, JS errors, DOM layout, theme toggle, contrast (with gradient/NOTE rules) — [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) |
+| **`verify_runtime`** | Your steps: clicks, `assert_computed_style`, etc. — [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) |
+
+Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verify.yaml` in the **project** when you want turn-end behavioral gates.
 
 Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [STABILIZATION.md](STABILIZATION.md).

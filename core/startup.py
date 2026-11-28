@@ -138,6 +138,7 @@ def bootstrap(
         session_record=session_record,
         messages=session_record.messages if session_record.messages else [],
     )
+    session.stream_verbose = bool(config.STREAM_VERBOSE)
     notice = full_resume_notice(resumed=resumed_cli, permission=permission)
     if notice:
         session.startup_notices.append(notice)
