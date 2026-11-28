@@ -11,13 +11,34 @@ from interface.textual_ui import TextualAgentUI
 
 
 class StreamPreviewLogTests(unittest.TestCase):
-    def test_logs_first_preview_immediately(self) -> None:
-        app = MagicMock()
-        ui = TextualAgentUI(app)
-        ui._activity_line = MagicMock()
-        ui._maybe_log_stream_preview("hello world", "hello world")
-        ui._activity_line.assert_called_once()
-        self.assertIn("hello world", ui._activity_line.call_args[0][0])
+    def test_logs_first_preview_immediately_compact(self) -> None:
+        prev = config.STREAM_VERBOSE
+        config.STREAM_VERBOSE = False
+        try:
+            app = MagicMock()
+            ui = TextualAgentUI(app)
+            ui._activity_line = MagicMock()
+            ui._maybe_log_stream_preview("hello world", "hello world")
+            ui._activity_line.assert_called_once()
+            self.assertIn("hello world", ui._activity_line.call_args[0][0])
+        finally:
+            config.STREAM_VERBOSE = prev
+
+    def test_verbose_updates_same_stream_block(self) -> None:
+        prev = config.STREAM_VERBOSE
+        config.STREAM_VERBOSE = True
+        try:
+            app = MagicMock()
+            ui = TextualAgentUI(app)
+            ui._activity_line = MagicMock()
+            ui._update_stream_preview_line = MagicMock()
+            ui._maybe_log_stream_preview("hello", "hello")
+            ui._last_model_output_log_at = time.monotonic() - 1.0
+            ui._maybe_log_stream_preview("hello world", "hello world")
+            self.assertEqual(ui._update_stream_preview_line.call_count, 2)
+            ui._activity_line.assert_not_called()
+        finally:
+            config.STREAM_VERBOSE = prev
 
     def test_throttles_unchanged_hint_compact(self) -> None:
         prev = config.STREAM_VERBOSE

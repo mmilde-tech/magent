@@ -12,6 +12,7 @@ from rich.text import Text
 from textual import events
 from textual.binding import Binding
 from textual.strip import Strip
+from textual.geometry import Size
 from textual.widgets import RichLog
 from textual.selection import Selection
 
@@ -91,6 +92,17 @@ class CopyableRichLog(RichLog):
         result = super().clear()
         self._plain_lines = []
         return result
+
+    def pop_tail_lines(self, count: int) -> None:
+        """Remove the last N rendered strip lines (e.g. before replacing a streaming paragraph)."""
+        if count <= 0 or not self.lines:
+            return
+        n = min(count, len(self.lines))
+        del self.lines[-n:]
+        self.virtual_size = Size(self._widest_line_width, len(self.lines))
+        self._line_cache.clear()
+        self._rebuild_plain_lines()
+        self.refresh()
 
     def get_selection(self, selection: Selection) -> tuple[str, str] | None:
         if not self._plain_lines:

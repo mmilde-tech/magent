@@ -53,6 +53,7 @@ class TextualAgentUI:
         self._last_nudge_bucket = 0
         self._context_tokens_est = 0
         self._last_progress: StreamProgress | None = None
+        self._stream_preview_ts: str | None = None
 
     def _call_ui(self, callback, *args, **kwargs) -> None:
         """Thread-safe UI update; no-op after Textual app has exited."""
@@ -103,6 +104,8 @@ class TextualAgentUI:
         self._last_model_output_log_at = 0.0
         self._last_nudge_bucket = 0
         self._last_progress = None
+        self._stream_preview_ts = None
+        self._call_ui(self.app.finalize_stream_preview_log)
         self._context_tokens_est = context_tokens_est
         short = model_id if len(model_id) <= 40 else "…" + model_id[-37:]
         ctx = ""
@@ -176,7 +179,17 @@ class TextualAgentUI:
             else config.STREAM_PREVIEW_LOG_MAX_CHARS
         )
         shown = preview if len(preview) <= cap else preview[: cap - 1] + "…"
-        self._activity_line(f"⋯ {shown}")
+        if verbose:
+            self._update_stream_preview_line(f"⋯ {shown}")
+        else:
+            self._activity_line(f"⋯ {shown}")
+
+    def _update_stream_preview_line(self, message: str) -> None:
+        if not self._stream_preview_ts:
+            self._stream_preview_ts = datetime.now().strftime("%H:%M:%S")
+        ts = self._stream_preview_ts
+        markup = f"{timestamp(ts)} [{FG_MUTED}]{escape(message)}[/]"
+        self._call_ui(self.app.update_stream_preview_log, markup)
 
     def _format_stream_hint(self, hint: str) -> str | None:
         if hint.startswith("Preparing tool(s):"):
@@ -243,6 +256,8 @@ class TextualAgentUI:
             self._activity_line(nudge)
 
     def llm_wait_end(self) -> None:
+        self._call_ui(self.app.finalize_stream_preview_log)
+        self._stream_preview_ts = None
         if config.LLM_SHOW_STREAM_TOKENS and self._last_progress:
             p = self._last_progress
             out = p.completion_display()
@@ -266,7 +281,9 @@ class TextualAgentUI:
             "Reading prompt"
         ):
             tail = self._last_stream_hint_full
-            if len(tail) > 120:
+            if config.STREAM_VERBOSE:
+                pass
+            elif len(tail) > 120:
                 tail = tail if len(tail) <= 480 else tail[:479] + "…"
                 self._activity_line(f"⋯ Model step complete — {tail}")
             elif self._last_live_hint:

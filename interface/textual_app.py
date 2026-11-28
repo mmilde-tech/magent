@@ -540,6 +540,8 @@ class MAgentApp(App[None]):
         self._sidebar_resized_gesture = False
         self._sidebar_width_before_collapse = TEXTUAL_SIDEBAR_WIDTH
         self._step_timeline_lines: list[str] = []
+        self._stream_preview_log_lines = 0
+        self._stream_preview_plain_len = 0
 
     def compose(self) -> ComposeResult:
         with Horizontal():
@@ -716,7 +718,30 @@ class MAgentApp(App[None]):
 
     def append_activity_log(self, markup: str) -> None:
         """Progress lines go into the main chat log (no separate activity pane)."""
+        self.finalize_stream_preview_log()
         self.write_log(markup + "\n")
+
+    def update_stream_preview_log(self, markup: str) -> None:
+        """Replace the in-progress streaming paragraph (verbose mode) instead of appending."""
+        from interface.copyable_rich_log import CopyableRichLog
+
+        if self._stream_preview_plain_len > 0:
+            self._chat_plain = self._chat_plain[: -self._stream_preview_plain_len]
+        plain = plain_from_markup(markup)
+        log = self.query_one("#chat_log_rich", CopyableRichLog)
+        if self._stream_preview_log_lines > 0:
+            log.pop_tail_lines(self._stream_preview_log_lines)
+        before = len(log.lines)
+        log.write(markup + "\n")
+        self._stream_preview_log_lines = max(1, len(log.lines) - before)
+        chunk = plain + "\n"
+        self._chat_plain += chunk
+        self._stream_preview_plain_len = len(chunk)
+
+    def finalize_stream_preview_log(self) -> None:
+        """Freeze the current stream paragraph; next preview starts a new block."""
+        self._stream_preview_log_lines = 0
+        self._stream_preview_plain_len = 0
 
     def append_step_timeline(self, event: str, label: str) -> None:
         """Compact step timeline in the sidebar (last N events)."""
