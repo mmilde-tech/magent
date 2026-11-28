@@ -8,6 +8,11 @@ from __future__ import annotations
 from typing import Any
 
 GUIDANCE_MARKER = "[mAgent guidance]"
+CONTEXT_COMPACT_MARKER = "[mAgent context summary]"
+
+
+def is_context_compact_summary(content: str) -> bool:
+    return bool(content and content.startswith(CONTEXT_COMPACT_MARKER))
 
 
 def is_gate_nudge_content(content: str) -> bool:

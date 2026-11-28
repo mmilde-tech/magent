@@ -196,6 +196,25 @@ PROMPT_BUDGET_TOKENS: int | None = (
 CONTEXT_WARN_RATIO = 0.85
 # When history exceeds the limit, trim down to this fraction so the next steps only append.
 CONTEXT_TRIM_TARGET_RATIO = 0.65
+# LLM summary of droppable turns before mechanical drop (near context limit).
+LLM_CONTEXT_COMPACT_ENABLED = os.environ.get("MAGENT_LLM_CONTEXT_COMPACT", "1").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+LLM_CONTEXT_COMPACT_MIN_UNITS = int(os.environ.get("MAGENT_LLM_CONTEXT_COMPACT_MIN_UNITS", "2"))
+LLM_CONTEXT_COMPACT_KEEP_RECENT = int(
+    os.environ.get("MAGENT_LLM_CONTEXT_COMPACT_KEEP_RECENT", "3")
+)
+LLM_CONTEXT_COMPACT_COOLDOWN_SEC = float(
+    os.environ.get("MAGENT_LLM_CONTEXT_COMPACT_COOLDOWN_SEC", "90")
+)
+LLM_CONTEXT_COMPACT_INPUT_MAX_CHARS = int(
+    os.environ.get("MAGENT_LLM_CONTEXT_COMPACT_INPUT_MAX_CHARS", "28000")
+)
+LLM_CONTEXT_COMPACT_OUTPUT_MAX_CHARS = int(
+    os.environ.get("MAGENT_LLM_CONTEXT_COMPACT_OUTPUT_MAX_CHARS", "6000")
+)
 
 # FULL permission: confirm every run_terminal unless user allowed exact command this session.
 SHELL_CONFIRM_EVERY = os.environ.get("MAGENT_SHELL_CONFIRM_EVERY", "1").lower() not in ("0", "false", "no")
@@ -251,7 +270,7 @@ STREAM_PREVIEW_LOG_MAX_CHARS = int(
     os.environ.get("MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS", "360")
 )
 # Runtime + `/verbose` / ui_settings; when True, activity log shows much more streaming text.
-STREAM_VERBOSE = os.environ.get("MAGENT_STREAM_VERBOSE", "0").lower() in (
+STREAM_VERBOSE = os.environ.get("MAGENT_STREAM_VERBOSE", "1").lower() in (
     "1",
     "true",
     "yes",

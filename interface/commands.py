@@ -443,7 +443,7 @@ def handle_slash_command(
             set_value(spec, session.stream_verbose)
         state = "on" if session.stream_verbose else "off"
         ui.status(
-            f"Stream verbose {state} (saved) — activity log shows more model text while steps run. "
+            f"Stream verbose {state} (saved) — default is on; activity log shows more model text while steps run. "
             "When the model picks a tool, mAgent prints the full narrative line first."
         )
         return CommandResult(True)

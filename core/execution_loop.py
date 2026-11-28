@@ -277,7 +277,7 @@ class AgentSession:
     model_id: str
     permission: PermissionMode
     streaming: bool = True
-    stream_verbose: bool = False
+    stream_verbose: bool = True
     planning_mode: bool = False
     ask_mode: bool = False
     permission_stash: PermissionMode | None = None
@@ -296,6 +296,7 @@ class AgentSession:
     last_turn_mode: TurnModeReport | None = None
     last_turn_touched: set[str] = field(default_factory=set)
     _turn_undo_marks: list[int] = field(default_factory=list)
+    _last_context_compact_at: float = 0.0
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.expanduser().resolve()
@@ -362,10 +363,38 @@ class AgentSession:
             if ui is not None:
                 ui.status(msg)
 
+        def _activity(msg: str) -> None:
+            if ui is not None and hasattr(ui, "activity_note"):
+                ui.activity_note(msg)
+
+        def _compact(msgs, target: int):
+            import config
+            from core.context_compact import try_llm_compact_context
+
+            if not config.LLM_CONTEXT_COMPACT_ENABLED or self.cancel_event.is_set():
+                return msgs, False
+            self._ensure_client()
+
+            def _done() -> None:
+                self._last_context_compact_at = time.monotonic()
+
+            return try_llm_compact_context(
+                self.client,
+                self.model_id,
+                msgs,
+                target,
+                last_compact_at=self._last_context_compact_at,
+                on_compact_done=_done,
+                on_activity=_activity,
+                on_warn=_warn,
+                record_usage=self.record_llm_usage,
+            )
+
         self.messages = trim_context(
             self.messages,
             model_id=self.model_id,
             on_warn=_warn,
+            compact=_compact if config.LLM_CONTEXT_COMPACT_ENABLED else None,
         )
 
     def _complete_read_turn_summary(self, ui: AgentUI, *, step: int) -> tuple[str, int]:

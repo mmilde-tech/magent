@@ -21,11 +21,15 @@ All flags below are **off by default** except where noted. Override with environ
 | `MAGENT_SMOKE_DEV_SERVER` | **off** (`0`) | Vite/Next: `npm run dev` + Playwright probe (needs **FULL** shell + `npm` on PATH) |
 | `MAGENT_SMOKE_DEV_TIMEOUT_SEC` | `50` | Wait for dev server URL before smoke |
 | `MAGENT_AUDIT_LOG` | on (`1`) | JSONL audit at `magent/logs/magent-audit.jsonl` |
-| `MAGENT_STREAM_VERBOSE` | off (`0`) | Fuller model text in activity log (also `/verbose` → `ui_settings.json`) |
+| `MAGENT_STREAM_VERBOSE` | on (`1`) | Fuller model text in activity log (`/verbose off` or `0` for compact) |
 | `MAGENT_LIVE_PREVIEW_MAX_CHARS` | `120` | Short live line in classic UI when verbose is off |
 | `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS` | (see `config.py`) | Max chars buffered into Textual activity log per stream chunk |
 | `MAGENT_RUNTIME_VERIFY_GATE` | on (`1`) | Turn-end `.local-agent/runtime-verify.yaml` suites |
 | `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE` | on (`1`) | Skip gate when Playwright missing |
+| `MAGENT_LLM_CONTEXT_COMPACT` | on (`1`) | Summarize droppable turns before context drop |
+| `MAGENT_LLM_CONTEXT_COMPACT_KEEP_RECENT` | `3` | Assistant+tool units kept verbatim after compact |
+| `MAGENT_LLM_CONTEXT_COMPACT_MIN_UNITS` | `2` | Minimum droppable units before compact runs |
+| `MAGENT_LLM_CONTEXT_COMPACT_COOLDOWN_SEC` | `90` | Min seconds between compaction calls |
 
 ## JSON tools (item 6)
 

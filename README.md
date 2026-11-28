@@ -89,11 +89,11 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; project rules from `.local-agent/rules.md` or `AGENTS.md`
 - **Browser smoke** — Playwright in the mAgent venv (`run_web_smoke`, `/smoke`); contrast on gradients uses conservative rules (no false “white on white” on gradient headers); unmeasurable backgrounds show **NOTE — not measured**, not FAIL — [docs/PLAYWRIGHT_VERIFY.md](docs/PLAYWRIGHT_VERIFY.md)
 - **Runtime verify** — `verify_runtime` tool + optional `.local-agent/runtime-verify.yaml` gate (computed style, clicks) for “syntax OK but preview broken” — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
-- **`/verbose`** — fuller model streaming text in the activity log (saved in `/settings` → `stream_verbose`)
+- **`/verbose`** — toggles fuller model streaming text in the activity log (**on by default**; saved in `/settings` → `stream_verbose`; `MAGENT_STREAM_VERBOSE=0` for compact)
 - **ESLint in syntax gate** — when the repo has eslint config, touched `.js`/`.ts` files are linted at gate time (`MAGENT_ESLINT_GATE=0` to disable)
 - **Edit preview** — optional `MAGENT_EDIT_PREVIEW=1`: unified diff + Apply/Reject before each write/edit/patch
 - **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
-- **Context trim** — shrinks old tool output; sizes limit from server context when possible; warns in status when full
+- **Context trim** — shrinks old tool output; **auto LLM compaction** when near limit (summarize old turns, keep recent steps); `/clear` for a hard reset; `MAGENT_LLM_CONTEXT_COMPACT=0` to disable
 - **Backups log** — file backups + `backups/…/changes.jsonl` so `/history` works after restart; **`/undo`** reverts the last turn
 - **FULL shell** — confirm each new command (allow once → skip repeats this session); Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
 - **Mid-session llama recovery** — **`/server`** / **`/server restart`** when coder **:8080** dies; one automatic recover on connection errors; **`/new`** clears chat only — see [docs/LLAMA_SERVER.md](docs/LLAMA_SERVER.md)

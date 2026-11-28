@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+from core.turn_guidance import is_context_compact_summary
 from core.turn_repair import repair_orphan_tool_calls, sanitize_tool_history
 
 import config
@@ -22,6 +23,7 @@ from core.llm_limits import effective_context_char_limit
 from core.llm_stream_stats import format_token_count
 
 WarnFn = Callable[[str], None] | None
+CompactFn = Callable[[list[dict[str, Any]], int], tuple[list[dict[str, Any]], bool]] | None
 
 
 def estimate_message_chars(messages: list[dict[str, Any]]) -> int:
@@ -321,7 +323,9 @@ def _latest_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
         if m.get("role") != "user":
             continue
         c = m.get("content")
-        if isinstance(c, str) and is_gate_nudge_content(c):
+        if isinstance(c, str) and (
+            is_gate_nudge_content(c) or is_context_compact_summary(c)
+        ):
             continue
         return m
     return None
@@ -366,6 +370,7 @@ def trim_context(
     model_id: str | None = None,
     max_chars: int | None = None,
     on_warn: WarnFn = None,
+    compact: CompactFn = None,
 ) -> list[dict[str, Any]]:
     """Shrink tool blobs, then drop oldest turns. Keeps system + recent tail.
 
@@ -397,14 +402,20 @@ def trim_context(
         trimmed_tools = False
 
     after_shrink = estimate_message_chars(messages)
+    compacted = False
+    dropped = False
     if after_shrink > target:
-        messages = _drop_oldest(messages, target)
-        dropped = True
-    else:
-        dropped = False
+        if compact is not None:
+            messages, compacted = compact(messages, target)
+            after_shrink = estimate_message_chars(messages)
+        if after_shrink > target:
+            messages = _drop_oldest(messages, target)
+            dropped = True
 
     final = estimate_message_chars(messages)
-    if final >= int(limit * CONTEXT_WARN_RATIO) and on_warn:
+    if compacted:
+        pass
+    elif final >= int(limit * CONTEXT_WARN_RATIO) and on_warn:
         on_warn(
             f"Context trimmed (now ~{final // 4}k tok est.). "
             "Use /clear or shorter tasks if the model forgets earlier steps."

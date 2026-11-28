@@ -109,7 +109,7 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 - **`/undo`** — revert all file changes from the **last** turn (backups stack).
 - **`/rollback path`** — restore one file to its latest backup.
 - **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
-- **`/verbose`** or **`/verbose on`** — more model text in the activity log while a step runs; persisted across restarts.
+- **`/verbose`** — toggles streaming detail (**on by default**); `/verbose off` for short previews only; persisted across restarts.
 - **`/doctor`** — coder **online/offline**, workspace, verify.yaml, Playwright, contrast policy note.
 - **`/server`** — restart coder **:8080** without quitting mAgent (after long turns or **`/new`** when `/doctor` says offline). **`/server restart`** = force stop + start.
 - **`/serverlog`** — coder llama log; **`/serverlog vision`** — VLM llama log.
@@ -124,6 +124,7 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 | Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -File scripts/clean_dev_state.ps1` once; new builds use `.local-agent/`. |
 | Syntax/smoke pass but preview/UI wrong | Add [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) — `verify_runtime` or `runtime-verify.yaml` |
 | Smoke “heading contrast” on gradient sites | Often a measurement limit — see **NOTE** lines in smoke; contrast FAIL on bad solids still applies |
+| Status: **Context compacted** / model “forgot” an old step | Long session hit the context window — mAgent summarized older turns automatically. Use **`/clear`** between unrelated tasks; set `MAGENT_LLM_CONTEXT_COMPACT=0` to only mechanical trim |
 
 ### Static HTML: smoke vs behavioral verify
 
