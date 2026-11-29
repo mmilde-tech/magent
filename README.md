@@ -9,9 +9,9 @@
 
 # mAgent
 
-Fully local coding agent: **Qwen Coder on llama-server → tools → your project files**. No cloud APIs.
+Fully local coding agent: **Qwen Coder on llama-server → tools → your project files**. **Privacy and security first:** prompts and edits stay on **loopback** (`127.0.0.1`); no cloud API for the agent loop; GGUF trust checks, protected `.env`, shell confirmations, and an **exfil guard** on risky `run_terminal` commands.
 
-GGUF models are **not part of this repo** — download once (LM Studio, Hugging Face, etc.) and point mAgent at the paths.
+GGUF models are **not part of this repo** — download once (LM Studio, Hugging Face, etc.) and point mAgent at the paths. Prefer **official coder builds** (Qwen, unsloth, bartowski, lmstudio-community); run **`/model audit`** after download.
 
 ## Easiest install — mAgent Kit (Windows)
 
@@ -95,7 +95,10 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
 - **Context trim** — shrinks old tool output; **auto LLM compaction** when near limit (summarize old turns, keep recent steps); `/clear` for a hard reset; `MAGENT_LLM_CONTEXT_COMPACT=0` to disable
 - **Backups log** — file backups + `backups/…/changes.jsonl` so `/history` works after restart; **`/undo`** reverts the last turn
-- **FULL shell** — confirm each new command (allow once → skip repeats this session); Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
+- **Privacy** — coder/VLM default to **127.0.0.1**; no outbound prompt upload for normal use
+- **Model trust** — GGUF metadata + chat-template heuristics + optional SHA256 catalog; **`/model audit`**, **`/doctor`** — [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) (Model trust)
+- **FULL shell** — confirm each new command (allow once → skip repeats this session); **exfil guard** blocks/warns on curl+wget+secrets patterns; Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
+- **Protected paths** — agent tools refuse to read/write `.env`, `.git`, and related paths without explicit intent
 - **Mid-session llama recovery** — **`/server`** / **`/server restart`** when coder **:8080** dies; one automatic recover on connection errors; **`/new`** clears chat only — see [docs/LLAMA_SERVER.md](docs/LLAMA_SERVER.md)
 - **Runtime data** — mAgent install state under **`magent/.local-agent/`** (sessions, backups, logs, llama logs); workspace still uses **`<project>/.local-agent/`** for project memory — `scripts/clean_dev_state.ps1` for legacy clutter at repo root
 
@@ -141,11 +144,13 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 | `TARGET_FILE_GATE_ENABLED` | `True` | Block while paths in the task still fail syntax on disk |
 | `MAX_WORK_CLAIM_RETRIES` | `4` | Retries for work-claim / target-file gates |
 | `SHELL_CONFIRM_EVERY` | `True` | Prompt before each `run_terminal` in FULL (session allowlist on Allow) |
+| `SHELL_EXFIL_GUARD` | `True` | Block/warn shell commands that may upload secrets (`MAGENT_SHELL_EXFIL_GUARD=0` to disable) |
+| `MODEL_TRUST_ENABLED` | `True` | Local GGUF audit on startup/doctor (`MAGENT_MODEL_TRUST=0` to disable) |
 | `CONTEXT_LIMIT_CHARS` | `120000` | Chat history cap before trim (tool blobs shrunk first) |
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
-**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`.
+**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`.
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 
@@ -183,7 +188,7 @@ core/llama_server.py      # Auto-start coder :8080 + VLM :8081
 core/turn_integrity.py    # Work-claim / target-file gates
 tools/                    # Filesystem, git, shell, verification
 tools/validator_capabilities.py  # Node/tsc/esbuild probe
-security/                 # Workspace guard, confirms, diff_format
+security/                 # Workspace guard, model trust, shell exfil guard, confirms
 memory/                   # Sessions + project memory
 docs/TRUST_AND_VERIFICATION.md  # Trust roadmap (Phases A–E)
 docs/ROADMAP.md                 # Feature tiers + what's done / next

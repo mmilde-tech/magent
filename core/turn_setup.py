@@ -23,7 +23,7 @@ from core.edit_file_scope import (
     edit_file_scope_user_suffix,
     parse_user_edit_file_scope,
 )
-from core.edit_turn_guidance import web_repair_user_suffix
+from core.edit_turn_guidance import form_control_repair_user_suffix, web_repair_user_suffix
 from core.intent_signals import turn_scope_user_suffix
 from core.turn_mode import (
     TurnModeReport,
@@ -179,6 +179,10 @@ def build_user_message_content(
         bh = runtime_behavior_hint(user_text)
         if bh and bh not in user_content:
             user_content = user_content.rstrip() + "\n\n" + bh
+    if isinstance(user_content, str) and not ask_mode and not state.read_only_turn:
+        fc = form_control_repair_user_suffix(user_text)
+        if fc and fc not in user_content:
+            user_content = user_content.rstrip() + fc
     return user_content
 
 
@@ -190,6 +194,7 @@ def setup_turn(
     model_id: str,
     permission: PermissionMode,
     ask_mode: bool,
+    planning_mode: bool = False,
     backups: BackupStore,
     ui: AgentUI,
     trim_messages_cb: Any,
@@ -232,10 +237,16 @@ def setup_turn(
         permission=effective_perm,
         backups=backups,
         ask_only=modes.read_only_turn,
+        agent_ask_mode=ask_mode,
+        planning_mode=planning_mode,
     )
     note = mode_report.activity_note
     if note:
         ui.activity_note(note)
+    if ask_mode and effective_perm != PermissionMode.READ_ONLY:
+        ui.activity_note(
+            "Agent is ASK — file edits and update_plan write need ACT (/act or sidebar Agent → ACT)."
+        )
     return TurnSetupResult(
         model_id=model_id,
         user_text=user_text,

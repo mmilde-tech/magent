@@ -26,6 +26,8 @@ class ToolContext:
     permission: PermissionMode
     backups: BackupStore | None = None
     ask_only: bool = False
+    agent_ask_mode: bool = False
+    planning_mode: bool = False
     read_line_windows: dict[str, tuple[int, int]] = field(default_factory=dict)
     path_read_digests: dict[str, str] = field(default_factory=dict)
 
@@ -494,7 +496,9 @@ def _build_tool_schemas() -> list[dict]:
                 "name": "update_plan",
                 "description": (
                     "Read or update the turn checklist at .local-agent/plan.md "
-                    "(action read|set|append|clear)."
+                    "(action read|set|append|clear). Writes require Agent mode ACT "
+                    "(not Ask/Plan). After set/append once, proceed with read_file and "
+                    "edit_file — do not repeat the same set call."
                 ),
                 "parameters": {
                     "type": "object",
@@ -715,12 +719,33 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "update_plan":
             from tools.skills_tools import tool_update_plan
 
-            action = str(args.get("action", "read") or "read")
-            if ctx.ask_only and action not in ("read",):
-                return {
-                    "success": False,
-                    "error": "update_plan write actions need /act (not ASK mode).",
-                }
+            action = str(args.get("action", "read") or "read").lower()
+            if action not in ("read",):
+                if ctx.planning_mode:
+                    return {
+                        "success": False,
+                        "error": (
+                            "update_plan write is not available in PLAN mode. "
+                            "Send /act then implement with edit tools, or use update_plan read only."
+                        ),
+                        "hint": "PLAN outlines in chat only — switch to ACT to change files or plan.md.",
+                    }
+                if ctx.agent_ask_mode:
+                    return {
+                        "success": False,
+                        "error": (
+                            "update_plan write needs Agent mode ACT (sidebar Agent → ACT, or send /act). "
+                            "Permission EDIT does not enable plan writes while Ask is selected."
+                        ),
+                        "hint": "After /act, call update_plan once or go straight to read_file + edit_file.",
+                    }
+                if ctx.permission == PermissionMode.READ_ONLY:
+                    return {
+                        "success": False,
+                        "error": (
+                            "update_plan write needs edit permission (/permissions → edit or full)."
+                        ),
+                    }
             return tool_update_plan(
                 ws,
                 action,

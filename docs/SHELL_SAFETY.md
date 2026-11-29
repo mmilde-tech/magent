@@ -9,6 +9,7 @@ On Windows without PowerShell 7, mAgent rewrites `&&` to `;` for common model mi
 ## Guard rails
 
 - Regex blocklist in `tools/terminal.py` (destructive OS commands).
+- **Exfil guard** (`security/shell_exfil.py`): blocks obvious “upload `.env` / keys via curl/wget” combos; extra **EXFIL RISK** Allow prompt when a command mixes network clients with secrets or upload flags. Those commands **never** join the session allowlist (`Allow once` does not apply). Off with `MAGENT_SHELL_EXFIL_GUARD=0`.
 - Extra checks in `security/confirm.py` for installs, `rm -rf`, `sudo`, `find -delete`, etc.
 - With `SHELL_CONFIRM_EVERY` (default **on** in `config.py`), each new shell command prompts **Allow/Deny** in FULL mode. Allowing once adds that **exact** command string to a session allowlist so repeats skip the dialog.
 

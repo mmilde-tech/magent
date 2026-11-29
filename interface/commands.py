@@ -365,6 +365,7 @@ def handle_slash_command(
         from core.context_manager import doctor_context_lines
         from core.lmstudio_tool_smoke import doctor_tool_calling_lines
         from core.model_health import doctor_model_lines
+        from security.model_trust import doctor_model_trust_lines
 
         session.trim_messages()
         ui.status(f"{MODEL_SERVER_NAME} HTTP timeout: {LLM_TIMEOUT_SEC}s (MAGENT_LLM_TIMEOUT_SEC).")
@@ -376,6 +377,8 @@ def handle_slash_command(
         for line in doctor_context_lines(session.messages):
             ui.status(line)
         for line in doctor_model_lines(session.model_id):
+            ui.status(line)
+        for line in doctor_model_trust_lines():
             ui.status(line)
         ui.status(vision_line(session.model_id))
         if DOCTOR_TOOL_CALLING_SMOKE:
@@ -663,6 +666,29 @@ def handle_slash_command(
         if not args:
             ui.models_table(llms, session.model_id)
             ui.status(model_list_help_line())
+            return CommandResult(True)
+        if args[0].lower() == "audit":
+            from config import LLAMA_MODEL_PATH, MODEL_TRUST_HASH_ON_AUDIT
+            from security.model_trust import audit_local_gguf
+
+            sub = args[1].lower() if len(args) > 1 else ""
+            want_hash = sub in ("hash", "full") or (sub == "" and MODEL_TRUST_HASH_ON_AUDIT)
+            if sub and sub not in ("hash", "full", "quick"):
+                ui.error("Usage: /model audit [quick|hash] — hash = full SHA256 (slow)")
+                return CommandResult(True)
+            if sub == "quick":
+                want_hash = False
+            if not LLAMA_MODEL_PATH:
+                ui.status("Model audit: set MAGENT_LLAMA_MODEL (llama-server path to your GGUF).")
+                return CommandResult(True)
+            if want_hash:
+                ui.status("Computing SHA256 (large files take ~1 min)…")
+            rep = audit_local_gguf(compute_hash=want_hash)
+            if rep is None:
+                ui.status("Model trust checks are off (MAGENT_MODEL_TRUST=0).")
+                return CommandResult(True)
+            for line in rep.doctor_lines(verbose=want_hash):
+                ui.status(line)
             return CommandResult(True)
         if args[0].lower() == "sync":
             loaded = [m for m in llms if m.loaded]

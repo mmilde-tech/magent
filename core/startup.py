@@ -142,6 +142,11 @@ def bootstrap(
     notice = full_resume_notice(resumed=resumed_cli, permission=permission)
     if notice:
         session.startup_notices.append(notice)
+    from security.model_trust import startup_model_trust_notice
+
+    trust_note = startup_model_trust_notice()
+    if trust_note:
+        session.startup_notices.append(trust_note)
     if session.messages:
         session.trim_messages()
 

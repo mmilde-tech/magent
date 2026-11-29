@@ -18,6 +18,7 @@ from core.shell_runtime import (
     shell_name,
 )
 from security.permissions import can_run_shell
+from security.shell_exfil import shell_exfil_blocked
 
 BLOCKED_PATTERNS = [
     re.compile(r"(?:^|[;&|]\s*)format(?:\s|$)", re.I),
@@ -63,6 +64,9 @@ def tool_run_terminal(
     reason = shell_command_blocked(command)
     if reason:
         return {"success": False, "error": reason}
+    exfil = shell_exfil_blocked(command)
+    if exfil:
+        return {"success": False, "error": exfil}
     command, prep_notes = prepare_shell_command(command)
     try:
         completed = run_shell_command(

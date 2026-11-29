@@ -34,6 +34,8 @@ def trust_config_lines() -> list[str]:
                 else "no (4GB-friendly)"
             )
         ),
+        f"Model trust audit: {'on' if config.MODEL_TRUST_ENABLED else 'off'} (/model audit)",
+        f"Shell exfil guard: {'on' if config.SHELL_EXFIL_GUARD else 'off'}",
         f"Max agent steps per turn: {config.MAX_AGENT_ITERATIONS}",
         (
             "Llama structured tools: "

@@ -219,6 +219,23 @@ LLM_CONTEXT_COMPACT_OUTPUT_MAX_CHARS = int(
 # FULL permission: confirm every run_terminal unless user allowed exact command this session.
 SHELL_CONFIRM_EVERY = os.environ.get("MAGENT_SHELL_CONFIRM_EVERY", "1").lower() not in ("0", "false", "no")
 
+# Local GGUF trust audit (metadata + optional SHA256) — see security/model_trust.py
+MODEL_TRUST_ENABLED = os.environ.get("MAGENT_MODEL_TRUST", "1").lower() not in ("0", "false", "no")
+MODEL_TRUST_HASH_ON_STARTUP = os.environ.get("MAGENT_MODEL_TRUST_HASH", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+MODEL_TRUST_HASH_ON_AUDIT = os.environ.get("MAGENT_MODEL_TRUST_HASH_AUDIT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+MODEL_TRUST_STRICT = os.environ.get("MAGENT_MODEL_TRUST_STRICT", "0").lower() in ("1", "true", "yes")
+
+# run_terminal: block/warn on curl+wget+secrets patterns (see security/shell_exfil.py).
+SHELL_EXFIL_GUARD = os.environ.get("MAGENT_SHELL_EXFIL_GUARD", "1").lower() not in ("0", "false", "no")
+
 # Append static-web rules to system prompt only when workspace has index.html (shorter prompt otherwise).
 SYSTEM_PROMPT_WEB_RULES = True
 

@@ -21,6 +21,9 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• Fix only what the user named; do not restyle the whole site or chase smoke/contrast "
         "unless they asked for /smoke or theme in this message.\n"
         "• Prefer apply_patch on css/js; touch index.html only when markup/DOM/script order is wrong.\n"
+        "• Form controls (range/opacity/position sliders): never pad or border input[type=range] like "
+        "text fields; style #angle separately from nested row sliders; use delegation on a stable "
+        "container instead of rebinding listeners every render.\n"
         "• If edit_file fails, read_file again — do not repeat the same old_string.\n"
         "• When validate_syntax fails, fix issues one at a time (replace_lines / edit_file / "
         "any fix_* tool the error suggests) — avoid one patch with many hunks.\n"
@@ -28,3 +31,28 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• run_web_smoke is optional mid-turn; mAgent may run browser checks at turn end only when "
         "you asked for QA — otherwise finish the user's fix first."
     )
+
+
+_FORM_CONTROL_CSS = (
+    "\n\n---\n"
+    "[mAgent form controls] Sliders / range inputs:\n"
+    "• Do not use `.parent input[type=range]` with padding, border, or width:100% — it hits "
+    "every slider and breaks thumbs.\n"
+    "• Scope: `#angle` for the main angle slider; `.color-stop-item .stop-slider` and "
+    "`.opacity-slider` for per-row controls (padding:0).\n"
+    "• JS: one `input` listener on `#colorStopsContainer` (delegation), not per-row on each "
+    "`renderColorStops()`.\n"
+    "• Gates do not test dragging — after CSS/JS edits, mention which controls the user should "
+    "try (angle, stop %, opacity).\n"
+)
+
+
+def form_control_repair_user_suffix(user_text: str) -> str:
+    """Extra discipline when the user reports broken sliders or similar controls."""
+    from core.intent_signals import user_form_control_repair_turn
+
+    if not user_form_control_repair_turn(user_text):
+        return ""
+    if "[mAgent form controls]" in user_text:
+        return ""
+    return _FORM_CONTROL_CSS

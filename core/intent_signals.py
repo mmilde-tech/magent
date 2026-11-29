@@ -443,6 +443,26 @@ _WEB_BROKEN_CUE = re.compile(
     r")\b"
 )
 
+_FORM_CONTROL_BROKEN = re.compile(
+    r"(?iu)\b("
+    r"slider|sliders|opacity\s+slider|range\s+input|"
+    r"doesn'?t\s+drag|won'?t\s+drag|thumb|"
+    r"color\s+stop|place\s+slider|position\s+slider"
+    r")\b"
+)
+
+
+def user_form_control_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """Fix broken range/slider/opacity controls — inject CSS+JS scope guidance."""
+    if not user_text:
+        return False
+    if user_read_only_intent(user_text, workspace):
+        return False
+    part = user_message_part(user_text)
+    if not _FORM_CONTROL_BROKEN.search(part):
+        return False
+    return user_fix_intent(part) or _WEB_BROKEN_CUE.search(part) or _I18N_FIX.search(part)
+
 
 _UI_FEATURE = re.compile(
     r"(?iu)\b("

@@ -16,6 +16,13 @@ For static sites with `index.html` at the project root.
 4. After each edit, use `syntax_check` in the tool result; call `validate_syntax` if unsure.
 5. If the user named specific `.html` paths, edit those paths — not only `styles.css`.
 
+## CSS form controls (sliders, toggles)
+
+- **Range inputs:** `padding` and thick `border` on `input[type=range]` break thumb dragging in Chrome/Edge/Firefox. Use `padding: 0` and style `::-webkit-slider-runnable-track` / `::-moz-range-track`.
+- **Selector blast radius:** Avoid `.control-group input[type="range"]` or `.form input[type="range"]` — it styles **every** nested slider. Use `#angle`, or `.row > input[type="range"]`, or class-specific rules (`.stop-slider`, `.opacity-slider`).
+- **JS:** Prefer **event delegation** on a stable parent (`#colorStopsContainer.addEventListener('input', …)`) instead of attaching listeners inside a `render*` loop that clears innerHTML.
+- **Verify:** Syntax gates pass on valid but broken UX — after slider/CSS edits, tell the user to drag each control once.
+
 ## Scope
 
 - Do the user's stated task first; do not refactor theme/contrast unless they asked.

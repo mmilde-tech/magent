@@ -170,6 +170,33 @@ Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`do
 
 ---
 
+## Model trust (local GGUF)
+
+When `MAGENT_LLAMA_MODEL` is set, mAgent reads **GGUF metadata only** (no tensor load) and heuristically scans the embedded **Jinja chat template** for patterns associated with historic template-injection issues. Optional **SHA256** is compared to `security/model_fingerprints.json` (official builds users often run).
+
+| Command / hook | Behavior |
+|----------------|----------|
+| Startup | Warn once if findings (template risk, missing file, LAN bind, unknown provenance) |
+| `/doctor` | Model trust section (metadata; hash if `MAGENT_MODEL_TRUST_HASH=1`) |
+| `/model audit` | Full report; default includes SHA256 (`MAGENT_MODEL_TRUST_HASH_AUDIT=1`) |
+| `/model audit quick` | Metadata + template only (fast) |
+
+Env: `MAGENT_MODEL_TRUST=0` off · `MAGENT_MODEL_TRUST_STRICT=1` elevates critical findings · add fingerprints for your quant when you standardize on a file.
+
+This does **not** detect weight-only backdoors (agent/tool blast radius is still the main risk — keep secrets out of the workspace and shell on confirm).
+
+### CSS form controls (web coherence gate)
+
+When static HTML/CSS/JS is edited, the web coherence bundle runs `tools/css_form_controls.py` heuristics on touched CSS. It warns on **padding/border/width:100%** on broad `input[type=range]` rules (common slider regressions). Warnings appear in the syntax gate like other WEB coherence issues.
+
+User messages that mention **broken sliders / opacity / range** also get `[mAgent form controls]` scope text. Optional Playwright hook: [examples/verify-static-controls.yaml.example](examples/verify-static-controls.yaml.example).
+
+### Shell exfil guard (FULL permission)
+
+When the model calls `run_terminal`, mAgent may **block** obvious “upload `.env` / keys via curl” commands or show an **EXFIL RISK** Allow dialog when network tools and secrets appear together. Those commands never join the session allowlist. See [SHELL_SAFETY.md](SHELL_SAFETY.md) (`MAGENT_SHELL_EXFIL_GUARD`, default on).
+
+---
+
 ## Phase E — product hardening (planned)
 
 - **`/doctor`**: llama-server or LM Studio, Node/tsc on PATH, workspace writable, optional `verify.yaml` valid.

@@ -67,6 +67,40 @@ class AskModeTests(unittest.TestCase):
         toggle_ask(session, ["on"])
         self.assertIn("ASK", mode_status_line(session))
 
+    def test_update_plan_write_blocked_in_agent_ask_not_permission(self) -> None:
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            ctx = ToolContext(
+                workspace=ws,
+                permission=PermissionMode.EDIT,
+                ask_only=True,
+                agent_ask_mode=True,
+            )
+            result = execute_tool(
+                "update_plan",
+                json.dumps({"action": "set", "text": "- [ ] task"}),
+                ctx,
+            )
+            self.assertFalse(result["success"])
+            self.assertIn("ACT", result["error"])
+            self.assertIn("hint", result)
+
+    def test_update_plan_write_ok_in_act_edit(self) -> None:
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            ctx = ToolContext(
+                workspace=ws,
+                permission=PermissionMode.EDIT,
+                agent_ask_mode=False,
+                planning_mode=False,
+            )
+            result = execute_tool(
+                "update_plan",
+                json.dumps({"action": "set", "text": "- [ ] task"}),
+                ctx,
+            )
+            self.assertTrue(result["success"])
+
     def test_set_agent_mode_keys(self) -> None:
         session = AgentSession(workspace=Path("."), model_id="t", permission=PermissionMode.EDIT)
         set_agent_mode(session, "ask")

@@ -61,6 +61,8 @@ Download the coder `.gguf` into any folder (e.g. `E:\models\`).
 
 > mAgent only needs the **path** to the `.gguf` — LM Studio does not need to stay running.
 
+**Security:** download coder GGUFs from **known repos** (e.g. [unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF), Qwen official, or established quantizers). Avoid random “obliterated” merges for agent use. After setup, run **`/model audit`** in mAgent (metadata + optional SHA256 vs `security/model_fingerprints.json`). Keep llama on **127.0.0.1** — do not bind `0.0.0.0` unless you use authenticated remote access.
+
 ### Step 3 — Find where the model file is
 
 Copy this into PowerShell and press Enter:

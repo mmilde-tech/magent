@@ -1,0 +1,14 @@
+# Copy to YOUR_WORKSPACE/.local-agent/verify.yaml (merge with other hooks).
+# Runs when HTML/CSS/JS changes — needs FULL permission at gate time.
+#
+# 1) Copy scripts/check_range_controls.py from the mAgent repo into:
+#      YOUR_WORKSPACE/.local-agent/scripts/check_range_controls.py
+# 2) Use mAgent's venv Python so Playwright is available.
+
+version: 1
+
+after_edit:
+  - name: range-sliders-padding
+    match: "**/*.{css,scss,js,html,htm}"
+    command: python .local-agent/scripts/check_range_controls.py
+    timeout_sec: 60

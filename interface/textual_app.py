@@ -353,24 +353,36 @@ class ConfirmScreen(ModalScreen[bool]):
     }}
     #confirm-dialog {{
         {_DIALOG_SHELL}
+        max-height: 85%;
+        overflow: hidden;
     }}
     #confirm-title {{
         height: auto;
+        max-height: 5;
         margin: 0 0 1 0;
         color: #e4e4e7;
     }}
+    #confirm-body-scroll {{
+        height: auto;
+        max-height: 24;
+        min-height: 1;
+        margin: 0 0 1 0;
+    }}
     #confirm-body {{
         height: auto;
-        max-height: 18;
-        overflow-y: auto;
-        margin: 0 0 1 0;
+        width: 100%;
         color: #d4d4d4;
     }}
     #confirm-buttons {{
         {_MODAL_ACTION_ROW}
+        height: auto;
+        min-height: 3;
+        shrink: 0;
     }}
     #confirm-buttons Button {{
         {_MODAL_ACTION_BTN}
+        height: 3;
+        min-height: 3;
     }}
     """
 
@@ -382,7 +394,8 @@ class ConfirmScreen(ModalScreen[bool]):
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-dialog"):
             yield Static(f"[bold]{self._title}[/]", id="confirm-title")
-            yield Static(self._body, id="confirm-body", markup=False)
+            with VerticalScroll(id="confirm-body-scroll"):
+                yield Static(self._body, id="confirm-body", markup=False)
             with Horizontal(id="confirm-buttons"):
                 yield Button("Allow", id="allow", classes="-primary")
                 yield Button("Deny", id="deny", classes="-muted")

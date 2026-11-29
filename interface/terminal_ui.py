@@ -416,6 +416,7 @@ class AgentUI:
 |---------|-------------|
 | `/help` | Show this help |
 | `/model` | List model aliases; `/model qwen` to switch |
+| `/model audit` | GGUF metadata + template trust check (add `hash` for SHA256) |
 | `/model sync` | Match the agent to the server's active model |
 | `/plan` | Toggle PLAN (outline, no tools) |
 | `/ask` | Toggle ASK (read-only tools; explains / explores) |

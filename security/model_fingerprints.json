@@ -1,0 +1,10 @@
+{
+  "fingerprints": [
+    {
+      "basename": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_S.gguf",
+      "sha256": "56a7d00783419bcb0ae566253c371bcb3678261bb79881a553539f5679864db4",
+      "size_bytes": 17456012448,
+      "source": "huggingface:unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF"
+    }
+  ]
+}

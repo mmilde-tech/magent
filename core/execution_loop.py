@@ -618,6 +618,7 @@ class AgentSession:
             model_id=self.model_id,
             permission=self.permission,
             ask_mode=self.ask_mode,
+            planning_mode=self.planning_mode,
             backups=self.backups,
             ui=ui,
             trim_messages_cb=self.trim_messages,
@@ -1087,12 +1088,21 @@ class AgentSession:
                                 )
                             else:
                                 repeated_name = name
-                                result = {
-                                    "success": False,
-                                    "error": (
+                                if name == "update_plan":
+                                    err = (
+                                        "Stopped: update_plan repeated with the same arguments. "
+                                        "If the checklist is saved, use read_file + edit_file on "
+                                        "the target files. If writes failed earlier, user needs "
+                                        "/act (Agent → ACT), not permission EDIT alone."
+                                    )
+                                else:
+                                    err = (
                                         f"Stopped: {name} already ran with these same arguments. "
                                         "Change the call or finish the task."
-                                    ),
+                                    )
+                                result = {
+                                    "success": False,
+                                    "error": err,
                                 }
                                 ui.activity_note(f"Stopped repeating {name}.")
                                 ui.tool_result(name, result)
@@ -1137,7 +1147,10 @@ class AgentSession:
                             if allowed and name == "run_terminal":
                                 cmd_ok = str(arg_dict.get("command", "") or "").strip()
                                 if cmd_ok:
-                                    self.allowed_shell_commands.add(cmd_ok)
+                                    from security.shell_exfil import shell_exfil_never_allowlist
+
+                                    if not shell_exfil_never_allowlist(cmd_ok):
+                                        self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":
                                 from tools.write_file_guard import write_file_arguments_unsafe
 
@@ -1298,6 +1311,22 @@ class AgentSession:
                                     result = cap_tool_result(
                                         name, execute_tool(name, args, ctx)
                                     )
+                            if name == "update_plan":
+                                act = str(arg_dict.get("action", "read") or "read").lower()
+                                if result.get("success") and act in ("set", "append", "clear"):
+                                    batch_guidance.queue(
+                                        "Plan updated. Next step: read_file the files you will "
+                                        "change, then edit_file or apply_patch — do not call "
+                                        "update_plan again with the same checklist."
+                                    )
+                                elif not result.get("success"):
+                                    err = str(result.get("error", ""))
+                                    if "ACT" in err or "PLAN mode" in err:
+                                        batch_guidance.queue(
+                                            "update_plan write blocked by mode. User should send "
+                                            "/act (or sidebar Agent → ACT). You: explain that, "
+                                            "then stop calling update_plan — use read_file when ACT."
+                                        )
                             if name == "read_file" and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
                                 if tool_path and config.READ_STALE_GUARD_ENABLED:

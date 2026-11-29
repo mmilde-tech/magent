@@ -110,7 +110,8 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 - **`/rollback path`** — restore one file to its latest backup.
 - **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
 - **`/verbose`** — toggles streaming detail (**on by default**); `/verbose off` for short previews only; persisted across restarts.
-- **`/doctor`** — coder **online/offline**, workspace, verify.yaml, Playwright, contrast policy note.
+- **`/doctor`** — coder **online/offline**, workspace, **model trust**, verify.yaml, Playwright, contrast policy note.
+- **`/model audit`** — local GGUF metadata + template scan; optional full SHA256 (`/model audit quick` = fast).
 - **`/server`** — restart coder **:8080** without quitting mAgent (after long turns or **`/new`** when `/doctor` says offline). **`/server restart`** = force stop + start.
 - **`/serverlog`** — coder llama log; **`/serverlog vision`** — VLM llama log.
 
@@ -120,6 +121,8 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 |---------|-----|
 | **Connection error** / streaming dies | **`/doctor`** → if offline, **`/server`** → wait for online → resend (not caused by **`/new`** alone). |
 | Red **`run_terminal`** after **Allow** | Command ran but failed (PowerShell syntax, missing `grep`). See [SHELL_SAFETY.md](SHELL_SAFETY.md). |
+| **EXFIL RISK** shell prompt | Command mixes network upload (curl, etc.) with secrets — deny unless you wrote it. See [SHELL_SAFETY.md](SHELL_SAFETY.md). |
+| Unsure about downloaded GGUF | Prefer Qwen/unsloth/bartowski builds · **`/model audit`** · [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) |
 | WEB gate: duplicate `<script src>` with CDN + local JS | Upgrade mAgent — old builds false-failed; gate compares real URLs now. |
 | Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -File scripts/clean_dev_state.ps1` once; new builds use `.local-agent/`. |
 | Syntax/smoke pass but preview/UI wrong | Add [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) — `verify_runtime` or `runtime-verify.yaml` |

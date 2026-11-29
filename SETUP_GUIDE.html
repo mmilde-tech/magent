@@ -78,6 +78,7 @@
     <nav class="toc-nav" id="toc-nav">
       <a href="#install">Install (start here)</a>
       <a href="#daily">Every day</a>
+      <a href="#security">Privacy &amp; security</a>
       <a href="#screenshots">Screenshots (optional)</a>
       <a href="#more">More help</a>
       <div class="toc-group">
@@ -154,6 +155,18 @@ magent</pre></div>
       <li>Quit <b>Ctrl+Shift+Q</b> — llama-server stops and frees memory.</li>
     </ol>
     <p class="muted">Keys: <b>F2</b> / <code>/attach</code> screenshot · <b>F3</b> sidebar · <code>/permissions</code> for shell · <code>/workspace path</code> to switch project. If the model stops answering: <code>/doctor</code> then <code>/server</code> (does not require quitting mAgent).</p>
+  </section>
+
+  <section class="card" id="security">
+    <h2 class="card-title">Privacy &amp; security</h2>
+    <p>mAgent is built <b>local-first</b>: the coder (and optional VLM) talk to <code>127.0.0.1</code> — your prompts and code are not sent to a cloud API for the agent to work.</p>
+    <ul>
+      <li><b>Model trust</b> — <code>/model audit</code> reads GGUF metadata, scans the chat template, and can check SHA256. <code>/doctor</code> shows a short summary.</li>
+      <li><b>Secrets</b> — tools refuse to read <code>.env</code>; keep API keys outside the workspace when you can.</li>
+      <li><b>Shell (FULL)</b> — each new command asks Allow/Deny; <b>exfil guard</b> blocks or warns on curl/wget + secret patterns.</li>
+      <li><b>GGUF choice</b> — prefer Qwen/unsloth/bartowski/lmstudio-community; skip unknown “obliterated” merges for agent mode.</li>
+    </ul>
+    <p class="muted">Details: <code>docs/TRUST_AND_VERIFICATION.md</code> · <code>docs/SHELL_SAFETY.md</code></p>
   </section>
 
   <section class="card" id="screenshots">
@@ -239,7 +252,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     <details class="more" id="commands">
       <summary>Slash commands &amp; permissions</summary>
       <div class="details-body">
-        <p><code>/help</code> · <code>/doctor</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/verbose</code> · <code>/smoke</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
+        <p><code>/help</code> · <code>/doctor</code> · <code>/model audit</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/verbose</code> · <code>/smoke</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
         <p><b>Permissions:</b> read_only → edit (default) → full (PowerShell in workspace, with confirmations).</p>
         <p>Sessions + backups under <code>magent\.local-agent\</code> (<code>sessions\</code>, <code>backups\</code>, logs) · resume with <code>--resume ID</code>. Project memory stays in <code>&lt;your-project&gt;\.local-agent\</code>.</p>
       </div>

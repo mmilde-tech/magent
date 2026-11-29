@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from security.workspace_guard import resolve_in_workspace
+from tools.css_form_controls import lint_css_form_controls
 
 _WEB_EXT = frozenset({".html", ".htm", ".js", ".mjs", ".css", ".scss"})
 _LOCAL_ASSET = re.compile(
@@ -319,7 +320,10 @@ def lint_web_coherence(
                 for path, css in css_parts:
                     issues.extend(lint_css_theme_structure(css, path))
 
-    return issues[:15]
+    for path, css in css_parts:
+        issues.extend(lint_css_form_controls(css, path))
+
+    return issues[:18]
 
 
 def web_coherence_checks(workspace: Path, paths: list[str]) -> list[dict]:

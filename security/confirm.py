@@ -13,6 +13,7 @@ import config
 from security.package_install import format_package_install_prompt, parse_install_command
 from security.permissions import can_run_shell
 from security.protected_paths import protected_path_reason, protected_path_reason_resolved
+from security.shell_exfil import shell_exfil_confirm_reason
 
 
 def _tool_path_candidates(name: str, args: dict) -> list[str]:
@@ -57,6 +58,9 @@ def tool_needs_confirmation(
     if name == "run_terminal":
         cmd = str(args.get("command", ""))
         lower = cmd.lower()
+        exfil_reason = shell_exfil_confirm_reason(cmd)
+        if exfil_reason:
+            return True, exfil_reason, None
         pkg = parse_install_command(cmd)
         if pkg and pkg.is_install:
             return True, format_package_install_prompt(pkg), pkg
