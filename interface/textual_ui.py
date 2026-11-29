@@ -89,6 +89,7 @@ class TextualAgentUI:
 
     def end_turn_activity(self) -> None:
         self._call_ui(self.app.finish_activity_log)
+        self._call_ui(self.app.refresh_context_memory)
 
     def session_tokens_updated(self) -> None:
         self._call_ui(self.app._refresh_sidebar)
@@ -107,6 +108,7 @@ class TextualAgentUI:
         self._stream_preview_ts = None
         self._call_ui(self.app.finalize_stream_preview_log)
         self._context_tokens_est = context_tokens_est
+        self._call_ui(self.app.refresh_context_memory)
         short = model_id if len(model_id) <= 40 else "…" + model_id[-37:]
         ctx = ""
         if config.LLM_SHOW_STREAM_TOKENS and context_tokens_est > 0:

@@ -20,6 +20,7 @@ from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Button, Select, Static, TextArea
 
+from interface.context_memory_meter import ContextMemoryMeter
 from interface.copyable_rich_log import CopyableRichLog
 
 import config
@@ -419,6 +420,9 @@ class MAgentApp(App[None]):
         text-style: bold;
         padding-bottom: 1;
     }
+    ContextMemoryMeter {
+        padding-bottom: 1;
+    }
     #status-sidebar {
         color: #a1a1aa;
     }
@@ -547,6 +551,7 @@ class MAgentApp(App[None]):
         with Horizontal():
             with VerticalScroll(id="sidebar"):
                 yield Static("[#3b82f6]m[/][#fafafa]Agent[/]", id="sidebar-title", markup=True)
+                yield ContextMemoryMeter(id="context-memory-meter")
                 yield Static(id="status-sidebar")
                 yield Static("", id="step-timeline", markup=True)
             yield SidebarRail(id="sidebar-rail")
@@ -683,7 +688,19 @@ class MAgentApp(App[None]):
         )
         self.query_one("#main-header", Static).update(header)
 
+    def refresh_context_memory(self) -> None:
+        try:
+            meter = self.query_one("#context-memory-meter", ContextMemoryMeter)
+            meter.refresh_from_messages(
+                self.session.messages,
+                self.session.model_id,
+                last_compact_at=self.session._last_context_compact_at,
+            )
+        except Exception:
+            pass
+
     def _refresh_sidebar(self) -> None:
+        self.refresh_context_memory()
         sid = self.session.session_record.id if self.session.session_record else "—"
         lm = f"[{SUCCESS}]online[/]" if self.lm_online else f"[{ERROR}]offline[/]"
         body = (
