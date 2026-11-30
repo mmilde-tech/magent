@@ -16,8 +16,24 @@ from core.vision import model_supports_vision
 from memory.project_rules import RULE_CANDIDATES
 
 
+def figma_line() -> str:
+    from core.figma_config import figma_install_issue, figma_root, figma_tools_enabled
+
+    if not figma_tools_enabled():
+        raw = __import__("os").environ.get("MAGENT_FIGMA_ROOT", "").strip()
+        if raw:
+            return f"Figma tools: off or invalid ({figma_install_issue() or 'check MAGENT_FIGMA_ROOT'})"
+        return "Figma tools: off (set MAGENT_FIGMA_ROOT to opencode-figma path)"
+    issue = figma_install_issue()
+    if issue:
+        return f"Figma tools: misconfigured — {issue}"
+    root = figma_root()
+    return f"Figma tools: on ({root})"
+
+
 def trust_config_lines() -> list[str]:
-    return [
+    lines = [
+        figma_line(),
         f"Syntax gate: {'on' if config.SYNTAX_GATE_ENABLED else 'off'}",
         f"Typecheck gate (tsc): {'on' if config.TYPECHECK_GATE_ENABLED else 'off'}",
         f"ESLint in syntax gate: {'on' if config.ESLINT_GATE_ENABLED else 'off'}",
@@ -48,6 +64,7 @@ def trust_config_lines() -> list[str]:
             )
         ),
     ]
+    return lines
 
 
 def project_rules_line(workspace: Path) -> str:

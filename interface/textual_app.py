@@ -185,24 +185,28 @@ class PassiveCommandScreen(ModalScreen[None]):
         background: rgba(0, 0, 0, 0.55);
     }
     #passive-cmd-dialog {
-        width: 92%;
-        max-width: 110;
+        width: 76;
+        max-width: 88;
+        min-width: 40;
         max-height: 85%;
         border: none;
         background: #27272a;
         padding: 1 2;
+        layout: vertical;
     }
     #passive-cmd-title {
         padding-bottom: 1;
         color: #e4e4e7;
     }
     #passive-cmd-scroll {
-        height: 1fr;
-        max-height: 28;
+        height: 20;
+        max-height: 32;
+        min-height: 4;
         border: none;
     }
     #passive-cmd-body {
         width: 100%;
+        text-wrap: wrap;
         color: #d4d4d4;
     }
     #passive-cmd-hint {
@@ -237,9 +241,10 @@ class PassiveCommandScreen(ModalScreen[None]):
 
 _DIALOG_SHELL = """
     height: auto;
-    max-height: 75%;
-    width: 90%;
+    max-height: 85%;
+    width: 76;
     max-width: 88;
+    min-width: 40;
     border: solid #3f3f46;
     background: #27272a;
     padding: 1 2 1 2;
@@ -299,12 +304,17 @@ class BusyPromptScreen(ModalScreen[str]):
     }}
     #busy-prompt-dialog {{
         {_DIALOG_SHELL}
+        max-height: 75%;
+    }}
+    #busy-prompt-preview-scroll {{
+        height: 10;
+        max-height: 16;
+        min-height: 2;
+        margin: 1 0;
     }}
     #busy-prompt-preview {{
-        height: auto;
-        max-height: 12;
-        overflow-y: auto;
-        margin: 1 0;
+        width: 100%;
+        text-wrap: wrap;
         color: #e4e4e7;
     }}
     #busy-prompt-buttons {{
@@ -327,7 +337,8 @@ class BusyPromptScreen(ModalScreen[str]):
                 "Run this prompt now (stops the current task) or add it to the queue?",
                 id="busy-prompt-hint",
             )
-            yield Static(self._preview, id="busy-prompt-preview", markup=False)
+            with VerticalScroll(id="busy-prompt-preview-scroll"):
+                yield Static(self._preview, id="busy-prompt-preview", markup=False)
             with Horizontal(id="busy-prompt-buttons"):
                 yield Button(
                     "Run now",
@@ -353,24 +364,27 @@ class ConfirmScreen(ModalScreen[bool]):
     }}
     #confirm-dialog {{
         {_DIALOG_SHELL}
+        height: auto;
         max-height: 85%;
-        overflow: hidden;
+        shrink: 0;
     }}
     #confirm-title {{
         height: auto;
-        max-height: 5;
+        max-height: 6;
         margin: 0 0 1 0;
+        text-wrap: wrap;
         color: #e4e4e7;
     }}
     #confirm-body-scroll {{
-        height: auto;
-        max-height: 24;
-        min-height: 1;
+        height: 20;
+        max-height: 32;
+        min-height: 4;
         margin: 0 0 1 0;
     }}
     #confirm-body {{
         height: auto;
         width: 100%;
+        text-wrap: wrap;
         color: #d4d4d4;
     }}
     #confirm-buttons {{
@@ -393,7 +407,7 @@ class ConfirmScreen(ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="confirm-dialog"):
-            yield Static(f"[bold]{self._title}[/]", id="confirm-title")
+            yield Static(f"[bold]{self._title}[/]", id="confirm-title", markup=True)
             with VerticalScroll(id="confirm-body-scroll"):
                 yield Static(self._body, id="confirm-body", markup=False)
             with Horizontal(id="confirm-buttons"):

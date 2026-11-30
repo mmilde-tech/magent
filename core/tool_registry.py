@@ -30,6 +30,7 @@ class ToolContext:
     planning_mode: bool = False
     read_line_windows: dict[str, tuple[int, int]] = field(default_factory=dict)
     path_read_digests: dict[str, str] = field(default_factory=dict)
+    edit_line_budget: dict[str, int] = field(default_factory=dict)
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -49,6 +50,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "list_skills",
         "load_skill",
         "update_plan",
+        "list_file_backups",
     }
 )
 
@@ -57,6 +59,16 @@ EXPLORE_READ_TOOL_NAMES = ASK_MODE_TOOL_NAMES - frozenset(
 )
 
 _ALL_TOOL_SCHEMAS: list[dict] | None = None
+
+
+def _ask_mode_allowed_names(*, include_web_smoke: bool = True) -> frozenset[str]:
+    allowed = ASK_MODE_TOOL_NAMES if include_web_smoke else EXPLORE_READ_TOOL_NAMES
+    from core.figma_config import figma_tools_enabled
+    from core.figma_tool_schemas import FIGMA_TOOL_NAMES
+
+    if figma_tools_enabled():
+        allowed = allowed | FIGMA_TOOL_NAMES
+    return allowed
 
 
 def openai_tool_schemas(
@@ -75,7 +87,7 @@ def openai_tool_schemas(
             for s in _ALL_TOOL_SCHEMAS
             if s.get("function", {}).get("name") != "run_web_smoke"
         ]
-    allowed = ASK_MODE_TOOL_NAMES if include_web_smoke else EXPLORE_READ_TOOL_NAMES
+    allowed = _ask_mode_allowed_names(include_web_smoke=include_web_smoke)
     return [
         s
         for s in _ALL_TOOL_SCHEMAS
@@ -84,7 +96,7 @@ def openai_tool_schemas(
 
 
 def _build_tool_schemas() -> list[dict]:
-    return [
+    schemas: list[dict] = [
         {
             "type": "function",
             "function": {
@@ -493,6 +505,43 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "list_file_backups",
+                "description": (
+                    "List recent mAgent pre-edit backups for workspace files (this session). "
+                    "Use before restore_file or when user asks to revert."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {
+                            "type": "string",
+                            "description": "Optional filter — workspace-relative file path",
+                        },
+                        "limit": {"type": "integer", "default": 15},
+                    },
+                    "required": [],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "restore_file",
+                "description": (
+                    "Restore one workspace file from mAgent's latest pre-edit backup. "
+                    "Only when the user asked to revert, rollback, or undo — NOT for fixing "
+                    "broken behavior (use edit_file/apply_patch). User can also /undo."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "update_plan",
                 "description": (
                     "Read or update the turn checklist at .local-agent/plan.md "
@@ -518,6 +567,12 @@ def _build_tool_schemas() -> list[dict]:
             },
         },
     ]
+    from core.figma_config import figma_tools_enabled
+    from core.figma_tool_schemas import FIGMA_TOOL_SCHEMAS
+
+    if figma_tools_enabled():
+        schemas.extend(FIGMA_TOOL_SCHEMAS)
+    return schemas
 
 
 def _attach_syntax_check(
@@ -576,7 +631,8 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         workspace=str(ctx.workspace),
     )
 
-    if ctx.ask_only and name not in ASK_MODE_TOOL_NAMES:
+    ask_allowed = _ask_mode_allowed_names(include_web_smoke=True)
+    if ctx.ask_only and name not in ask_allowed:
         return {
             "success": False,
             "error": f"Tool {name} is not available in ASK mode. Use /act then retry with edit tools.",
@@ -589,6 +645,36 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         return {"success": False, "error": required_args_error(name, missing)}
 
     ws, perm, backups = ctx.workspace, ctx.permission, ctx.backups
+
+    from config import MAX_EDIT_LINES_PER_FILE_PER_TURN
+    from core.edit_line_budget import (
+        WRITE_BUDGET_TOOLS,
+        edit_line_budget_block_reason,
+        estimate_tool_line_change,
+        record_line_change,
+    )
+
+    line_budget_estimate = None
+    if name in WRITE_BUDGET_TOOLS and MAX_EDIT_LINES_PER_FILE_PER_TURN > 0:
+        line_budget_estimate = estimate_tool_line_change(ws, name, args)
+        if line_budget_estimate:
+            block = edit_line_budget_block_reason(
+                ctx.edit_line_budget,
+                line_budget_estimate,
+                limit=MAX_EDIT_LINES_PER_FILE_PER_TURN,
+            )
+            if block:
+                return {
+                    "success": False,
+                    "error": block,
+                    "edit_line_budget": True,
+                    "path": line_budget_estimate.rel,
+                }
+
+    def _record_budget_on_ok(result: dict[str, Any]) -> dict[str, Any]:
+        if line_budget_estimate and result.get("success"):
+            record_line_change(ctx.edit_line_budget, line_budget_estimate)
+        return result
 
     try:
         if name == "list_directory":
@@ -605,30 +691,36 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 line_numbers=bool(args.get("line_numbers", False)),
             )
         if name == "write_file":
-            result = fs_tools.tool_write_file(ws, args["path"], args["content"], perm, backups)
+            result = _record_budget_on_ok(
+                fs_tools.tool_write_file(ws, args["path"], args["content"], perm, backups)
+            )
             return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "edit_file":
-            result = fs_tools.tool_edit_file(
-                ws,
-                args["path"],
-                args["old_string"],
-                args["new_string"],
-                perm,
-                args.get("replace_all", False),
-                backups,
+            result = _record_budget_on_ok(
+                fs_tools.tool_edit_file(
+                    ws,
+                    args["path"],
+                    args["old_string"],
+                    args["new_string"],
+                    perm,
+                    args.get("replace_all", False),
+                    backups,
+                )
             )
             return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "apply_patch":
             from core.read_before_edit import path_read_window
 
             rw = path_read_window(ctx.read_line_windows, args.get("path", ""))
-            result = fs_tools.tool_apply_patch(
-                ws,
-                args["path"],
-                args["patch"],
-                perm,
-                backups,
-                read_window=rw,
+            result = _record_budget_on_ok(
+                fs_tools.tool_apply_patch(
+                    ws,
+                    args["path"],
+                    args["patch"],
+                    perm,
+                    backups,
+                    read_window=rw,
+                )
             )
             return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "outline_file":
@@ -657,14 +749,16 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 ignore_case=bool(args.get("ignore_case", False)),
             )
         if name == "replace_lines":
-            result = fs_tools.tool_replace_lines(
-                ws,
-                args["path"],
-                args["start_line"],
-                args["end_line"],
-                args["content"],
-                perm,
-                backups,
+            result = _record_budget_on_ok(
+                fs_tools.tool_replace_lines(
+                    ws,
+                    args["path"],
+                    args["start_line"],
+                    args["end_line"],
+                    args["content"],
+                    perm,
+                    backups,
+                )
             )
             return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "run_tests":
@@ -716,6 +810,23 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             from tools.skills_tools import tool_load_skill
 
             return tool_load_skill(ws, args.get("name", ""))
+        if name == "list_file_backups":
+            from tools.restore_file import tool_list_file_backups
+
+            return tool_list_file_backups(
+                ws,
+                str(args.get("path", "") or ""),
+                limit=int(args.get("limit", 15) or 15),
+            )
+        if name == "restore_file":
+            from tools.restore_file import tool_restore_file
+
+            return tool_restore_file(
+                ws,
+                str(args.get("path", "") or ""),
+                perm,
+                backups,
+            )
         if name == "update_plan":
             from tools.skills_tools import tool_update_plan
 
@@ -751,6 +862,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 action,
                 text=str(args.get("text", "") or ""),
             )
+        if name.startswith("figma_"):
+            from tools.figma_tools import tool_figma_dispatch
+
+            return tool_figma_dispatch(name, args)
     except KeyError as e:
         return {"success": False, "error": f"Missing required argument: {e}"}
     except Exception as e:

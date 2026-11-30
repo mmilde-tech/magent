@@ -24,6 +24,7 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• Form controls (range/opacity/position sliders): never pad or border input[type=range] like "
         "text fields; style #angle separately from nested row sliders; use delegation on a stable "
         "container instead of rebinding listeners every render.\n"
+        "• Do not call restore_file on a fix/repair task — patch forward with edit_file/apply_patch.\n"
         "• If edit_file fails, read_file again — do not repeat the same old_string.\n"
         "• When validate_syntax fails, fix issues one at a time (replace_lines / edit_file / "
         "any fix_* tool the error suggests) — avoid one patch with many hunks.\n"

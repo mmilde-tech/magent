@@ -107,6 +107,7 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 ## After a turn
 
 - **`/undo`** — revert all file changes from the **last** turn (backups stack).
+- **`/rollback path`** — restore one file from mAgent's pre-edit backup (agent can also call **`restore_file`**).
 - **`/rollback path`** — restore one file to its latest backup.
 - **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
 - **`/verbose`** — toggles streaming detail (**on by default**); `/verbose off` for short previews only; persisted across restarts.

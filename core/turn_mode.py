@@ -95,14 +95,14 @@ TURN_MODE_HINTS: tuple[TurnModeHint, ...] = (
         lambda s, _ask: s.ui_feature_turn,
     ),
     TurnModeHint(
-        "layout_edit",
-        "Layout alignment — scoped flex/footer/header; short step budget",
-        lambda s, _ask: s.layout_edit_turn,
-    ),
-    TurnModeHint(
         "web_repair",
         "Web repair — read → patch → validate; smoke deferred unless you asked for QA",
         lambda s, _ask: s.web_repair_turn,
+    ),
+    TurnModeHint(
+        "layout_edit",
+        "Layout alignment — scoped flex/footer/header; short step budget",
+        lambda s, _ask: s.layout_edit_turn,
     ),
     TurnModeHint(
         "minimal_edit",
@@ -164,7 +164,8 @@ def compute_turn_mode_state(
         ui_feature_turn=ui_feature_turn,
         scoped_edit_turn=scoped_edit_turn,
         minimal_edit_turn=user_minimal_edit_scope(user_text, workspace),
-        contrast_edit_turn=user_contrast_edit_task(user_text, workspace),
+        contrast_edit_turn=user_contrast_edit_task(user_text, workspace)
+        and not web_repair_turn,
         file_scope_turn=file_scope_active,
     )
 

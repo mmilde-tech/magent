@@ -24,6 +24,7 @@ from core.edit_file_scope import (
     parse_user_edit_file_scope,
 )
 from core.edit_turn_guidance import form_control_repair_user_suffix, web_repair_user_suffix
+from core.stability_guidance import extend_existing_suffix, revert_turn_suffix
 from core.intent_signals import turn_scope_user_suffix
 from core.turn_mode import (
     TurnModeReport,
@@ -183,6 +184,12 @@ def build_user_message_content(
         fc = form_control_repair_user_suffix(user_text)
         if fc and fc not in user_content:
             user_content = user_content.rstrip() + fc
+        rev = revert_turn_suffix(user_text)
+        if rev and rev not in user_content:
+            user_content = user_content.rstrip() + rev
+        ext = extend_existing_suffix(user_text, workspace)
+        if ext and ext not in user_content:
+            user_content = user_content.rstrip() + ext
     return user_content
 
 

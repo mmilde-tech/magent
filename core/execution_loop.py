@@ -106,6 +106,7 @@ from core.intent_signals import (
     user_smoke_fixup_turn,
     user_visual_qa_intent,
     user_wants_smoke_driven_fixes,
+    user_revert_turn,
     user_web_repair_turn,
 )
 from core.turn_integrity import (
@@ -210,7 +211,9 @@ def _log_shell_output(
         )
 
 
-def identical_tool_call_should_stop(seen_count: int) -> bool:
+def identical_tool_call_should_stop(seen_count: int, tool_name: str = "") -> bool:
+    if tool_name == "restore_file":
+        return seen_count >= 2
     return seen_count > MAX_IDENTICAL_TOOL_CALLS
 
 
@@ -1072,7 +1075,7 @@ class AgentSession:
                             if _rec is not None:
                                 _rec.loop_detected(name, repeat_streak)
                             batch_guidance.queue(loop_reflection_message(name, repeat_streak))
-                        if identical_tool_call_should_stop(repeat_streak):
+                        if identical_tool_call_should_stop(repeat_streak, name):
                             if name == "validate_syntax" and syntax_valid_since_edit:
                                 result = {**REDUNDANT_VALIDATE_RESULT}
                                 vp = str(arg_dict.get("path", "") or "")
@@ -1240,6 +1243,24 @@ class AgentSession:
                                     "success": False,
                                     "error": blocked + peek_note,
                                     "read_before_edit": True,
+                                    "path": tool_path,
+                                }
+                            elif (
+                                name == "restore_file"
+                                and user_fix_intent(user_text)
+                                and not user_revert_turn(user_text)
+                            ):
+                                ui.activity_note(
+                                    "Fix turn: blocked restore_file (patch forward)."
+                                )
+                                result = {
+                                    "success": False,
+                                    "error": (
+                                        "restore_file is for explicit revert/rollback only. "
+                                        "On fix/repair turns use read_file, then edit_file or "
+                                        "apply_patch on the workspace path."
+                                    ),
+                                    "restore_blocked": True,
                                     "path": tool_path,
                                 }
                             else:
@@ -1427,6 +1448,7 @@ class AgentSession:
                                             backups=self.backups,
                                             ask_only=read_only_turn,
                                             read_line_windows=ctx.read_line_windows,
+                                            edit_line_budget=ctx.edit_line_budget,
                                         )
                                         ui.activity_note(f"Shell running (FULL): {cmd[:200]}")
                                         result = cap_tool_result(
@@ -1591,6 +1613,11 @@ class AgentSession:
                                     "failures and finish what the user asked. Run /smoke "
                                     "later if they want QA."
                                 )
+                        if result.get("edit_line_budget"):
+                            ui.activity_note(
+                                f"Edit line budget: blocked {name} → "
+                                f"{tool_path or result.get('path', '')}"
+                            )
                         ui.tool_result(name, result)
                         _note_tool(name, tool_path, result)
                         if (
@@ -1970,6 +1997,8 @@ class AgentSession:
                 error=f"Stopped after {max_iters} tool steps (safety limit).",
             )
         finally:
+            if not self._trace_turn_ok and "iteration" in locals():
+                self._trace_turn_iters = iteration
             _step_rec.__exit__(None, None, None)
             ui.end_turn_activity()
             self.last_turn_touched = {p.replace("\\", "/") for p in touched_paths}

@@ -29,6 +29,21 @@ _REQUIRED: dict[str, tuple[str, ...]] = {
     "verify_file": ("path",),
     "verify_runtime": ("page", "steps"),
     "outline_file": ("path",),
+    "figma_set": ("property", "value"),
+    "figma_render": ("jsx",),
+    "figma_build": ("kind",),
+    "figma_recipe": ("recipe",),
+    "figma_export": ("format",),
+    "figma_analyze": ("type",),
+    "figma_find": ("pattern",),
+    "figma_variable": ("action",),
+    "figma_collection": ("action",),
+    "figma_canvas": ("action",),
+    "figma_eval": ("code",),
+    "figma_daemon": ("action",),
+    "figma_validate": ("name",),
+    "figma_textstyle": ("action",),
+    "figma_effect": ("action",),
 }
 
 

@@ -405,6 +405,10 @@ READ_STALE_GUARD_ENABLED = os.environ.get("MAGENT_READ_STALE_GUARD", "1").lower(
 READ_BEFORE_EDIT_ALLOW_CREATE = True
 # After edits, fail the turn if any touched file was never read_file'd (safety net).
 READ_BEFORE_EDIT_GATE_ON_COMPLETE = True
+# Cumulative added+removed unified-diff lines per file per agent turn (0 = off). New files exempt.
+MAX_EDIT_LINES_PER_FILE_PER_TURN = int(
+    os.environ.get("MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN", "120")
+)
 
 # Phase C: run .local-agent/verify.yaml hooks after syntax gate (needs FULL for shell).
 VERIFY_GATE_ENABLED = True

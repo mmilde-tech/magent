@@ -45,6 +45,10 @@ class EmptyReplyContinueTests(unittest.TestCase):
         self.assertFalse(identical_tool_call_should_stop(3))
         self.assertTrue(identical_tool_call_should_stop(4))
 
+    def test_identical_restore_file_stops_sooner(self) -> None:
+        self.assertFalse(identical_tool_call_should_stop(1, "restore_file"))
+        self.assertTrue(identical_tool_call_should_stop(2, "restore_file"))
+
     def test_tool_signature_ignores_json_spacing(self) -> None:
         a = tool_call_signature("read_file", '{"path": "a"}')
         b = tool_call_signature("read_file", '{ "path" : "a" }')

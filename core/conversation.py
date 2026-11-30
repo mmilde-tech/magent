@@ -94,6 +94,8 @@ def augment_user_text_for_vision_fix(user_text: str) -> str:
 
 WEB_PROJECT_RULES = """
 - Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file → apply_patch/edit_file only — never guess contents.
+- Extending an existing app: read full scripts.js/styles.css before multi-hunk edits; one concern per patch batch; validate_syntax after each file.
+- Revert/rollback (user said revert, undo, rollback): list_file_backups + restore_file or /undo — not for generic "broken/fix" tasks (patch instead).
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
 - Static pages (HTML/CSS/JS): matching open/close tags; exactly one </body> and one main script bundle. After HTML edits, validate_syntax on index.html and linked css/js.
 - Do the user's stated task first — do not reopen unrelated areas (theme, contrast, other components) unless they named them this turn.
@@ -142,6 +144,7 @@ def build_system_prompt(
                 "- For work with **3+ steps** or before claiming **done** on code edits: "
                 "`list_skills` then `load_skill` (start with **verify-work**).\n"
                 "- Keep a checklist with `update_plan` (`.local-agent/plan.md`) on multi-step tasks.\n"
+                "- Extending existing code: `load_skill extend-existing-app`; reverting: `restore_file` or user `/undo`.\n"
                 f"Available:\n{summary}"
             )
     except OSError:
@@ -152,6 +155,23 @@ def build_system_prompt(
         web_rules = "\nStatic web project (index.html present):\n" + WEB_PROJECT_RULES
 
     profile_block = profile_prompt_addon(model_id)
+
+    figma_block = ""
+    try:
+        from core.figma_config import figma_root, figma_tools_enabled
+
+        if figma_tools_enabled():
+            root = figma_root()
+            figma_block = (
+                "\n\n## Figma Desktop (opencode-figma)\n"
+                f"- Integration root: {root}\n"
+                "- For UI in the user's open Figma file, call figma_* tools — never paste manual Figma click tutorials.\n"
+                "- Reusable UI: figma_build / figma_recipe (button, input, card, …). Layouts: figma_render (JSX + Instance). Primitives: figma_create.\n"
+                "- figma_connect is optional; other figma_* tools auto-connect when Figma Desktop has a design file open.\n"
+                "- figma_preflight / figma_context before large edits. Export: figma_export / figma_screenshot.\n"
+            )
+    except OSError:
+        figma_block = ""
 
     return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
 
@@ -173,6 +193,7 @@ Rules:
 - Prefer apply_patch (unified @@ hunks) or edit_file over write_file for small changes; backups are created automatically on writes.
 - apply_patch: each hunk needs @@ headers plus context lines (leading space), removals (-), additions (+). Wrong @@ line numbers are OK — mAgent locates hunks by content (tabs, optional blank lines). Refuses ambiguous patches that match twice unless read_file in the same turn pinned a line range on that file. `-` lines must exist on disk; on failure read_file (line_numbers) then retry.
 - mAgent keeps old file copies under its own backups/ store — never edit or summarize paths like backups/<hash>/…; only the live workspace path (e.g. index.html at project root).
+- To undo agent edits after the user asked to revert: `restore_file`, `list_file_backups`, or `/undo` / `/rollback <path>`. Fixing bugs = `edit_file`/`apply_patch`, not restore_file.
 - For HTML layout (cards, sections, page structure), you must edit index.html (or the user-named .html), not only css/js.
 - If the user names a specific .html file (e.g. about.html), you must edit that exact path when the task changes page content.
 - mAgent verifies delivery by file path and whether bytes changed — not by counting specific CSS classes or HTML widgets.
@@ -201,7 +222,7 @@ Rules:
 - Give concise status to the user; do not dump long internal reasoning.
 - When the task is done, summarize what changed and how to verify.
 - Project continuity lives under .local-agent/project_memory/ (project_memory.md, project_history.md only). mAgent updates those markdown files automatically — do not create index.html or other project files under .local-agent/. Never use a folder named project_history; history is project_history.md inside project_memory/.
-{profile_block}{skills_block}{web_rules}{memory_block}"""
+{figma_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
 
 
 def build_system_prompt_for_turn(

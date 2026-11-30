@@ -286,7 +286,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/server":
-        from core import llama_server, lmstudio
+        from core import llama_server
 
         from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
 

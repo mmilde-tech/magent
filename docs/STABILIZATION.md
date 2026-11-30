@@ -46,6 +46,18 @@ User-facing fixes and ops — separate from the P0–P5 table above.
 
 **Slash commands added/ clarified:** `/server` · `/verbose` · help footers in Textual/classic UI · connection error text mentions `/server` (not “only `/clear`”).
 
+## Edit stability (existing projects)
+
+| Item | Change |
+|------|--------|
+| **restore_file / list_file_backups** | Agent tools wrap mAgent backups — revert one path without guessing full rewrites |
+| **extend-existing-app skill** | Bundled procedure for feature adds on working apps |
+| **Turn suffixes** | Revert + extend intents inject `[mAgent revert]` / `[mAgent extend existing]` guidance |
+| **WEB rules** | System prompt: read-before-extend, restore before rewrite |
+| **Edit line budget** | `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default **120**, `0` = off) — cumulative +/- lines per file per turn; new files exempt |
+
+User: `/undo` (whole last turn) · `/rollback path` · `/history`
+
 ## Round 2 (cross-platform + tools)
 
 | Item | Change |

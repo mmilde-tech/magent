@@ -365,6 +365,10 @@ def user_contrast_edit_task(user_text: str, workspace: Path | None = None) -> bo
         return False
     if _THEME_SMOKE_CUE.search(part):
         return False
+    if _WEB_BROKEN_CUE.search(part) or _FUNCTIONAL_WEB_BREAK.search(part):
+        return False
+    if user_form_control_repair_turn(user_text, workspace):
+        return False
     if _EDIT_VERB_NEAR_VISUAL.search(part):
         return True
     if not _VISUAL_PROPERTY.search(part):
@@ -445,11 +449,59 @@ _WEB_BROKEN_CUE = re.compile(
 
 _FORM_CONTROL_BROKEN = re.compile(
     r"(?iu)\b("
-    r"slider|sliders|opacity\s+slider|range\s+input|"
+    r"slider|sliders|opacity\s+(?:slider|control)s?|range\s+input|"
     r"doesn'?t\s+drag|won'?t\s+drag|thumb|"
-    r"color\s+stop|place\s+slider|position\s+slider"
+    r"color\s+stop|place\s+slider|position\s+slider|"
+    r"preview\s+section|gradient\s+preview|center\s+point|add\s+new\s+gradient"
     r")\b"
 )
+_FUNCTIONAL_WEB_BREAK = re.compile(
+    r"(?iu)\b("
+    r"does\s+not\s+(?:work|change|update|affect)|"
+    r"don'?t\s+(?:work|change|update)|"
+    r"not\s+chang(?:e|ing)|"
+    r"clicking\b.*\b(?:does\s+not|won'?t|doesn'?t)|"
+    r"work\s+entirely|not\s+work\s+entirely"
+    r")\b"
+)
+
+
+_REVERT_TURN = re.compile(
+    r"(?iu)\b("
+    r"revert|roll\s*back|rollback|undo\s+changes|restore|"
+    r"previous\s+state|before\s+we\s+added|go\s+back|"
+    r"put\s+it\s+back|way\s+it\s+was|unbroken|working\s+again"
+    r")\b"
+)
+
+_EXTEND_EXISTING = re.compile(
+    r"(?iu)\b("
+    r"add\s+(?:a\s+)?new|new\s+feature|extend|layer|layers|"
+    r"multiple\s+\w+|support\s+for\s+more|enhance|upgrade|"
+    r"without\s+breaking|keep\s+existing"
+    r")\b"
+)
+
+
+def user_revert_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """Explicit rollback/revert only — not generic 'broken' fix requests."""
+    if not user_text:
+        return False
+    part = user_message_part(user_text)
+    return bool(_REVERT_TURN.search(part))
+
+
+def user_extend_existing_turn(user_text: str, workspace: Path | None = None) -> bool:
+    if not user_text or user_read_only_intent(user_text, workspace):
+        return False
+    if not user_has_edit_intent(user_text, workspace):
+        return False
+    part = user_message_part(user_text)
+    if not _EXTEND_EXISTING.search(part):
+        return False
+    if workspace is not None and (workspace.resolve() / "index.html").is_file():
+        return True
+    return has_web_path_cue(part, workspace=workspace)
 
 
 def user_form_control_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
@@ -499,6 +551,8 @@ def user_layout_edit_turn(user_text: str, workspace: Path | None = None) -> bool
     if user_wants_smoke_driven_fixes(user_text):
         return False
     part = user_message_part(user_text)
+    if _WEB_BROKEN_CUE.search(part) or user_form_control_repair_turn(user_text, workspace):
+        return False
     return bool(_LAYOUT_EDIT.search(part))
 
 
@@ -511,6 +565,15 @@ def user_web_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
     if user_smoke_fixup_turn(user_text):
         return False
     part = user_message_part(user_text)
+    if user_form_control_repair_turn(user_text, workspace):
+        return True
+    if (
+        workspace is not None
+        and (workspace.resolve() / "index.html").is_file()
+        and user_fix_intent(part)
+        and (_WEB_BROKEN_CUE.search(part) or _FUNCTIONAL_WEB_BREAK.search(part))
+    ):
+        return True
     if user_layout_edit_turn(user_text, workspace) and not _WEB_BROKEN_CUE.search(part):
         return False
     if _SMOKE_QA_EXPLICIT.search(part) or re.search(
