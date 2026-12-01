@@ -36,6 +36,7 @@ def tool_needs_confirmation(
     workspace: Path | None = None,
     permission=None,
     allowed_shell_commands: frozenset[str] | set[str] | None = None,
+    relax_shell_confirm: bool = False,
 ) -> tuple[bool, str, object | None]:
     """Return (needs_confirm, human-readable reason, optional PackageInstallRequest)."""
     try:
@@ -92,7 +93,8 @@ def tool_needs_confirmation(
         if len(cmd) > 400:
             return True, "Long shell command", None
         if (
-            config.SHELL_CONFIRM_EVERY
+            not relax_shell_confirm
+            and config.SHELL_CONFIRM_EVERY
             and permission is not None
             and can_run_shell(permission)
             and cmd

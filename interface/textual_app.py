@@ -19,6 +19,7 @@ from textual.containers import Container, Horizontal, Vertical, VerticalScroll
 from textual.message import Message
 from textual.screen import ModalScreen
 from textual.widgets import Button, Select, Static, TextArea
+from rich.markup import escape
 
 from interface.context_memory_meter import ContextMemoryMeter
 from interface.copyable_rich_log import CopyableRichLog
@@ -183,6 +184,11 @@ class PassiveCommandScreen(ModalScreen[None]):
     PassiveCommandScreen {
         align: center middle;
         background: rgba(0, 0, 0, 0.55);
+        overflow: hidden;
+    }
+    PassiveCommandScreen Horizontal {
+        height: auto;
+        min-height: 0;
     }
     #passive-cmd-dialog {
         width: 76;
@@ -240,8 +246,6 @@ class PassiveCommandScreen(ModalScreen[None]):
 
 
 _DIALOG_SHELL = """
-    height: auto;
-    max-height: 85%;
     width: 76;
     max-width: 88;
     min-width: 40;
@@ -250,6 +254,9 @@ _DIALOG_SHELL = """
     padding: 1 2 1 2;
     layout: vertical;
     align: left top;
+    height: auto;
+    min-height: 0;
+    max-height: 85%;
 """
 
 _MODAL_ACTION_ROW = """
@@ -287,10 +294,6 @@ _MODAL_ACTION_BTN = """
         border: solid #8b9dc3;
         color: #09090b;
     }
-
-    &.-muted:last-child {
-        margin-right: 0;
-    }
 """
 
 
@@ -301,6 +304,12 @@ class BusyPromptScreen(ModalScreen[str]):
     BusyPromptScreen {{
         align: center middle;
         background: rgba(0,0,0,0.6);
+        overflow: hidden;
+    }}
+    BusyPromptScreen Horizontal {{
+        height: auto;
+        min-height: 0;
+        width: auto;
     }}
     #busy-prompt-dialog {{
         {_DIALOG_SHELL}
@@ -323,6 +332,9 @@ class BusyPromptScreen(ModalScreen[str]):
     #busy-prompt-buttons Button {{
         {_MODAL_ACTION_BTN}
     }}
+    #busy-prompt-buttons #cancel {{
+        margin-right: 0;
+    }}
     """
 
     def __init__(self, preview: str, *, queue_enabled: bool) -> None:
@@ -331,7 +343,7 @@ class BusyPromptScreen(ModalScreen[str]):
         self._queue_enabled = queue_enabled
 
     def compose(self) -> ComposeResult:
-        with Vertical(id="busy-prompt-dialog"):
+        with Container(id="busy-prompt-dialog"):
             yield Static("[bold]mAgent is working[/]", id="busy-prompt-title")
             yield Static(
                 "Run this prompt now (stops the current task) or add it to the queue?",
@@ -356,68 +368,6 @@ class BusyPromptScreen(ModalScreen[str]):
         self.dismiss(bid)
 
 
-class ConfirmScreen(ModalScreen[bool]):
-    CSS = f"""
-    ConfirmScreen {{
-        align: center middle;
-        background: rgba(0,0,0,0.6);
-    }}
-    #confirm-dialog {{
-        {_DIALOG_SHELL}
-        height: auto;
-        max-height: 85%;
-        shrink: 0;
-    }}
-    #confirm-title {{
-        height: auto;
-        max-height: 6;
-        margin: 0 0 1 0;
-        text-wrap: wrap;
-        color: #e4e4e7;
-    }}
-    #confirm-body-scroll {{
-        height: 20;
-        max-height: 32;
-        min-height: 4;
-        margin: 0 0 1 0;
-    }}
-    #confirm-body {{
-        height: auto;
-        width: 100%;
-        text-wrap: wrap;
-        color: #d4d4d4;
-    }}
-    #confirm-buttons {{
-        {_MODAL_ACTION_ROW}
-        height: auto;
-        min-height: 3;
-        shrink: 0;
-    }}
-    #confirm-buttons Button {{
-        {_MODAL_ACTION_BTN}
-        height: 3;
-        min-height: 3;
-    }}
-    """
-
-    def __init__(self, title: str, body: str) -> None:
-        super().__init__()
-        self._title = title
-        self._body = body
-
-    def compose(self) -> ComposeResult:
-        with Vertical(id="confirm-dialog"):
-            yield Static(f"[bold]{self._title}[/]", id="confirm-title", markup=True)
-            with VerticalScroll(id="confirm-body-scroll"):
-                yield Static(self._body, id="confirm-body", markup=False)
-            with Horizontal(id="confirm-buttons"):
-                yield Button("Allow", id="allow", classes="-primary")
-                yield Button("Deny", id="deny", classes="-muted")
-
-    def on_button_pressed(self, event: Button.Pressed) -> None:
-        self.dismiss(event.button.id == "allow")
-
-
 class MAgentApp(App[None]):
     """Full-screen Textual UI — sidebar + chat (no Unicode box borders)."""
 
@@ -425,8 +375,9 @@ class MAgentApp(App[None]):
     Screen {
         background: #09090b;
     }
-    Horizontal {
+    #app-root {
         height: 100%;
+        width: 100%;
     }
     #sidebar {
         width: 40;
@@ -522,6 +473,36 @@ class MAgentApp(App[None]):
     #prompt-input:focus {
         border: none;
     }
+    #inline-confirm-bar {
+        display: none;
+        height: auto;
+        width: 100%;
+        padding: 0 2 1 2;
+        background: #18181b;
+        align: left middle;
+    }
+    #inline-confirm-bar.visible {
+        display: block;
+    }
+    #inline-confirm-hint {
+        width: 1fr;
+        height: auto;
+        color: #a1a1aa;
+        padding: 0 1 0 0;
+    }
+    #inline-confirm-bar Button {
+        height: 3;
+        min-height: 3;
+        min-width: 8;
+        margin: 0 0 0 1;
+        border: solid #52525b;
+        background: #3f3f46;
+        color: #e4e4e7;
+    }
+    #inline-confirm-bar Button.-primary {
+        background: #5c6f94;
+        border: solid #6b7fa8;
+    }
     """
 
     BINDINGS = [
@@ -536,6 +517,9 @@ class MAgentApp(App[None]):
         Binding("ctrl+alt+v", "attach_clipboard", "Attach screenshot", show=False),
         Binding("ctrl+shift+a", "copy_all_output", "Copy all output", show=True),
         Binding("f3", "toggle_sidebar", "Toggle sidebar", show=True),
+        Binding("y,a", "confirm_allow", "Allow", show=False),
+        Binding("n,d", "confirm_deny", "Deny", show=False),
+        Binding("shift+a", "confirm_allow_always", "Allow always", show=False),
     ]
 
     TITLE = "mAgent"
@@ -560,6 +544,8 @@ class MAgentApp(App[None]):
         self._ui = TextualAgentUI(self)
         self._confirm_event = threading.Event()
         self._confirm_result = False
+        self._confirm_allow_always = False
+        self._confirm_pending = False
         self._chat_plain = ""
         self._mode_select_guard = False
         self._agent_busy = False
@@ -575,7 +561,7 @@ class MAgentApp(App[None]):
         self._stream_preview_plain_len = 0
 
     def compose(self) -> ComposeResult:
-        with Horizontal():
+        with Horizontal(id="app-root"):
             with VerticalScroll(id="sidebar"):
                 yield Static("[#3b82f6]m[/][#fafafa]Agent[/]", id="sidebar-title", markup=True)
                 yield ContextMemoryMeter(id="context-memory-meter")
@@ -592,6 +578,19 @@ class MAgentApp(App[None]):
                         markup=True,
                         wrap=True,
                         auto_scroll=False,
+                    )
+                with Horizontal(id="inline-confirm-bar"):
+                    yield Static(
+                        "Allow this action?",
+                        id="inline-confirm-hint",
+                        markup=False,
+                    )
+                    yield Button("Allow", id="confirm-allow", classes="-primary")
+                    yield Button("Deny", id="confirm-deny", classes="-muted")
+                    yield Button(
+                        "Allow always",
+                        id="confirm-allow-always",
+                        classes="-primary",
                     )
                 with Horizontal(id="prompt-wrap"):
                     yield PromptTextArea(
@@ -853,28 +852,100 @@ class MAgentApp(App[None]):
         self.write_log(f"\n[{ERROR}]Screenshot attach failed[/] [{FG_MUTED}]{hint}[/]\n")
         self.notify(hint[:200], title="Screenshot", severity="warning", timeout=8)
 
-    def _present_confirm(self, title: str, body: str) -> None:
-        def _done(value: bool | None) -> None:
-            self._confirm_result = bool(value)
-            self._confirm_event.set()
+    def _show_inline_confirm(
+        self, title: str, body: str, *, allow_always: bool
+    ) -> None:
+        from interface.chat_palette import WARN, log_section_break
 
-        self.push_screen(ConfirmScreen(title, body), _done)
+        self.write_log(
+            f"{log_section_break()}"
+            f"[bold {WARN}]{escape(title)}[/]\n"
+            f"[{FG_MUTED}]{escape(body)}[/]\n"
+        )
+        bar = self.query_one("#inline-confirm-bar", Horizontal)
+        bar.set_class(allow_always, "allow-always")
+        bar.add_class("visible")
+        always_btn = self.query_one("#confirm-allow-always", Button)
+        always_btn.display = allow_always
+        always_btn.disabled = not allow_always
+        hint = self.query_one("#inline-confirm-hint", Static)
+        extra = " · Allow always = FULL for this session" if allow_always else ""
+        hint.update(f"{title}{extra} — click or Y / N")
+        self._confirm_pending = True
+        self.query_one("#confirm-allow", Button).focus()
 
-    def ask_confirm(self, title: str, body: str) -> bool:
+    def _hide_inline_confirm(self) -> None:
+        bar = self.query_one("#inline-confirm-bar", Horizontal)
+        bar.remove_class("visible")
+        bar.remove_class("allow-always")
+        self._confirm_pending = False
+        self.query_one("#prompt-input", PromptTextArea).focus()
+
+    def _resolve_inline_confirm(self, allowed: bool, allow_always: bool = False) -> None:
+        if not self._confirm_pending:
+            return
+        self._confirm_result = allowed
+        self._confirm_allow_always = allow_always and allowed
+        self._hide_inline_confirm()
+        self._confirm_event.set()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        bid = event.button.id or ""
+        if bid == "confirm-allow":
+            self._resolve_inline_confirm(True, False)
+            event.stop()
+        elif bid == "confirm-deny":
+            self._resolve_inline_confirm(False, False)
+            event.stop()
+        elif bid == "confirm-allow-always":
+            self._resolve_inline_confirm(True, True)
+            event.stop()
+
+    def action_confirm_allow(self) -> None:
+        if self._confirm_pending:
+            self._resolve_inline_confirm(True, False)
+
+    def action_confirm_deny(self) -> None:
+        if self._confirm_pending:
+            self._resolve_inline_confirm(False, False)
+
+    def action_confirm_allow_always(self) -> None:
+        if self._confirm_pending:
+            bar = self.query_one("#inline-confirm-bar", Horizontal)
+            if "allow-always" in bar.classes:
+                self._resolve_inline_confirm(True, True)
+
+    def ask_confirm(self, title: str, body: str, *, allow_always: bool = False) -> bool:
         self._confirm_event.clear()
         self._confirm_result = False
+        self._confirm_allow_always = False
         main_tid = getattr(self, "_thread_id", None)
         on_app_thread = main_tid is not None and threading.get_ident() == main_tid
         try:
             if on_app_thread:
-                self._present_confirm(title, body)
+                self._show_inline_confirm(title, body, allow_always=allow_always)
             else:
-                self.call_from_thread(self._present_confirm, title, body)
+                self.call_from_thread(
+                    self._show_inline_confirm, title, body, allow_always=allow_always
+                )
         except Exception as exc:
-            self.write_log(f"[{ERROR}]Confirm failed ({exc}) — denied.[/]\n")
+            detail = str(exc).strip() or exc.__class__.__name__
+            self.write_log(f"[{ERROR}]Confirm UI failed ({detail}) — denied.[/]\n")
             return False
         if not self._confirm_event.wait(timeout=300):
+            self.call_from_thread(self._hide_inline_confirm)
             return False
+        if self._confirm_result and self._confirm_allow_always:
+            self.session.full_shell_auto_allow = True
+            self.permission = PermissionMode.FULL
+            self.session.permission = PermissionMode.FULL
+            self._refresh_chrome()
+            self.write_log(
+                f"[{SUCCESS}]Allow always[/] [{FG_DIM}]— FULL access for this session "
+                f"(shell prompts skipped unless risky).[/]\n"
+            )
+        elif not self._confirm_result:
+            self.write_log(f"[{FG_DIM}]Denied.[/]\n")
         return self._confirm_result
 
     def action_clear_log(self) -> None:
@@ -1035,6 +1106,11 @@ class MAgentApp(App[None]):
             return
         if line.lower() in ("/exit", "/quit"):
             self.action_quit()
+            return
+        if self._confirm_pending:
+            self.write_log(
+                f"[{WARN}]Pending approval[/] [{FG_DIM}]— use Allow / Deny above (Y / N).[/]\n"
+            )
             return
 
         if self._agent_busy:

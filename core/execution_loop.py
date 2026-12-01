@@ -286,6 +286,8 @@ class AgentSession:
     permission_stash: PermissionMode | None = None
     pending_images: list[Path] = field(default_factory=list)
     allowed_shell_commands: set[str] = field(default_factory=set)
+    # User chose "Allow always" on a FULL-shell prompt — skip further shell confirms this session.
+    full_shell_auto_allow: bool = False
     messages: list[dict[str, Any]] = field(default_factory=list)
     session_record: SessionRecord | None = None
     token_totals: SessionTokenTotals = field(default_factory=SessionTokenTotals)
@@ -715,6 +717,7 @@ class AgentSession:
             iteration = 0
             iter_limit = max_iters
             cap_smoke_ran = False
+            syntax_cap_bonus_applied = False
             while True:
                 if iteration >= iter_limit:
                     if successful_edits > 0 and not cap_smoke_ran:
@@ -778,11 +781,28 @@ class AgentSession:
                         if not gate_cap.passed:
                             from tools.verification import syntax_gate_nudge_message
 
+                            bonus = config.SYNTAX_STEP_BONUS_ITERATIONS
+                            if (
+                                bonus > 0
+                                and not syntax_cap_bonus_applied
+                                and successful_edits > 0
+                            ):
+                                syntax_cap_bonus_applied = True
+                                iter_limit += bonus
+                                nudge = syntax_gate_nudge_message(gate_cap)
+                                push_guidance(self.messages, nudge)
+                                self.trim_messages(ui)
+                                ui.activity_note(
+                                    f"Syntax still failing at step cap — up to {bonus} extra "
+                                    f"tool steps ({iteration}/{iter_limit}) to fix errors."
+                                )
+                                continue
                             err = (
                                 f"Turn hit the {iter_limit}-step limit with edits on disk, "
                                 "but syntax checks still fail. "
                             )
                             err += syntax_gate_nudge_message(gate_cap)[:900]
+                            self._trace_turn_err = err[:500]
                             self.persist(last_user_preview=user_text)
                             return AgentRunResult(
                                 False,
@@ -1136,6 +1156,7 @@ class AgentSession:
                             workspace=self.workspace,
                             permission=ctx.permission,
                             allowed_shell_commands=self.allowed_shell_commands,
+                            relax_shell_confirm=self.full_shell_auto_allow,
                         )
                         if needs:
                             if pkg_req is not None and hasattr(ui, "confirm_package_install"):
@@ -1486,6 +1507,30 @@ class AgentSession:
                                     verify_only_steps_since_edit = 0
                                     sc = result.get("syntax_check") or {}
                                     syntax_still_bad = sc.get("valid") is False
+                                    if web_repair_turn:
+                                        suf = Path(rel_path.strip()).suffix.lower()
+                                        if suf in (
+                                            ".js",
+                                            ".mjs",
+                                            ".cjs",
+                                            ".html",
+                                            ".htm",
+                                            ".css",
+                                            ".scss",
+                                        ):
+                                            if syntax_still_bad:
+                                                batch_guidance.queue(
+                                                    f"Edit on {rel_path.strip()} left syntax "
+                                                    "errors — read_file with line_numbers, "
+                                                    "fix with edit_file/replace_lines, then "
+                                                    "validate_syntax before more edits."
+                                                )
+                                            else:
+                                                batch_guidance.queue(
+                                                    f"Web repair: call validate_syntax on "
+                                                    f"{rel_path.strip()} before more edits or "
+                                                    "claiming done."
+                                                )
                                     if (
                                         (
                                             minimal_edit_turn

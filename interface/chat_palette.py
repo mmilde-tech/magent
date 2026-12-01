@@ -40,3 +40,12 @@ def dim(text: str) -> str:
 
 def timestamp(ts: str) -> str:
     return f"[{FG_DIM}]{ts}[/]"
+
+
+# Subtle section break (Textual log) — low contrast, no extra blank lines.
+LOG_SECTION_RULE = "[#3f3f46]────────────────────────[/]"
+
+
+def log_section_break() -> str:
+    """One dim line; caller's prior chunk should already end with \\n."""
+    return f"{LOG_SECTION_RULE}\n"

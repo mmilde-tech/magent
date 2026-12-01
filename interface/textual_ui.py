@@ -31,6 +31,7 @@ from interface.chat_palette import (
     LABEL_TOOL,
     LABEL_USER,
     SUCCESS,
+    log_section_break,
     timestamp,
 )
 from security.package_install import PackageInstallRequest, format_package_install_prompt
@@ -54,6 +55,18 @@ class TextualAgentUI:
         self._context_tokens_est = 0
         self._last_progress: StreamProgress | None = None
         self._stream_preview_ts: str | None = None
+        self._log_section: str | None = None
+
+    def _enter_log_section(self, name: str) -> None:
+        """Start a visual block in the chat log (one thin rule between sections)."""
+        if self._log_section == name:
+            return
+        if self._log_section is not None:
+            self._write(log_section_break())
+        self._log_section = name
+
+    def _reset_log_sections(self) -> None:
+        self._log_section = None
 
     def _call_ui(self, callback, *args, **kwargs) -> None:
         """Thread-safe UI update; no-op after Textual app has exited."""
@@ -75,16 +88,20 @@ class TextualAgentUI:
         pass  # Textual layout shows status in sidebar
 
     def user_input_echo(self, text: str) -> None:
-        self._write(f"\n[bold {LABEL_USER}]You[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
+        self._enter_log_section("user")
+        self._write(f"[bold {LABEL_USER}]You[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
 
     def assistant_message(self, text: str) -> None:
-        self._write(f"\n[bold]{DISPLAY_MARKUP}[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
+        self._enter_log_section("agent")
+        self._write(f"[bold]{DISPLAY_MARKUP}[/]\n[{FG_MUTED}]{escape(text)}[/]\n")
 
     def status(self, message: str) -> None:
+        self._enter_log_section("activity")
         ts = datetime.now().strftime("%H:%M:%S")
-        self._write(f"{timestamp(ts)} [{FG_DIM}]{escape(message)}[/]")
+        self._write(f"{timestamp(ts)} [{FG_DIM}]{escape(message)}[/]\n")
 
     def begin_turn_activity(self) -> None:
+        self._reset_log_sections()
         self._call_ui(self.app.begin_turn_status)
 
     def end_turn_activity(self) -> None:
@@ -311,6 +328,7 @@ class TextualAgentUI:
         self._call_ui(self.app.append_step_timeline, event, label)
 
     def _activity_line(self, message: str) -> None:
+        self._enter_log_section("activity")
         ts = datetime.now().strftime("%H:%M:%S")
         self._call_ui(
             self.app.append_activity_log,
@@ -322,22 +340,24 @@ class TextualAgentUI:
         pass
 
     def tool_call(self, name: str, args: str) -> None:
+        self._enter_log_section("tool")
         try:
             pretty = json.dumps(json.loads(args), indent=2, ensure_ascii=False)
         except json.JSONDecodeError:
             pretty = args
         self._write(
-            f"\n[bold {LABEL_TOOL}]▸ {escape(name)}[/]\n[{FG_DIM}]{escape(pretty)}[/]"
+            f"[bold {LABEL_TOOL}]▸ {escape(name)}[/]\n[{FG_DIM}]{escape(pretty)}[/]\n"
         )
 
     def tool_result(self, name: str, result: dict) -> None:
+        self._enter_log_section("tool")
         ok = result.get("success", False)
         mark = "✓" if ok else "✗"
         preview = json.dumps(result, indent=2, ensure_ascii=False)
         if len(preview) > 900:
             preview = preview[:900] + "…"
         color = SUCCESS if ok else ERROR
-        self._write(f"[{color}]{mark} {escape(name)}[/]\n[{FG_DIM}]{escape(preview)}[/]")
+        self._write(f"[{color}]{mark} {escape(name)}[/]\n[{FG_DIM}]{escape(preview)}[/]\n")
         if name == "run_terminal" and not ok:
             hint = result.get("hint") or result.get("error")
             if isinstance(hint, str) and hint.strip():
@@ -411,7 +431,8 @@ class TextualAgentUI:
             path_crosscheck=path_crosscheck,
             explore_read_turn=explore_read_turn,
         )
-        self._write(f"\n[bold {SUCCESS}]Completion[/]\n[{FG_MUTED}]{escape(block)}[/]\n")
+        self._enter_log_section("completion")
+        self._write(f"[bold {SUCCESS}]Completion[/]\n[{FG_MUTED}]{escape(block)}[/]\n")
 
     def stream_token(self, token: str) -> None:
         self._write(escape(token))
@@ -420,20 +441,25 @@ class TextualAgentUI:
         self._write("\n")
 
     def confirm_action(self, reason: str) -> bool:
-        return self.app.ask_confirm("Confirm", reason)
+        self._enter_log_section("activity")
+        return self.app.ask_confirm("Confirm", reason, allow_always=False)
 
     def confirm_full_shell(self, reason: str) -> bool:
-        self._write(f"\n[{ACCENT}]Waiting for your choice[/] [{FG_DIM}](Allow / Deny dialog)[/]\n")
-        return self.app.ask_confirm("FULL access", reason)
+        if self.app.session.full_shell_auto_allow:
+            return True
+        self._enter_log_section("activity")
+        return self.app.ask_confirm("FULL access", reason, allow_always=True)
 
     def confirm_package_install(self, req: PackageInstallRequest, reason: str) -> bool:
         body = reason or format_package_install_prompt(req)
         if req.global_install:
             body += "\n\n⚠ GLOBAL / user-site install"
-        return self.app.ask_confirm("Package install", body)
+        self._enter_log_section("activity")
+        return self.app.ask_confirm("Package install", body, allow_always=False)
 
     def error(self, message: str) -> None:
-        self._write(f"\n[bold {ERROR}]Error[/] [{FG_MUTED}]{escape(message)}[/]\n")
+        self._enter_log_section("error")
+        self._write(f"[bold {ERROR}]Error[/] [{FG_MUTED}]{escape(message)}[/]\n")
 
     def models_table(self, llms, current: str | None) -> None:
         lines = []
@@ -476,8 +502,9 @@ class TextualAgentUI:
         removed = int(info.get("lines_removed", 0))
         body, truncated = truncate_unified_diff(raw, MAX_EDIT_DIFF_LINES, path=path)
         note = " [dim](truncated — use /diff)[/]" if truncated else ""
+        self._enter_log_section("tool")
         header = (
-            f"\n[bold {LABEL_TOOL}]{escape(path)}[/] "
+            f"[bold {LABEL_TOOL}]{escape(path)}[/] "
             f"[{SUCCESS}]+{added}[/] [{ERROR}]-{removed}[/]{note}\n"
         )
         self._write(header + format_diff_markup(body) + "\n")
