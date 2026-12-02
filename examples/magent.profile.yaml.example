@@ -1,0 +1,21 @@
+# Copy to <workspace>/.local-agent/magent.profile.yaml
+# Environment variables MAGENT_* always override these values.
+
+mcp:
+  enabled: false
+  confirm: true
+
+repo_map:
+  enabled: true
+  max_files: 12
+  max_chars: 5500
+
+git:
+  auto_snapshot: false
+
+gates:
+  baseline: true
+
+harness:
+  simple_modes: true
+  compact_prompt: true

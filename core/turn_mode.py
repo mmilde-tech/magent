@@ -182,7 +182,17 @@ def turn_activity_note(
     *,
     ask_mode: bool,
     file_scope_summary: str = "",
+    max_iterations: int | None = None,
 ) -> str | None:
+    if config.HARNESS_SIMPLE_MODES:
+        from core.harness_mode import derive_harness_mode, harness_activity_note
+
+        mode = derive_harness_mode(state, ask_mode=ask_mode)
+        budget = max_iterations if max_iterations is not None else max_iterations_for_mode(state)
+        note = harness_activity_note(mode, max_iterations=budget)
+        if state.file_scope_turn and file_scope_summary:
+            return f"{note} · {file_scope_summary}"
+        return note
     for hint in TURN_MODE_HINTS:
         if not hint.matches(state, ask_mode):
             continue
@@ -205,7 +215,11 @@ def include_web_smoke_tools(
     )
 
 
-def max_iterations_for_mode(state: TurnModeState) -> int:
+def max_iterations_for_mode(state: TurnModeState, *, ask_mode: bool = False) -> int:
+    if config.HARNESS_SIMPLE_MODES:
+        from core.harness_mode import max_iterations_harness
+
+        return max_iterations_harness(state, ask_mode=ask_mode)
     if state.smoke_fixup_turn:
         return config.MAX_SMOKE_FIX_ITERATIONS
     if state.web_repair_turn:
@@ -235,9 +249,12 @@ class TurnModeReport:
     smoke_driven_fixes: bool
     max_iterations: int
     flags: dict[str, bool]
+    harness_mode: str = "edit"
 
     def status_lines(self) -> list[str]:
         lines = [f"Turn mode: {self.primary_mode}"]
+        if config.HARNESS_SIMPLE_MODES:
+            lines.append(f"  Harness: {self.harness_mode.upper()}")
         if self.activity_note:
             lines.append(f"  {self.activity_note}")
         lines.append(
@@ -254,15 +271,22 @@ def build_turn_mode_report(
     ask_mode: bool,
     file_scope_summary: str = "",
 ) -> TurnModeReport:
+    max_it = max_iterations_for_mode(state, ask_mode=ask_mode)
+    from core.harness_mode import derive_harness_mode
+
     return TurnModeReport(
         primary_mode=primary_mode_key(state, ask_mode=ask_mode),
         activity_note=turn_activity_note(
-            state, ask_mode=ask_mode, file_scope_summary=file_scope_summary
+            state,
+            ask_mode=ask_mode,
+            file_scope_summary=file_scope_summary,
+            max_iterations=max_it,
         ),
         include_web_smoke_tools=include_web_smoke_tools(user_text, state),
         smoke_driven_fixes=user_wants_smoke_driven_fixes(user_text),
-        max_iterations=max_iterations_for_mode(state),
+        max_iterations=max_it,
         flags=state.as_dict(),
+        harness_mode=derive_harness_mode(state, ask_mode=ask_mode),
     )
 
 
@@ -286,4 +310,8 @@ def eval_expectation_errors(
         got = report.flags.get(flag)
         if got != want:
             errors.append(f"flags.{flag}: got {got!r}, want {want!r}")
+    if "harness_mode" in expect and report.harness_mode != expect["harness_mode"]:
+        errors.append(
+            f"harness_mode: got {report.harness_mode!r}, want {expect['harness_mode']!r}"
+        )
     return errors

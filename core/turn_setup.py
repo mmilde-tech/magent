@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import config
 from config import PermissionMode
 from core import lmstudio
 from core.conversation import (
@@ -167,6 +168,22 @@ def build_user_message_content(
             user_content = user_content.rstrip() + fs_suf
     elif state.read_only_turn and not ask_mode and isinstance(user_content, str):
         user_content = augment_user_text_for_read_turn(user_content)
+    elif (
+        isinstance(user_content, str)
+        and not ask_mode
+        and not state.read_only_turn
+        and not state.vision_qa_turn
+        and config.HARNESS_SIMPLE_MODES
+    ):
+        from core.harness_turn import harness_edit_turn_suffix
+
+        hs = harness_edit_turn_suffix(user_text, state)
+        if hs and hs not in user_content:
+            user_content = user_content.rstrip() + hs
+        if state.scoped_edit_turn and not state.web_repair_turn:
+            scope = turn_scope_user_suffix(user_text, workspace)
+            if scope and scope.strip() not in user_content:
+                user_content = user_content.rstrip() + scope
     elif state.web_repair_turn and isinstance(user_content, str):
         suffix = web_repair_user_suffix(user_content)
         if suffix:
@@ -191,6 +208,15 @@ def build_user_message_content(
         ext = extend_existing_suffix(user_text, workspace)
         if ext and ext not in user_content:
             user_content = user_content.rstrip() + ext
+        from core.fix_plan_turn import fix_plan_turn_suffix
+        from core.repo_map_turn import repo_map_turn_suffix
+
+        fp_suf = fix_plan_turn_suffix(user_text, ask_mode=ask_mode)
+        if fp_suf and fp_suf not in user_content:
+            user_content = user_content.rstrip() + fp_suf
+        rm_suf = repo_map_turn_suffix(workspace, user_text, ask_mode=ask_mode)
+        if rm_suf and rm_suf not in user_content:
+            user_content = user_content.rstrip() + rm_suf
     return user_content
 
 
@@ -207,6 +233,11 @@ def setup_turn(
     ui: AgentUI,
     trim_messages_cb: Any,
 ) -> TurnSetupResult:
+    from core.agent_profile import apply_agent_profile
+
+    profile_note = apply_agent_profile(workspace)
+    if profile_note and "applied" in profile_note.lower():
+        ui.activity_note(profile_note)
     user_text, image_paths = resolve_inline_images(workspace, user_text, image_paths, ui)
     model_id, model_error = ensure_agent_model(model_id, ui)
     user_text, image_paths, use_vision, vision_bridged = apply_vision_bridge_if_needed(
@@ -236,6 +267,7 @@ def setup_turn(
         else openai_tool_schemas(
             ask_only=modes.read_only_turn,
             include_web_smoke=smoke_tools,
+            workspace=workspace,
         )
     )
     # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.

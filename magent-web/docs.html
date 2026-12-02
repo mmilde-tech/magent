@@ -4,11 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>mAgent — short documentation</title>
-  <meta name="description" content="Short protocol for mAgent: kit install, llama-server, launch, modes, and trust gates.">
+  <meta name="description" content="Short protocol for mAgent: privacy-first local agent, kit install, model audit, trust gates, shell safety.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -35,9 +35,9 @@
       <p class="kicker">Protocol</p>
       <h1>Short documentation</h1>
       <p class="lead">
-        mAgent is a fully local coding agent: Qwen Coder on llama-server, optional VLM,
-        workspace tools, and trust gates. This page is the working subset.
-        The repo holds the long form.
+        mAgent is a <strong>privacy-first</strong> local coding agent: Qwen3 Coder on loopback llama-server,
+        optional VLM, model trust checks, workspace tools, and trust gates.
+        This page is the working subset. The repo holds the long form.
       </p>
 
       <section class="doc-block">
@@ -70,6 +70,17 @@ cd magent
         <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd C:\projects\my-site&#10;magent">copy</button>cd C:\projects\my-site
 magent</pre>
         <p>Stay in the project directory — that path is the workspace. Optional: <code>magent -w "C:\path\to\project"</code> from elsewhere. <code>--classic</code> for the inline UI. <code>--resume ID</code> to restore a session.</p>
+        <table class="commands">
+          <thead>
+            <tr><th>You run</th><th>Workspace (files the agent edits)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>cd C:\projects\my-site</code> → <code>magent</code></td><td><code>C:\projects\my-site</code></td></tr>
+            <tr><td><code>cd E:\work\magent</code> → <code>magent</code></td><td>The mAgent install (usually wrong for app work)</td></tr>
+            <tr><td><code>magent -w E:\work\my-site</code></td><td>Path you pass</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Confirm with <code>/workspace</code> or <code>/status</code>. Chat sessions and file-edit backups live under <code>magent/.local-agent/</code> (override with <code>MAGENT_STATE_DIR</code>). Project memory scans stay under <code>&lt;workspace&gt;/.local-agent/</code>.</p>
       </section>
 
       <section class="doc-block">
@@ -82,15 +93,78 @@ magent</pre>
             <tr><td>/plan</td><td>Outline. No tools.</td></tr>
             <tr><td>/ask</td><td>Read-only exploration.</td></tr>
             <tr><td>/act</td><td>Edit, patch, shell (FULL permission).</td></tr>
-            <tr><td>/status</td><td>Model, vision, gates, toolchain.</td></tr>
+            <tr><td>/workspace · /status</td><td>Active folder; model, vision bridge, gates, toolchain.</td></tr>
+            <tr><td>/doctor · /server · /serverlog</td><td>Coder :8080 online/offline; model trust summary; restart without quit; tail llama logs (<code>vision</code> for :8081).</td></tr>
+            <tr><td>/model · /model sync · /model audit</td><td>Switch coder alias; <code>audit</code> = GGUF trust check (<code>quick</code> skips SHA256).</td></tr>
             <tr><td>/attach · F2 · Ctrl+Shift+V</td><td>Screenshot. Quoted <code>"C:\…\shot.png"</code> in the task also works.</td></tr>
-            <tr><td>/undo</td><td>Revert the last turn’s writes.</td></tr>
-            <tr><td>/settings</td><td>Toggle gates and smoke. Saved under <code>.local-agent/</code>.</td></tr>
+            <tr><td>/smoke</td><td>Playwright smoke — load, JS errors, DOM, contrast (gradient NOTE vs FAIL).</td></tr>
+            <tr><td>/undo · /rollback path</td><td>Revert the last turn’s writes, or one file from backup.</td></tr>
+            <tr><td>/settings · /verbose</td><td>Toggle gates and smoke; log streaming detail (<code>stream_verbose</code>, on by default). Saved in <code>magent/.local-agent/ui_settings.json</code>.</td></tr>
             <tr><td>/diff path</td><td>Unified diff anytime.</td></tr>
-            <tr><td>Ctrl+Shift+Q</td><td>Quit. Ctrl+Q is often captured by VS Code / Cursor.</td></tr>
+            <tr><td>/clear</td><td>Hard reset chat context (mechanical + summarized history).</td></tr>
+            <tr><td>/resume ID</td><td>Continue a saved session (id from <code>/sessions</code> or sidebar).</td></tr>
+            <tr><td>F3</td><td>Toggle sidebar.</td></tr>
+            <tr><td>Ctrl+Shift+A</td><td>Copy full activity log.</td></tr>
+            <tr><td>Ctrl+Shift+Q · /exit</td><td>Quit. Ctrl+Q is often captured by VS Code / Cursor.</td></tr>
             <tr><td>End</td><td>Resume following the log after you scroll up.</td></tr>
           </tbody>
         </table>
+      </section>
+
+      <section class="doc-block">
+        <h2>Privacy &amp; security, in one paragraph</h2>
+        <p>
+          The agent loop does not use a cloud API: coder (and optional VLM) on <code>127.0.0.1</code>.
+          Run <code>/model audit</code> after downloading a GGUF (metadata, chat template, optional SHA256).
+          Tools refuse to read <code>.env</code>. In FULL permission, shell commands prompt Allow/Deny;
+          an <strong>exfil guard</strong> blocks or warns on curl/wget combined with secrets — deny unless you wrote the command.
+          See <code>SHELL_SAFETY.md</code> and <code>TRUST_AND_VERIFICATION.md</code> in the repo.
+        </p>
+      </section>
+
+      <section class="doc-block">
+        <h2>Harness &amp; editing (default setup)</h2>
+        <p>
+          Fix turns use a simpler <strong>EDIT</strong> vs <strong>EXPLORE</strong> harness
+          (<code>MAGENT_HARNESS_SIMPLE_MODES=1</code>): one edit step budget
+          (<code>MAGENT_MAX_HARNESS_EDIT_ITERATIONS</code>, default 28), read/explore uses the read budget.
+          The system prompt is compact by default (<code>MAGENT_COMPACT_SYSTEM_PROMPT=1</code>); load skills for web specifics.
+        </p>
+        <ul>
+          <li><code>repo_map</code> — ranked files/symbols (auto on fix turns; <code>MAGENT_REPO_MAP_AUTO</code>).</li>
+          <li><code>report_issues</code> — structured fix plan (one issue at a time).</li>
+          <li><code>read_block</code> / <code>replace_block</code> — symbol-scoped reads and rewrites.</li>
+          <li>Transactional edits — syntax regression can revert the file; gate <strong>baseline</strong> ignores pre-existing smoke/syntax noise.</li>
+          <li>Optional <code>MAGENT_GIT_AUTO_SNAPSHOT=1</code> — commit touched files after a successful turn.</li>
+        </ul>
+        <p class="note">Roadmap and comparator notes: <code>docs/NEXT_IMPROVEMENT_PLAN.md</code> in the repo.</p>
+      </section>
+
+      <section class="doc-block">
+        <h2>Optional MCP</h2>
+        <p>
+          Off by default. Set <code>MAGENT_MCP=1</code> and add <code>.local-agent/mcp.json</code> (stdio servers, Cline-compatible).
+          Tools appear as <code>mcp__server__tool</code>; use <code>mcp_status</code> in ACT mode.
+          Confirm dialogs unless listed in server <code>autoApprove</code>. Not available in ASK.
+          Full detail: <code>docs/MCP.md</code>.
+        </p>
+      </section>
+
+      <section class="doc-block">
+        <h2>Workspace profile</h2>
+        <p>
+          Optional <code>&lt;workspace&gt;/.local-agent/magent.profile.yaml</code> — toggle MCP, repo_map sizes, gate baseline, harness flags.
+          Environment variables <code>MAGENT_*</code> always override the file. Example: <code>examples/magent.profile.yaml.example</code>.
+        </p>
+      </section>
+
+      <section class="doc-block">
+        <h2>Measuring edit quality</h2>
+        <p>
+          Maintainers: <code>python scripts/run_edit_evals.py --plumbing-only</code> (fast).
+          With llama-server up: <code>--live --runs 3 --write-baseline</code> — see <code>docs/EDIT_EVAL_LIVE.md</code>.
+          In chat: <code>/edit-evals</code> on the workspace. User projects: “verify my edits” triggers plumbing checks when enabled.
+        </p>
       </section>
 
       <section class="doc-block">
@@ -100,7 +174,14 @@ magent</pre>
           Syntax must pass. A page task must deliver <code>index.html</code>, not only assets.
           A “fixed it” message without a write is blocked. Optional Playwright smoke
           and <code>tsc --noEmit</code> run when the project warrants them.
+          When <code>.local-agent/runtime-verify.yaml</code> exists in the project, behavioral checks
+          (clicks, computed styles) can run at turn end — syntax OK but preview broken is caught there.
           Subjective vision notes are advisory. The disk is the source of truth.
+        </p>
+        <p>
+          Long sessions: old tool output is trimmed; near the context limit mAgent can summarize older turns
+          (status may show <strong>Context compacted</strong>). Use <code>/clear</code> between unrelated tasks;
+          <code>MAGENT_LLM_CONTEXT_COMPACT=0</code> disables LLM compaction (mechanical trim still applies).
         </p>
       </section>
 
@@ -114,6 +195,21 @@ magent</pre>
       </section>
 
       <section class="doc-block">
+        <h2>When something breaks</h2>
+        <table class="commands">
+          <thead>
+            <tr><th>Symptom</th><th>Try</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Connection error / stream dies</td><td><code>/doctor</code> → if offline, <code>/server</code> → wait for online → resend.</td></tr>
+            <tr><td>Red <code>run_terminal</code> after Allow</td><td>Command ran but failed (PowerShell syntax, missing tools). See SHELL_SAFETY in the repo.</td></tr>
+            <tr><td><strong>EXFIL RISK</strong> shell dialog</td><td>Network + secrets pattern — Deny unless intentional. Exfil guard (<code>MAGENT_SHELL_EXFIL_GUARD</code>).</td></tr>
+            <tr><td>Smoke passes, UI still wrong</td><td>Add <code>runtime-verify.yaml</code> or use <code>verify_runtime</code> — RUNTIME_VERIFY.md.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="doc-block">
         <h2>Long form in the repo</h2>
         <p class="doc-links" style="margin-top:0">
           <a href="https://github.com/mmilde-tech/magent">GitHub</a>
@@ -122,7 +218,12 @@ magent</pre>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MAGENT_KIT.md">MAGENT_KIT</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/LLAMA_SERVER.md">LLAMA_SERVER</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/TRUST_AND_VERIFICATION.md">TRUST_AND_VERIFICATION</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/SHELL_SAFETY.md">SHELL_SAFETY</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/RELIABLE_STATIC_WEB.md">RELIABLE_STATIC_WEB</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MCP.md">MCP</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/EDIT_EVAL_LIVE.md">EDIT_EVAL_LIVE</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/EVALS.md">EVALS</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/NEXT_IMPROVEMENT_PLAN.md">Improvement plan</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/SETUP_GUIDE.html">SETUP_GUIDE.html</a>
         </p>
       </section>
@@ -140,5 +241,6 @@ magent</pre>
     </footer>
   </div>
   <script src="js/site.js"></script>
+  <script src="js/fluid.js" defer></script>
 </body>
 </html>

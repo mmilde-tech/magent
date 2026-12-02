@@ -61,12 +61,15 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 
 ## Next (planned)
 
+See **[NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md)** (borrow from Aider/Cline/OpenHands).
+
 | Tier | Focus |
 |------|--------|
-| **0** | Classic UI crash, pytest CI, resume/read-only (vision-required default: off) |
-| **1** | Syntax false positives, 8k context sizing, think-strip, git_commit safety |
-| **2** | Complete |
-| **3** | Complete (incl. `intent_signals` i18n gates); optional: persist `/undo` across resume |
+| **1a** | `repo_map` tool + auto-inject; fix-plan turn suffix; optional `MAGENT_GIT_AUTO_SNAPSHOT` |
+| **1b** | Live edit-repair baselines (`--live --write-baseline`) |
+| **2** | MCP stdio client + profile YAML — [MCP.md](MCP.md) |
+| **3** | Harness EDIT/EXPLORE + compact prompt — shipped (`MAGENT_HARNESS_SIMPLE_MODES`) |
+| **3b** | Live edit-repair baseline after Phase 3 |
 
 ## Later (deferred on purpose)
 

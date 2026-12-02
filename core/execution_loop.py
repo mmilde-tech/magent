@@ -496,6 +496,20 @@ class AgentSession:
                 iterations=iteration,
                 error="Automatic post-edit verification failed — fix syntax or harness checks.",
             )
+        from core.git_snapshot import maybe_git_snapshot_after_turn
+
+        snap_note = maybe_git_snapshot_after_turn(
+            self.workspace,
+            touched_paths,
+            permission=self.permission,
+            user_preview=user_text[:200],
+        )
+        if snap_note:
+            assistant_text = (
+                f"{assistant_text.rstrip()}\n\n{snap_note}"
+                if assistant_text.strip()
+                else snap_note
+            )
         explore = self.ask_mode or user_explore_read_intent(user_text)
         cross = assistant_disk_path_crosscheck(
             assistant_text,
@@ -808,6 +822,8 @@ class AgentSession:
                             counters=web_smoke_gate_ct,
                             turn_trust=turn_trust,
                             ui=ui,
+                            turn_baseline=turn_baseline,
+                            pre_existing_issues=pre_existing_gate_issues,
                         )
                         if ws_cap.action == "retry":
                             bonus = config.WEB_SMOKE_STEP_BONUS_ITERATIONS
@@ -1534,6 +1550,20 @@ class AgentSession:
                                     hint = fix_plan_state.focus_nudge()
                                     if hint:
                                         batch_guidance.queue(hint)
+                                    if config.HARNESS_SIMPLE_MODES:
+                                        from core.harness_mode import (
+                                            max_iterations_with_fix_plan,
+                                        )
+
+                                        bumped = max_iterations_with_fix_plan(
+                                            iter_limit, fix_plan_state
+                                        )
+                                        if bumped > iter_limit:
+                                            iter_limit = bumped
+                                            ui.activity_note(
+                                                f"Fix plan: step budget → {iter_limit} "
+                                                f"({len(fix_plan_state.open_issues())} open issue(s))."
+                                            )
                             if name in ("read_file", "read_block") and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
                                 from core.context_pins import register_pin, tool_result_path
@@ -1697,7 +1727,10 @@ class AgentSession:
                                     verify_only_steps_since_edit = 0
                                     sc = result.get("syntax_check") or {}
                                     syntax_still_bad = sc.get("valid") is False
-                                    if web_repair_turn:
+                                    if web_repair_turn and not (
+                                        config.HARNESS_QUIET_NUDGES
+                                        and config.HARNESS_SIMPLE_MODES
+                                    ):
                                         suf = Path(rel_path.strip()).suffix.lower()
                                         if suf in (
                                             ".js",
@@ -2010,6 +2043,7 @@ class AgentSession:
                     turn_trust=turn_trust,
                     ui=ui,
                     turn_baseline=turn_baseline,
+                    pre_existing_issues=pre_existing_gate_issues,
                 )
                 if emit_gate_retry(ws_step, self.messages, ui, self.trim_messages):
                     continue

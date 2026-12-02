@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>mAgent — local coding agent that proves every change</title>
-  <meta name="description" content="Fully local coding agent: Qwen Coder on llama-server, workspace tools, and trust gates that refuse “done” until the files exist and parse. No cloud API.">
+  <meta name="description" content="mAgent — private local coding agent. Your models, your files, trust gates that prove every change.">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
   <meta property="og:title" content="mAgent — local coding agent">
-  <meta property="og:description" content="A coding agent that stays on your machine and verifies the work on disk.">
+  <meta property="og:description" content="Local coding agent on your machine. No cloud API. Proves every change on disk.">
   <meta property="og:image" content="assets/magent.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter+Tight:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:ital,wght@0,400;0,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/site.css">
 </head>
 <body>
@@ -37,12 +37,11 @@
 
     <main id="main">
       <section class="hero wrap" id="top">
-        <p class="kicker">Local · llama-server · verified disk</p>
-        <h1>mAgent is the local coding agent that proves every change.</h1>
+        <p class="kicker">Private · local · verified</p>
+        <h1>Your coding agent stays on your machine.</h1>
         <p class="lead">
-          Qwen Coder on your GPU. Tools that edit the project in front of you.
-          Trust gates that refuse “done” until named files exist, parse, and match the task.
-          No cloud API. No subscription. Not an IDE — a loop you can audit.
+          Local models edit your project — no cloud API.
+          The turn only finishes when the files on disk actually check out.
         </p>
         <div class="hero-actions">
           <a class="btn btn-solid" href="#start">Get started →</a>
@@ -51,33 +50,26 @@
         </div>
 
         <figure class="stage" aria-label="mAgent session on a grainy field">
-          <div class="horizon"></div>
-          <div class="haze"></div>
+          <div class="horizon" aria-hidden="true">
+            <div class="horizon-mist"></div>
+          </div>
+          <div class="haze" aria-hidden="true"></div>
           <div class="windows">
             <div class="window">
               <div class="win-bar">
                 <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="win-title">mAgent · ACT · llama :8080</span>
+                <span class="win-title" id="hero-win-title">mAgent · ACT · llama :8080</span>
               </div>
-              <pre class="term" id="hero-term"><span class="dim">~/projects/site</span>
-<span class="prompt">></span> <span class="cmd">Build index.html. Grainy B&amp;W. Prove it.</span>
-
-apply_patch    index.html    <span class="ok">+84 −0</span>
-syntax_check   index.html    <span class="ok">ok</span>
-delivery       index.html    12.4kb
-html_smoke     3 pages       <span class="ok">pass</span>
-
-<span class="ok">Gate: passed</span>
-<span class="dim">Named paths match the task.</span></pre>
+              <pre class="term term-live" id="hero-term" aria-live="polite"></pre>
             </div>
             <aside class="window window-float">
-              <div class="gate-card">
+              <div class="gate-card" id="hero-gate">
                 <h3>Completion</h3>
-                <div class="gate-row"><span>index.html</span><span>on disk</span></div>
-                <div class="gate-row"><span>Syntax</span><span>passed</span></div>
-                <div class="gate-row"><span>Delivery</span><span>hash match</span></div>
-                <div class="gate-row"><span>Work-claim</span><span>write seen</span></div>
-                <p class="gate-pass">Turn can end. Bytes, not the story.</p>
+                <div class="gate-row is-pending" data-gate="file"><span>—</span><span>waiting</span></div>
+                <div class="gate-row is-pending" data-gate="syntax"><span>Syntax</span><span>waiting</span></div>
+                <div class="gate-row is-pending" data-gate="delivery"><span>Delivery</span><span>waiting</span></div>
+                <div class="gate-row is-pending" data-gate="work"><span>Work-claim</span><span>waiting</span></div>
+                <p class="gate-pass" id="hero-gate-pass"><span class="dim">Watching the disk…</span></p>
               </div>
             </aside>
           </div>
@@ -87,15 +79,19 @@ html_smoke     3 pages       <span class="ok">pass</span>
           <span><b>PLAN</b> outline</span>
           <span><b>ASK</b> read-only</span>
           <span><b>ACT</b> full tools</span>
+          <span><b>Harness</b> EDIT · EXPLORE</span>
+          <span><b>repo_map</b> context</span>
           <span><b>apply_patch</b> fuzzy</span>
+          <span><b>replace_block</b></span>
           <span><b>/undo</b> last turn</span>
+          <span><b>MCP</b> opt-in</span>
+          <span><b>/server</b> :8080</span>
           <span><b>vision</b> :8081</span>
         </p>
       </section>
 
       <section class="section wrap" id="capabilities">
         <div class="sec-head">
-          <span class="idx">01</span>
           <h2>What it is capable of, in the order the work actually happens.</h2>
           <p>
             mAgent is a Python agent with a Textual UI. It talks to a local model,
@@ -123,22 +119,32 @@ html_smoke     3 pages       <span class="ok">pass</span>
             <h3>Two local servers. One command.</h3>
             <p>Coder on :8080. Optional Qwen2.5-VL on :8081. Kit or env — mAgent starts them.</p>
             <div class="ports">
-              <div class="port"><code>:8080</code> <small>Qwen Coder · tools</small></div>
+              <div class="port"><code>:8080</code> <small>Qwen3 Coder · tools</small></div>
               <div class="port"><code>:8081</code> <small>Vision bridge · screenshots</small></div>
             </div>
           </article>
           <article class="cell span">
             <dl class="specs">
               <dt>Workspace</dt>
-              <dd>read, write, edit, apply_patch, tree, search, git — confined to the project folder.</dd>
+              <dd>read, write, edit, <code>apply_patch</code>, <code>replace_block</code>, <code>read_block</code>, <code>repo_map</code>, tree, search, git — confined to the project folder. Rules from <code>AGENTS.md</code> or <code>.local-agent/rules.md</code>.</dd>
               <dt>Modes</dt>
-              <dd>PLAN (no tools), ASK (read-only), ACT (edits + shell at FULL permission).</dd>
+              <dd>PLAN (no tools), ASK (read-only), ACT (edits + shell at FULL permission). Default harness: <strong>EDIT</strong> vs <strong>EXPLORE</strong> step budgets (<code>MAGENT_HARNESS_SIMPLE_MODES</code>).</dd>
+              <dt>Fix turns</dt>
+              <dd><code>report_issues</code> fix ledger, ranked <code>repo_map</code> on repair tasks, transactional syntax revert, gate baseline (pre-existing issues don’t bait the model).</dd>
               <dt>Gates</dt>
-              <dd>syntax, delivery, work-claim, typecheck when TS is touched, HTML/DOM smoke, ESLint when configured.</dd>
+              <dd>syntax, delivery, work-claim, typecheck when TS is touched, HTML/DOM smoke, ESLint when configured, optional runtime verify from <code>.local-agent/runtime-verify.yaml</code>.</dd>
+              <dt>Extensibility</dt>
+              <dd>Optional stdio <strong>MCP</strong> (<code>.local-agent/mcp.json</code>, <code>MAGENT_MCP=1</code>). Workspace profile <code>magent.profile.yaml</code> for repo_map, gates, MCP (env <code>MAGENT_*</code> wins).</dd>
               <dt>Vision</dt>
               <dd>Paste a screenshot or a quoted path. Describe stays Q&amp;A. “Fix this” becomes edits from the still.</dd>
-              <dt>Safety</dt>
-              <dd>Workspace guard, shell confirm, package Allow/Deny, backups, <code>/undo</code> of the last turn.</dd>
+              <dt>Privacy</dt>
+              <dd>Loopback llama only by default. Prompts and edits stay local — no tenant API for the agent to run.</dd>
+              <dt>Security</dt>
+              <dd><code>/model audit</code> (GGUF metadata + template heuristics), protected <code>.env</code>, shell Allow/Deny, exfil guard on risky curl/wget, package prompts, backups, <code>/undo</code>.</dd>
+              <dt>State</dt>
+              <dd>Sessions and backups under <code>magent/.local-agent/</code>; project memory under <code>&lt;workspace&gt;/.local-agent/</code>. Use <code>-w</code> so you are not editing the install folder by mistake.</dd>
+              <dt>Context</dt>
+              <dd>Mechanical trim plus optional LLM compaction on long chats; <code>/clear</code> for a hard reset.</dd>
               <dt>Hardware</dt>
               <dd>Honest 4&nbsp;GB playbook. Dual llama when VRAM allows. LM Studio remains a fallback, not the default.</dd>
             </dl>
@@ -148,7 +154,6 @@ html_smoke     3 pages       <span class="ok">pass</span>
 
       <section class="section wrap" id="showcase">
         <div class="sec-head">
-          <span class="idx">02</span>
           <h2>A short showcase. Same agent, four jobs it is built to finish.</h2>
           <p>These are not demos of a giant cloud model. They are the jobs a gated local loop can actually hold.</p>
         </div>
@@ -188,67 +193,65 @@ html_smoke     3 pages       <span class="ok">pass</span>
         </div>
       </section>
 
-      <section class="section wrap" id="why">
-        <div class="sec-head">
-          <span class="idx">03</span>
-          <h2>Why it is helpful — and why it stays small on purpose.</h2>
-        </div>
-        <div class="why-grid">
-          <p class="manifesto">
+      <section class="section why-section" id="why" aria-labelledby="why-heading">
+        <div class="wrap">
+          <div class="sec-head">
+            <h2 id="why-heading">Why it is helpful — and why it stays small on purpose.</h2>
+          </div>
+          <p class="why-intro">
             Small local models invent. mAgent assumes they will.
+            Privacy and security come first: loopback inference, model trust checks, and guards before FULL shell.
             The product is the refusal to end a turn on a story.
-            Your repo never leaves the machine. The gates are the editor.
+            Your repo never leaves the machine for the agent to work. The gates are the editor.
           </p>
-          <ol class="reasons">
-            <li>
-              <span class="n">01</span>
-              <div>
-                <b>Private by architecture</b>
-                <p>Coder and optional VLM run on loopback. No API key, no tenant, no prompt uploaded for “the agent to work.”</p>
+
+          <div class="why-slider" id="why-slider">
+            <div
+              class="why-viewport"
+              role="region"
+              aria-label="Why mAgent"
+            >
+              <div class="why-track">
+                <article class="why-card" data-why="0">
+                  <span class="why-tag">privacy first</span>
+                  <h3>Private by architecture</h3>
+                  <p>Coder and optional VLM on <code>127.0.0.1</code>. No API key, no tenant, no prompt upload. Model audit, protected <code>.env</code>, and shell exfil guard for agent risk.</p>
+                </article>
+                <article class="why-card" data-why="1">
+                  <span class="why-tag">verified disk</span>
+                  <h3>Trust the disk, not the assistant</h3>
+                  <p>Completion lists files that actually changed. Path cross-check catches the model naming a file it never wrote.</p>
+                </article>
+                <article class="why-card" data-why="2">
+                  <span class="why-tag">4 GB playbook</span>
+                  <h3>Useful on a real GPU</h3>
+                  <p>Documented for 4&nbsp;GB static sites and for larger Qwen Coder builds. Limits are written down, not hidden behind a demo.</p>
+                </article>
+                <article class="why-card" data-why="3">
+                  <span class="why-tag">plan · ask · act</span>
+                  <h3>You keep the autonomy slider</h3>
+                  <p>PLAN to think, ASK to read, ACT to write. Permissions from read-only to full shell. Preview diffs before they hit disk if you want.</p>
+                </article>
               </div>
-            </li>
-            <li>
-              <span class="n">02</span>
-              <div>
-                <b>Trust the disk, not the assistant</b>
-                <p>Completion lists files that actually changed. Path cross-check catches the model naming a file it never wrote.</p>
-              </div>
-            </li>
-            <li>
-              <span class="n">03</span>
-              <div>
-                <b>Useful on a real GPU</b>
-                <p>Documented for 4&nbsp;GB static sites and for larger Qwen Coder builds. Limits are written down, not hidden behind a demo.</p>
-              </div>
-            </li>
-            <li>
-              <span class="n">04</span>
-              <div>
-                <b>You keep the autonomy slider</b>
-                <p>PLAN to think, ASK to read, ACT to write. Permissions from read-only to full shell. Preview diffs before they hit disk if you want.</p>
-              </div>
-            </li>
-          </ol>
+            </div>
+          </div>
         </div>
       </section>
 
       <section class="section wrap" id="start">
         <div class="sec-head">
-          <span class="idx">04</span>
           <h2>Short protocol. Clone, kit, launch from the project folder.</h2>
           <p>Windows-first. Python 3.11+. GGUF models are not in the repo — download once, point the kit at them.</p>
         </div>
 
         <div class="protocol">
           <article class="step">
-            <span class="n">01</span>
             <h3>Clone</h3>
             <p>Path without spaces. Then a venv, or let the kit do it.</p>
             <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="git clone https://github.com/mmilde-tech/magent.git">copy</button>git clone https://github.com/mmilde-tech/magent.git
 cd magent</pre>
           </article>
           <article class="step">
-            <span class="n">02</span>
             <h3>Kit</h3>
             <p>Portable folder. llama-server + model paths. No <code>setx</code>. Once: <code>install-cli.bat</code>.</p>
             <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy=".\kit\setup-kit.ps1&#10;.\kit\bootstrap-llama.ps1&#10;.\install-cli.bat">copy</button>.\kit\setup-kit.ps1
@@ -256,7 +259,6 @@ cd magent</pre>
 .\install-cli.bat</pre>
           </article>
           <article class="step">
-            <span class="n">03</span>
             <h3>Launch</h3>
             <p>Open a terminal in the folder you are building — only type <code>magent</code>.</p>
             <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd C:\projects\my-site&#10;magent">copy</button>cd C:\projects\my-site
@@ -270,10 +272,17 @@ magent</pre>
           </thead>
           <tbody>
             <tr><td>/plan · /ask · /act</td><td>Outline without tools, explore read-only, or edit and run.</td></tr>
-            <tr><td>/status</td><td>Model, vision hint, trust gates, toolchain.</td></tr>
-            <tr><td>/attach · F2</td><td>Screenshot in. Describe, or fix from the still.</td></tr>
-            <tr><td>/undo</td><td>Revert every file write from the last turn.</td></tr>
-            <tr><td>/settings</td><td>Toggle gates and smoke. Persists in the workspace.</td></tr>
+            <tr><td>/workspace · /status</td><td>Confirm the active project folder; model, vision bridge, gates, toolchain.</td></tr>
+            <tr><td>/attach · F2 · Ctrl+Shift+V</td><td>Screenshot in, or quoted <code>"C:\…\shot.png"</code> in the task. Describe = Q&amp;A; fix = edits.</td></tr>
+            <tr><td>/doctor · /server</td><td>Coder health on :8080; restart llama without quitting mAgent.</td></tr>
+            <tr><td>/model · sync</td><td>Switch or reload the local coder model.</td></tr>
+            <tr><td>/smoke</td><td>Playwright smoke in the mAgent venv (gradient-safe contrast rules).</td></tr>
+            <tr><td>/undo · /rollback</td><td>Revert the last turn’s writes, or one file from backup.</td></tr>
+            <tr><td>/diff path</td><td>Unified diff for any workspace file.</td></tr>
+            <tr><td>/edit-evals</td><td>Plumbing or live edit-repair checks on the workspace (see <code>docs/EDIT_EVAL_LIVE.md</code>).</td></tr>
+            <tr><td>/settings · /verbose</td><td>Toggle gates and smoke; streaming detail in the log (verbose on by default). Saved in <code>magent/.local-agent/ui_settings.json</code>.</td></tr>
+            <tr><td>/resume ID</td><td>Continue a saved session (also <code>magent --resume ID</code>).</td></tr>
+            <tr><td>F3 · End · Ctrl+Shift+A</td><td>Sidebar; follow live log after scroll-up; copy full activity log.</td></tr>
             <tr><td>Ctrl+Shift+Q</td><td>Quit. Ctrl+Q is often stolen by the IDE.</td></tr>
           </tbody>
         </table>
@@ -283,6 +292,10 @@ magent</pre>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/QUICKSTART.md">QUICKSTART</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MAGENT_KIT.md">mAgent Kit</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/TRUST_AND_VERIFICATION.md">Trust &amp; verification</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/RUNTIME_VERIFY.md">Runtime verify</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/PLAYWRIGHT_VERIFY.md">Playwright smoke</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MCP.md">MCP (optional)</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/EDIT_EVAL_LIVE.md">Edit-repair evals</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/SETUP_GUIDE.html">Full setup guide</a>
         </p>
       </section>
@@ -309,5 +322,6 @@ magent</pre>
     </footer>
   </div>
   <script src="js/site.js"></script>
+  <script src="js/fluid.js" defer></script>
 </body>
 </html>

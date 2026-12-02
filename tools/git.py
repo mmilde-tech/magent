@@ -169,3 +169,33 @@ def tool_git_commit(workspace: Path, message: str, permission: PermissionMode) -
     if skipped_protected:
         out["skipped_protected_paths"] = skipped_protected[:20]
     return out
+
+
+def git_snapshot_commit(
+    workspace: Path,
+    paths: list[str],
+    message: str,
+    permission: PermissionMode,
+) -> str | None:
+    """Stage only ``paths`` and commit. Returns UI note or None."""
+    if not can_write(permission):
+        return None
+    if not _repo(workspace):
+        return None
+    safe = [p for p in paths if p.strip() and not is_protected_workspace_path(p)]
+    if not safe:
+        return None
+    uniq = list(dict.fromkeys(safe))[:200]
+    add = _git(workspace, "add", "--", *uniq)
+    if add.returncode != 0:
+        return f"Git snapshot: add failed — {(add.stderr or add.stdout or '')[:120]}"
+    cached = _git(workspace, "diff", "--cached", "--quiet")
+    if cached.returncode == 0:
+        return None
+    commit = _git(workspace, "commit", "-m", message.strip())
+    if commit.returncode != 0:
+        err = (commit.stderr or commit.stdout or "commit failed").strip()[:160]
+        return f"Git snapshot: {err}"
+    sha = _git(workspace, "rev-parse", "--short", "HEAD")
+    short = (sha.stdout or "").strip() if sha.returncode == 0 else "?"
+    return f"Git snapshot: committed {len(uniq)} file(s) as {short} (MAGENT_GIT_AUTO_SNAPSHOT)."

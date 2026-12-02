@@ -106,4 +106,17 @@ def tool_needs_confirmation(
     if name == "git_commit":
         return True, f"Git commit: {args.get('message', '')[:120]}", None
 
+    if name == "mcp_status":
+        return False, "", None
+    if name.startswith("mcp__") and workspace is not None:
+        from core.mcp_hub import mcp_tool_auto_approved
+
+        if mcp_tool_auto_approved(workspace, name):
+            return False, "", None
+        return (
+            True,
+            f"MCP external tool (confirm before run):\n{name}\n{arguments_json[:400]}",
+            None,
+        )
+
     return False, "", None

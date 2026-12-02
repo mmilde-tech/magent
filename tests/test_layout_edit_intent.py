@@ -11,6 +11,7 @@ from core.intent_signals import (
     user_scoped_edit_turn,
     user_web_repair_turn,
 )
+import config
 from core.turn_mode import build_turn_mode_report, compute_turn_mode_state
 
 
@@ -26,10 +27,15 @@ class LayoutEditIntentTests(unittest.TestCase):
             self.assertTrue(user_layout_edit_turn(msg, ws))
             self.assertFalse(user_web_repair_turn(msg, ws))
             self.assertTrue(user_scoped_edit_turn(msg, ws))
-            state = compute_turn_mode_state(
-                msg, ws, ask_mode=False, vision_bridged=False, file_scope_active=False
-            )
-            report = build_turn_mode_report(msg, state, ask_mode=False)
+            prev = config.HARNESS_SIMPLE_MODES
+            config.HARNESS_SIMPLE_MODES = False
+            try:
+                state = compute_turn_mode_state(
+                    msg, ws, ask_mode=False, vision_bridged=False, file_scope_active=False
+                )
+                report = build_turn_mode_report(msg, state, ask_mode=False)
+            finally:
+                config.HARNESS_SIMPLE_MODES = prev
             self.assertEqual(report.primary_mode, "layout_edit")
             self.assertEqual(report.max_iterations, 12)
             self.assertIn("flexbox", turn_layout_edit_suffix(msg, ws).lower())

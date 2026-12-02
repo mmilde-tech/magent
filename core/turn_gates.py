@@ -369,6 +369,7 @@ def run_web_smoke_gate(
     turn_trust: TurnTrustReport,
     ui: AgentUI,
     turn_baseline: object | None = None,
+    pre_existing_issues: list[dict] | None = None,
 ) -> GateStepResult:
     if not config.BUILTIN_WEB_SMOKE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
@@ -411,6 +412,10 @@ def run_web_smoke_gate(
             ui.activity_note(
                 f"Smoke baseline: {len(pre_smoke)} pre-existing browser issue(s) not nudging model."
             )
+            if pre_existing_issues is not None:
+                pre_existing_issues.append(
+                    {"path": "(browser)", "errors": list(pre_smoke)[:12]}
+                )
     if (
         web_smoke.passed
         and config.BUILTIN_WEB_SMOKE_VISION_REVIEW

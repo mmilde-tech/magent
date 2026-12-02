@@ -110,6 +110,7 @@ def run_live_fixture(
     *,
     model: str | None = None,
     runs: int = 1,
+    progress_label: str = "",
 ) -> list[LiveResult]:
     from core import lmstudio
     from core.startup import bootstrap
@@ -132,16 +133,29 @@ def run_live_fixture(
     prompt = task_path.read_text(encoding="utf-8").strip()
     results: list[LiveResult] = []
 
+    import sys
+
+    tag = f"{fixture_dir.name}"
+    if progress_label:
+        tag = f"{progress_label} {tag}"
+
     for run_idx in range(runs):
+        print(
+            f"[edit-eval] {tag} run {run_idx + 1}/{runs} — bootstrapping session…",
+            file=sys.stderr,
+            flush=True,
+        )
         with tempfile.TemporaryDirectory(prefix="magent_edit_eval_") as td:
             ws = Path(td)
             copy_fixture_project(fixture_dir, ws)
             check_ok_before, _ = _run_script(fixture_dir / "check.py")
             _ = check_ok_before
 
+            model_override = model
+
             class Args:
                 workspace = ws
-                model = model
+                model = model_override
                 read_only = False
                 resume = None
                 classic = True
@@ -165,6 +179,11 @@ def run_live_fixture(
                 continue
 
             ui = EvalCaptureUI()
+            print(
+                f"[edit-eval] {tag} run {run_idx + 1}/{runs} — agent turn (local model)…",
+                file=sys.stderr,
+                flush=True,
+            )
             res = session.run_turn(prompt, ui)
             check_ok, check_out = _run_script(
                 fixture_dir / "check.py", workspace=workspace
@@ -204,6 +223,14 @@ def run_live_fixture(
                     check_output=check_out[:300],
                     guard_output=guard_out[:300],
                 )
+            )
+            print(
+                f"[edit-eval] {tag} run {run_idx + 1}/{runs} — "
+                f"fixed={check_ok} regress={not guard_ok} "
+                f"iters={res.iterations} tools={len(ui.tool_log)} "
+                f"reverted={reverted} edit_err={edit_errors}",
+                file=sys.stderr,
+                flush=True,
             )
     return results
 

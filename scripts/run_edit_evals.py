@@ -106,8 +106,27 @@ def main() -> int:
         return 0
 
     live_rows = []
-    for fix in names:
-        live_rows.extend(run_live_fixture(fix, model=args.model, runs=max(1, args.runs)))
+    total = len(names)
+    runs_n = max(1, args.runs)
+    print(
+        f"[edit-eval] live: {total} fixture(s) × {runs_n} run(s) = {total * runs_n} agent turns",
+        file=sys.stderr,
+        flush=True,
+    )
+    for fix_i, fix in enumerate(names, 1):
+        print(
+            f"[edit-eval] fixture {fix_i}/{total}: {fix.name}",
+            file=sys.stderr,
+            flush=True,
+        )
+        live_rows.extend(
+            run_live_fixture(
+                fix,
+                model=args.model,
+                runs=runs_n,
+                progress_label=f"{fix_i}/{total}",
+            )
+        )
     summary = summarize_live(live_rows)
     if args.write_baseline:
         path = write_baseline(live_rows, summary)

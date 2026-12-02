@@ -54,6 +54,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "git_diff",
         "git_log",
         "outline_file",
+        "repo_map",
         "read_block",
         "list_skills",
         "load_skill",
@@ -83,24 +84,32 @@ def openai_tool_schemas(
     *,
     ask_only: bool = False,
     include_web_smoke: bool = True,
+    workspace: Path | None = None,
 ) -> list[dict]:
     global _ALL_TOOL_SCHEMAS
     if _ALL_TOOL_SCHEMAS is None:
         _ALL_TOOL_SCHEMAS = _build_tool_schemas()
     if not ask_only:
         if include_web_smoke:
-            return list(_ALL_TOOL_SCHEMAS)
-        return [
+            base = list(_ALL_TOOL_SCHEMAS)
+        else:
+            base = [
+                s
+                for s in _ALL_TOOL_SCHEMAS
+                if s.get("function", {}).get("name") != "run_web_smoke"
+            ]
+    else:
+        allowed = _ask_mode_allowed_names(include_web_smoke=include_web_smoke)
+        base = [
             s
             for s in _ALL_TOOL_SCHEMAS
-            if s.get("function", {}).get("name") != "run_web_smoke"
+            if s.get("function", {}).get("name") in allowed
         ]
-    allowed = _ask_mode_allowed_names(include_web_smoke=include_web_smoke)
-    return [
-        s
-        for s in _ALL_TOOL_SCHEMAS
-        if s.get("function", {}).get("name") in allowed
-    ]
+    if workspace is not None and not ask_only:
+        from core.mcp_hub import mcp_tool_schemas_for_workspace
+
+        base = base + mcp_tool_schemas_for_workspace(workspace)
+    return base
 
 
 def _build_tool_schemas() -> list[dict]:
@@ -291,6 +300,30 @@ def _build_tool_schemas() -> list[dict]:
                     "type": "object",
                     "properties": {"path": {"type": "string"}},
                     "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "repo_map",
+                "description": (
+                    "Ranked map of the workspace: top source files and symbols relevant to your query. "
+                    "Use before multi-file fixes (Aider-style context). read_file only what you need."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "Optional focus (defaults to the user's task).",
+                        },
+                        "max_files": {
+                            "type": "integer",
+                            "description": "Max files in the map (3–25).",
+                        },
+                    },
+                    "required": [],
                 },
             },
         },
@@ -840,6 +873,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             "success": False,
             "error": f"Tool {name} is not available in ASK mode. Use /act then retry with edit tools.",
         }
+    if ctx.ask_only and (name.startswith("mcp__") or name == "mcp_status"):
+        return {
+            "success": False,
+            "error": "MCP tools need ACT mode (external side effects). Use /act then retry.",
+        }
 
     from core.tool_args_required import missing_required_tool_args, required_args_error
 
@@ -1031,6 +1069,14 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             from tools.outline import tool_outline_file
 
             return tool_outline_file(ws, args["path"])
+        if name == "repo_map":
+            from tools.repo_map import tool_repo_map
+
+            return tool_repo_map(
+                ws,
+                query=args.get("query"),
+                max_files=args.get("max_files"),
+            )
         if name == "create_directory":
             return fs_tools.tool_create_directory(ws, args["path"], perm)
         if name == "rename_file":
@@ -1191,6 +1237,14 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 action,
                 text=str(args.get("text", "") or ""),
             )
+        if name == "mcp_status":
+            from core.mcp_hub import tool_mcp_status
+
+            return tool_mcp_status(ws)
+        if name.startswith("mcp__"):
+            from core.mcp_hub import get_mcp_hub
+
+            return get_mcp_hub(ws).call_external(name, args)
         if name.startswith("figma_"):
             from tools.figma_tools import tool_figma_dispatch
 

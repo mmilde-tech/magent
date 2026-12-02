@@ -35,7 +35,7 @@ Open a **new** terminal in your **project folder** and run **`magent`** — that
 
 **Alternative:** run a tool-capable model in [LM Studio](https://lmstudio.ai/) on `http://127.0.0.1:1234` (do **not** set `MAGENT_LLAMA_SERVER` / `MAGENT_LLAMA_MODEL`).
 
-**Setup guide (HTML):** open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) — short install path; **MAGENT_KIT / LLAMA_SERVER / QUICKSTART / README** render in-page. Regenerate: `python scripts/embed_setup_guide_docs.py`.
+**Setup guide (HTML):** open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) — short install path; embedded docs include **MAGENT_KIT**, **MCP**, **EDIT_EVAL_LIVE**, trust gates, and more. Regenerate: `python scripts/embed_setup_guide_docs.py`. Promo site: [`magent-web/`](magent-web/) (mirror of standalone `magent-web` repo).
 
 ## Quick start
 
@@ -81,12 +81,15 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Screenshots / vision bridge** — `Ctrl+Shift+V`, **F2**, `/attach`, or **paste a quoted image path** in the task (`"C:\...\shot.png" describe the image`). VLM on :8081 summarizes once; Qwen Coder gets text. **Describe / read image** = answer only (no `project_tree` or shell). **Fix / build from screenshot** = vision summary + edit tools
 - **Model control** — `/model`, `/model sync` (llama alias or LM Studio load)
 - **Package install prompts** — explicit Allow/Deny before `pip` / `npm` / etc.
+- **Optional MCP** — stdio servers via `.local-agent/mcp.json`; tools as `mcp__server__tool` (`MAGENT_MCP=0` default); see [docs/MCP.md](docs/MCP.md)
+- **Workspace profile** — `.local-agent/magent.profile.yaml` for MCP, repo_map, gates (env `MAGENT_*` wins)
+- **Harness Phase 3** — default **EDIT / EXPLORE** step budgets (`MAGENT_HARNESS_SIMPLE_MODES`); compact system prompt (`MAGENT_COMPACT_SYSTEM_PROMPT`); legacy per-mode caps when `MAGENT_HARNESS_SIMPLE_MODES=0`
 - **Project memory** — scans manifests/README into `<workspace>/.local-agent/project_memory/`
 - **Permissions** (`/permissions`): read-only → edit → full (shell needs **full**)
 - **`/settings`** — list/toggle trust gates and smoke options (saved in `.local-agent/ui_settings.json`; no sidebar clutter)
 - **Syntax gate (Phase A)** + **validators (Phase B)** — universal lint, py/js/css/html, React TS via `tsc`/esbuild; `/status` shows toolchain. See [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) for Phases C–E.
 - **Edit diffs** — after `write_file` / `edit_file` / `apply_patch`, colored unified diff in chat (`path +N -M`); `/diff path` anytime
-- **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; project rules from `.local-agent/rules.md` or `AGENTS.md`
+- **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; **`repo_map`** ranked workspace symbols (auto on fix turns; `MAGENT_REPO_MAP_*`); project rules from `.local-agent/rules.md` or `AGENTS.md`
 - **Browser smoke** — Playwright in the mAgent venv (`run_web_smoke`, `/smoke`); contrast on gradients uses conservative rules (no false “white on white” on gradient headers); unmeasurable backgrounds show **NOTE — not measured**, not FAIL — [docs/PLAYWRIGHT_VERIFY.md](docs/PLAYWRIGHT_VERIFY.md)
 - **Runtime verify** — `verify_runtime` / auto-generated `.local-agent/runtime-verify.yaml` on web-repair turns (preview + sliders); gate blocks “done” when behavior fails — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
 - **`/verbose`** — toggles fuller model streaming text in the activity log (**on by default**; saved in `/settings` → `stream_verbose`; `MAGENT_STREAM_VERBOSE=0` for compact)

@@ -92,6 +92,19 @@ def augment_user_text_for_vision_fix(user_text: str) -> str:
         return user_text
     return user_text.rstrip() + VISION_FIX_USER_SUFFIX
 
+COMPACT_CORE_RULES = """Rules:
+- Keep calling tools until the task is done or blocked; end with a clear done summary.
+- Disk changes only via apply_patch, edit_file, or write_file — not chat-only diffs.
+- read_file (or read_block) before editing that path in the same turn.
+- On edit failure, re-read and use replace_block / apply_patch; trust syntax_check on tool results.
+- validate_syntax on touched files before claiming done; stay inside the workspace.
+- Smallest change that satisfies the user; correct extensions (styles.css, index.html, …).
+- run_terminal needs FULL permission; git_commit only when the user asked.
+- Follow the user's current message — project memory and old tool output may be stale.
+- For static web: load_skill verify-work; extend-existing-app when adding features.
+- mAgent runs gates/smoke/runtime at turn end — do not ask the user to run eval scripts.
+"""
+
 WEB_PROJECT_RULES = """
 - Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file → apply_patch/edit_file only — never guess contents.
 - Extending an existing app: read full scripts.js/styles.css before multi-hunk edits; one concern per patch batch; validate_syntax after each file.
@@ -152,8 +165,14 @@ def build_system_prompt(
         skills_block = ""
 
     web_rules = ""
-    if config.SYSTEM_PROMPT_WEB_RULES and _workspace_has_web_root(ws):
-        web_rules = "\nStatic web project (index.html present):\n" + WEB_PROJECT_RULES
+    if _workspace_has_web_root(ws):
+        if config.COMPACT_SYSTEM_PROMPT and not config.SYSTEM_PROMPT_WEB_INLINE:
+            web_rules = (
+                "\nStatic web project (index.html present): use skills verify-work / "
+                "extend-existing-app — not ad-hoc smoke unless the user asked.\n"
+            )
+        elif config.SYSTEM_PROMPT_WEB_RULES:
+            web_rules = "\nStatic web project (index.html present):\n" + WEB_PROJECT_RULES
 
     profile_block = profile_prompt_addon(model_id)
 
@@ -183,6 +202,12 @@ def build_system_prompt(
     except OSError:
         figma_block = ""
 
+    core_rules = (
+        COMPACT_CORE_RULES
+        if config.COMPACT_SYSTEM_PROMPT
+        else _LEGACY_CORE_RULES.format(shell=shell_name())
+    )
+
     return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
 {edit_eval_block}
 
@@ -190,7 +215,11 @@ Workspace root: {ws}
 Permission: {mode_label(permission)}
 Shell: run_terminal ({shell_name()}) only works when user sets FULL ACCESS via /permissions.
 
-Rules:
+{core_rules}
+{figma_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
+
+
+_LEGACY_CORE_RULES = """Rules:
 - One user message can span many tool steps: keep calling tools until the task is done or blocked.
 - If more work remains, call tools in the same turn — never stop with only "I will…" / "executing now" text and no tool calls.
 - When finished, say so explicitly (done / complete) and summarize changes; do not imply more actions are coming.
@@ -211,7 +240,7 @@ Rules:
 - If the user names css/js/… paths, edit those files on disk — delivery checks paths and hashes, not selectors or function names.
 - edit_file: pass a short unique snippet as old_string (a few lines). Never paste the whole file as old_string.
 - To replace most or all of a file, use write_file with the complete new content.
-- Prefer small steps: list/project_tree → read → apply_patch/edit → validate_syntax; outline_file for quick structure before big HTML/CSS edits.
+- Prefer small steps: list/project_tree → read → apply_patch/edit → validate_syntax; outline_file or repo_map for structure.
 - read_file a path before apply_patch, edit_file, or write_file on that path in the same turn (mAgent blocks blind edits on existing files).
 - Deliver the smallest change that satisfies the user request before expanding scope; if unsure, ask in chat or implement one minimal slice then validate.
 - If the user gives a scope or count (e.g. "exactly 2", "only one loader", "single page"), do not add extra demo sections, animations, or files beyond that scope.
@@ -225,7 +254,7 @@ Rules:
 - When editing code (CSS/HTML/JS/TSX/py/json), fix syntax errors in the lines you touch for this task; do not expand into unrelated theme/contrast work.
 - TypeScript/React: project tsc may report errors outside the file you edited — fix or explain blockers before finishing.
 - Use run_terminal for builds/tests in FULL mode. run_terminal cwd is already the workspace root — avoid leading cd unless a subfolder is required.
-- On Windows ({shell_name()}): do not use bash && chains; separate calls or use ; between commands. Prefer search_in_files over grep/sed/awk; use Select-String only when shell search is required.
+- On Windows ({shell}): do not use bash && chains; separate calls or use ; between commands. Prefer search_in_files over grep/sed/awk; use Select-String only when shell search is required.
 - If run_terminal returns success:false after the user clicked Allow, fix the command (syntax/tool missing) — that is not a permission denial.
 - Git: use git_status / git_diff to inspect; git_commit only when the user asked to commit.
 - Stay inside the workspace; paths are relative to the workspace root.
@@ -233,7 +262,7 @@ Rules:
 - Give concise status to the user; do not dump long internal reasoning.
 - When the task is done, summarize what changed and how to verify.
 - Project continuity lives under .local-agent/project_memory/ (project_memory.md, project_history.md only). mAgent updates those markdown files automatically — do not create index.html or other project files under .local-agent/. Never use a folder named project_history; history is project_history.md inside project_memory/.
-{figma_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
+"""
 
 
 def build_system_prompt_for_turn(

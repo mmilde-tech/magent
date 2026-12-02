@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from core.intent_signals import turn_ui_feature_suffix, user_ui_feature_turn
+import config
 from core.turn_mode import build_turn_mode_report, compute_turn_mode_state
 
 
@@ -16,10 +17,15 @@ class UiFeatureIntentTests(unittest.TestCase):
             (ws / "index.html").write_text("<html></html>", encoding="utf-8")
             msg = "create and add expand/collapse option to the sidebar"
             self.assertTrue(user_ui_feature_turn(msg, ws))
-            state = compute_turn_mode_state(
-                msg, ws, ask_mode=False, vision_bridged=False, file_scope_active=False
-            )
-            report = build_turn_mode_report(msg, state, ask_mode=False)
+            prev = config.HARNESS_SIMPLE_MODES
+            config.HARNESS_SIMPLE_MODES = False
+            try:
+                state = compute_turn_mode_state(
+                    msg, ws, ask_mode=False, vision_bridged=False, file_scope_active=False
+                )
+                report = build_turn_mode_report(msg, state, ask_mode=False)
+            finally:
+                config.HARNESS_SIMPLE_MODES = prev
             self.assertEqual(report.primary_mode, "ui_feature")
             self.assertEqual(report.max_iterations, 18)
             self.assertIn("scripts.js", turn_ui_feature_suffix(msg, ws))

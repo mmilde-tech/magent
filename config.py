@@ -523,6 +523,72 @@ EDIT_NO_PROGRESS_ENABLED = os.environ.get("MAGENT_EDIT_NO_PROGRESS", "1").lower(
     "false",
     "no",
 )
+# Aider-style ranked repo map (tool + optional auto-inject on fix turns).
+REPO_MAP_ENABLED = os.environ.get("MAGENT_REPO_MAP", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+REPO_MAP_AUTO_INJECT = os.environ.get("MAGENT_REPO_MAP_AUTO", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+REPO_MAP_MAX_CHARS = int(os.environ.get("MAGENT_REPO_MAP_MAX_CHARS", "5500"))
+REPO_MAP_MAX_FILES = int(os.environ.get("MAGENT_REPO_MAP_MAX_FILES", "12"))
+# Opt-in: git commit touched files after a successful turn (Aider-style snapshots).
+GIT_AUTO_SNAPSHOT = os.environ.get("MAGENT_GIT_AUTO_SNAPSHOT", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+# Optional MCP stdio servers — .local-agent/mcp.json (default off).
+MCP_ENABLED = os.environ.get("MAGENT_MCP", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+MCP_CONFIRM = os.environ.get("MAGENT_MCP_CONFIRM", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+MCP_AUTO_APPROVE_ALL = os.environ.get("MAGENT_MCP_AUTO_APPROVE_ALL", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+MCP_STATUS_TOOL = os.environ.get("MAGENT_MCP_STATUS_TOOL", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Phase 3: EDIT vs EXPLORE harness (iteration caps + compact prompts).
+HARNESS_SIMPLE_MODES = os.environ.get("MAGENT_HARNESS_SIMPLE_MODES", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+COMPACT_SYSTEM_PROMPT = os.environ.get("MAGENT_COMPACT_SYSTEM_PROMPT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# When compact prompt is on, omit long inline web rules (use skills instead).
+SYSTEM_PROMPT_WEB_INLINE = os.environ.get("MAGENT_SYSTEM_PROMPT_WEB_INLINE", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+MAX_HARNESS_EDIT_ITERATIONS = int(
+    os.environ.get("MAGENT_MAX_HARNESS_EDIT_ITERATIONS", str(MAX_WEB_REPAIR_ITERATIONS))
+)
+HARNESS_EDIT_STEPS_PER_ISSUE = int(os.environ.get("MAGENT_HARNESS_EDIT_STEPS_PER_ISSUE", "6"))
+HARNESS_QUIET_NUDGES = os.environ.get("MAGENT_HARNESS_QUIET_NUDGES", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
 
 # Phase C: run .local-agent/verify.yaml hooks after syntax gate (needs FULL for shell).
 VERIFY_GATE_ENABLED = True

@@ -15,11 +15,16 @@ DOC_PATHS = [
     "docs/LLAMA_SERVER.md",
     "docs/QUICKSTART.md",
     "README.md",
+    "docs/MCP.md",
     "docs/TRUST_AND_VERIFICATION.md",
     "docs/PLAYWRIGHT_VERIFY.md",
     "docs/RUNTIME_VERIFY.md",
+    "docs/RELIABLE_STATIC_WEB.md",
+    "docs/EDIT_EVAL_LIVE.md",
+    "docs/EVALS.md",
     "docs/SHELL_SAFETY.md",
     "docs/STABILIZATION.md",
+    "docs/NEXT_IMPROVEMENT_PLAN.md",
 ]
 
 

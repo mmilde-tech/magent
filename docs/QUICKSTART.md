@@ -139,4 +139,16 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 
 Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verify.yaml` in the **project** when you want turn-end behavioral gates.
 
+### Harness, edits, and optional MCP (defaults)
+
+| Topic | Default / where |
+|-------|-----------------|
+| **EDIT / EXPLORE** harness | On (`MAGENT_HARNESS_SIMPLE_MODES=1`); edit budget `MAGENT_MAX_HARNESS_EDIT_ITERATIONS` (28). Legacy per-mode caps when `=0`. |
+| **Compact prompt** | `MAGENT_COMPACT_SYSTEM_PROMPT=1` — web skills load from `.local-agent/skills/` when relevant. |
+| **`repo_map`** | Ranked symbols; auto on fix turns (`MAGENT_REPO_MAP_AUTO=1`). |
+| **Fix ledger** | `report_issues` + ranked plan on repair tasks (`MAGENT_FIX_PLAN=1`). |
+| **MCP** | Off (`MAGENT_MCP=0`). Enable with `.local-agent/mcp.json` — [MCP.md](MCP.md). |
+| **Workspace profile** | Optional `.local-agent/magent.profile.yaml` (env `MAGENT_*` wins). |
+| **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
+
 Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [STABILIZATION.md](STABILIZATION.md).
