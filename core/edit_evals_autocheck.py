@@ -37,8 +37,8 @@ _EDIT_EVAL_INTENT = re.compile(
     r"eval\s+suite\s+edit|"
     r"harness\s+evals?|"
     r"check\s+edit[- ]?repair\s+fixtures?|"
-    r"verify\s+(my\s+)?(edits|changes|project)\b|"
-    r"run\s+project\s+(checks|evals)"
+    r"run\s+magent\s+evals?|"
+    r"run\s+project\s+(checks|evals)\s+on\s+magent"
     r")\b"
 )
 
@@ -47,8 +47,18 @@ _DIRECT_CMD = re.compile(
 )
 
 
-def harness_paths_touched(touched_paths: set[str]) -> bool:
+def harness_paths_touched(
+    touched_paths: set[str],
+    workspace: Path | None = None,
+) -> bool:
+    """True only when editing the mAgent install tree (not any repo with a core/ folder)."""
     if not touched_paths:
+        return False
+    if workspace is None:
+        return False
+    from evals.edit_repair.discover import is_magent_source_workspace
+
+    if not is_magent_source_workspace(workspace):
         return False
     for raw in touched_paths:
         p = raw.replace("\\", "/").lstrip("./")
@@ -176,15 +186,19 @@ def try_immediate_edit_eval_turn(
     return run_edit_evals_for_user(workspace, user_text, ui, permission)
 
 
-def auto_verify_mode_for_turn(touched_paths: set[str]) -> str:
+def auto_verify_mode_for_turn(
+    touched_paths: set[str],
+    workspace: Path | None = None,
+) -> str:
     """Harness repo edits → fixture plumbing; user projects → syntax on touched files only."""
-    return "plumbing" if harness_paths_touched(touched_paths) else "workspace"
+    return "plumbing" if harness_paths_touched(touched_paths, workspace) else "workspace"
 
 
 def should_block_turn_on_auto_verify_failure(
     mode: str,
     touched_paths: set[str],
     result: dict,
+    workspace: Path | None = None,
 ) -> bool:
     """User apps: block only on broken syntax in touched files; harness: block on fixture regressions."""
     if config.EDIT_EVALS_AUTO_STRICT:
@@ -192,7 +206,7 @@ def should_block_turn_on_auto_verify_failure(
     payload = result.get("json")
     if not isinstance(payload, dict):
         return False
-    harness = harness_paths_touched(touched_paths)
+    harness = harness_paths_touched(touched_paths, workspace)
     if mode == "plumbing" and harness and config.EDIT_EVALS_AUTO_STRICT_HARNESS:
         fix = payload.get("fixtures") or {}
         if fix.get("no_fixtures"):
@@ -229,7 +243,7 @@ def post_turn_auto_plumbing(
         return False, None
     from config import PermissionMode
 
-    mode = auto_verify_mode_for_turn(touched_paths)
+    mode = auto_verify_mode_for_turn(touched_paths, workspace)
     if mode == "plumbing":
         ui.activity_note("Harness regression checks (fixtures + touched files)…")
     else:
@@ -240,7 +254,7 @@ def post_turn_auto_plumbing(
         permission=permission if isinstance(permission, PermissionMode) else PermissionMode.EDIT,
         timeout_sec=180,
         touched_paths=sorted(touched_paths),
-        include_bundled_fixtures=harness_paths_touched(touched_paths),
+        include_bundled_fixtures=harness_paths_touched(touched_paths, workspace),
     )
     if result.get("success"):
         ui.status("Automatic verification: passed")
@@ -249,7 +263,7 @@ def post_turn_auto_plumbing(
     for line in (result.get("output") or "").splitlines()[:15]:
         if line.strip():
             ui.activity_note(line.strip()[:300])
-    block = should_block_turn_on_auto_verify_failure(mode, touched_paths, result)
+    block = should_block_turn_on_auto_verify_failure(mode, touched_paths, result, workspace)
     if block:
         ui.status("Turn blocked — fix verification failures before claiming done.")
         return True, format_eval_result_message(result)

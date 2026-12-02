@@ -476,9 +476,17 @@ class AgentSession:
         touched_paths: set[str],
         turn_trust: TurnTrustReport,
         iteration: int,
+        fix_plan_state: object | None = None,
     ) -> AgentRunResult:
         from core.edit_evals_autocheck import post_turn_auto_plumbing
+        from core.fix_plan import resolve_open_issues_on_turn_success
 
+        resolve_open_issues_on_turn_success(
+            fix_plan_state,
+            syntax_gate=turn_trust.syntax,
+            runtime_verify=turn_trust.runtime_verify,
+            touched_paths=touched_paths,
+        )
         auto_failed, auto_note = post_turn_auto_plumbing(
             self.workspace, touched_paths, ui, self.permission
         )
@@ -913,6 +921,7 @@ class AgentSession:
                             touched_paths=touched_paths,
                             turn_trust=turn_trust,
                             iteration=iteration,
+                            fix_plan_state=fix_plan_state,
                         )
                     break
                 iteration += 1
@@ -1136,6 +1145,7 @@ class AgentSession:
                                 touched_paths=touched_paths,
                                 turn_trust=turn_trust,
                                 iteration=iteration + extra,
+                                fix_plan_state=fix_plan_state,
                             )
                     if assistant_content:
                         ui.assistant_message(assistant_content)
@@ -1772,14 +1782,6 @@ class AgentSession:
                                         ):
                                             minimal_edit_nudge_sent = True
                                             batch_guidance.queue(completion_nudge_message())
-                                    if not result.get("no_progress"):
-                                        from core.fix_plan import mark_issue_done
-
-                                        mark_issue_done(
-                                            fix_plan_state,
-                                            path=rel_path.strip(),
-                                            syntax_valid=sc.get("valid") is True,
-                                        )
                                     if fix_plan_state:
                                         hint = fix_plan_state.focus_nudge()
                                         if hint:
@@ -2263,6 +2265,7 @@ class AgentSession:
                     touched_paths=touched_paths,
                     turn_trust=turn_trust,
                     iteration=iteration,
+                    fix_plan_state=fix_plan_state,
                 )
 
             self.persist(last_user_preview=user_text)

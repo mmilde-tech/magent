@@ -46,11 +46,19 @@ class McpHub:
     errors: list[str] = field(default_factory=list)
     _sessions: dict[str, McpStdioClient] = field(default_factory=dict, repr=False)
 
-    def refresh(self) -> None:
+    def load_config(self) -> None:
+        """Read mcp.json only — does not spawn stdio servers."""
         self.close()
         self.servers, self.load_note = load_mcp_servers(self.workspace)
         self.tools = []
         self.errors = []
+
+    def _connect_servers(self) -> None:
+        """Spawn MCP stdio servers (first real tool call or mcp_status)."""
+        if self._sessions:
+            return
+        if not self.servers:
+            self.load_config()
         if not self.servers:
             return
         for srv in self.servers:
@@ -95,6 +103,11 @@ class McpHub:
                     sess.close()
         self.tools = self.tools[:_MAX_MCP_TOOLS]
 
+    def refresh(self) -> None:
+        """Reload config and reconnect (mcp_status / explicit refresh)."""
+        self.load_config()
+        self._connect_servers()
+
     def close(self) -> None:
         for sess in self._sessions.values():
             try:
@@ -110,6 +123,7 @@ class McpHub:
         return None
 
     def call_external(self, external_name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+        self._connect_servers()
         parsed = parse_external_tool_name(external_name)
         if not parsed:
             return {"success": False, "error": f"Invalid MCP tool name: {external_name}"}
@@ -206,7 +220,7 @@ def get_mcp_hub(workspace: Path) -> McpHub:
 def _cached_mcp_hub(workspace_key: str) -> McpHub:
     ws = Path(workspace_key)
     hub = McpHub(workspace=ws)
-    hub.refresh()
+    hub.load_config()
     return hub
 
 
@@ -234,6 +248,7 @@ def tool_mcp_status(workspace: Path) -> dict[str, Any]:
         return {"success": False, "error": "MCP disabled (MAGENT_MCP=0)."}
     invalidate_mcp_hub_cache()
     hub = get_mcp_hub(workspace)
+    hub.refresh()
     return {
         "success": True,
         "load_note": hub.load_note,

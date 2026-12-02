@@ -26,15 +26,15 @@ def test_tool_plumbing_in_repo():
 
 
 def test_harness_touched_prefixes():
-    assert harness_paths_touched({"core/execution_loop.py"})
-    assert harness_paths_touched({"tools/patch_apply.py"})
-    assert not harness_paths_touched({"README.md"})
+    assert harness_paths_touched({"core/execution_loop.py"}, ROOT)
+    assert harness_paths_touched({"tools/patch_apply.py"}, ROOT)
+    assert not harness_paths_touched({"README.md"}, ROOT)
 
 
 def test_plain_language_intent():
     assert user_edit_eval_intent("please run edit repair evals")
     assert user_edit_eval_direct_request("run plumbing evals")
-    assert user_edit_eval_intent("verify my edits")
+    assert not user_edit_eval_intent("verify my changes to the nav")
     assert not user_edit_eval_direct_request("fix app.js and run edit repair evals after")
 
 

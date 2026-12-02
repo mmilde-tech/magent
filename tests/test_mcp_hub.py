@@ -68,9 +68,9 @@ class McpHubTests(unittest.TestCase):
                 )
                 invalidate_mcp_hub_cache()
                 hub = get_mcp_hub(ws)
-                self.assertGreaterEqual(len(hub.tools), 1)
                 ext = external_tool_name("demo", "echo")
                 r = hub.call_external(ext, {"message": "hi"})
+                self.assertGreaterEqual(len(hub.tools), 1)
                 self.assertTrue(r.get("success"))
                 self.assertIn("hi", r.get("content", ""))
                 hub.close()
@@ -106,7 +106,12 @@ class McpHubTests(unittest.TestCase):
                     for s in openai_tool_schemas(workspace=ws, ask_only=False)
                 }
                 self.assertIn("mcp_status", names)
-                self.assertTrue(any(n.startswith("mcp__demo__") for n in names))
+                tool_mcp_status(ws)
+                names_after = {
+                    s["function"]["name"]
+                    for s in openai_tool_schemas(workspace=ws, ask_only=False)
+                }
+                self.assertTrue(any(n.startswith("mcp__demo__") for n in names_after))
                 ctx = ToolContext(workspace=ws, permission=PermissionMode.EDIT)
                 st = execute_tool("mcp_status", "{}", ctx)
                 self.assertTrue(st["success"])

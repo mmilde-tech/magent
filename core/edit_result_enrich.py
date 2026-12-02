@@ -93,10 +93,10 @@ def enrich_edit_result(
 
             if is_no_progress_edit(before, after, norm):
                 out["no_progress"] = True
-            prior = out.get("warning") or ""
-            out["warning"] = (
-                f"{prior} Edit made no meaningful code change (comments/whitespace only)."
-            ).strip()
+                prior = out.get("warning") or ""
+                out["warning"] = (
+                    f"{prior} Edit made no meaningful code change (comments/whitespace only)."
+                ).strip()
     return out
 
 

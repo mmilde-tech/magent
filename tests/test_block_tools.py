@@ -32,6 +32,19 @@ class BlockResolveTests(unittest.TestCase):
         assert not isinstance(span, str)
         self.assertIn("card", span.selector)
 
+    def test_css_ambiguous_rejected(self) -> None:
+        text = ".title { color: red; }\n.card .title { color: blue; }\n"
+        out = resolve_block_span(text, "a.css", ".title")
+        self.assertIsInstance(out, str)
+        assert isinstance(out, str)
+        self.assertIn("Ambiguous", out)
+
+    def test_js_brace_in_string(self) -> None:
+        text = "function demo() {\n  const s = '} not close';\n  return 1;\n}\n"
+        span = resolve_block_span(text, "a.js", "demo")
+        assert not isinstance(span, str)
+        self.assertEqual(span.end_line, 4)
+
 
 class BlockToolTests(unittest.TestCase):
     def test_replace_block(self) -> None:

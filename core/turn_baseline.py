@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 import config
+from core.syntax_error_norm import normalize_syntax_error_message
 from tools import verification as verify_tools
 
 
@@ -139,7 +140,10 @@ def filter_syntax_gate_with_baseline(
         key = path.replace("\\", "/").lower()
         before_valid = baseline.syntax_valid(path)
         before_row = baseline.syntax_by_path.get(key) or {}
-        before_errs = {str(e) for e in (before_row.get("errors") or [])}
+        before_errs = {
+            normalize_syntax_error_message(str(e))
+            for e in (before_row.get("errors") or [])
+        }
         if before_valid is True:
             new_failures.append({**item, "baseline_new": True})
             continue
@@ -147,8 +151,12 @@ def filter_syntax_gate_with_baseline(
         if not isinstance(errs, list):
             one = str(item.get("error") or "")
             errs = [one] if one else []
-        new_errs = [e for e in errs if str(e) not in before_errs]
-        old_errs = [e for e in errs if str(e) in before_errs]
+        new_errs = [
+            e for e in errs if normalize_syntax_error_message(str(e)) not in before_errs
+        ]
+        old_errs = [
+            e for e in errs if normalize_syntax_error_message(str(e)) in before_errs
+        ]
         if new_errs:
             row = dict(item)
             row["errors"] = new_errs
@@ -182,8 +190,10 @@ def split_syntax_failures(
         return (list(errs), [])
     key = path.replace("\\", "/").lower()
     before = baseline.syntax_by_path.get(key) or {}
-    before_errs = set(str(e) for e in (before.get("errors") or []))
+    before_errs = {
+        normalize_syntax_error_message(str(e)) for e in (before.get("errors") or [])
+    }
     after_errs = [str(e) for e in (current.get("errors") or [])]
-    new = [e for e in after_errs if e not in before_errs]
-    pre = [e for e in after_errs if e in before_errs]
+    new = [e for e in after_errs if normalize_syntax_error_message(e) not in before_errs]
+    pre = [e for e in after_errs if normalize_syntax_error_message(e) in before_errs]
     return (new, pre)

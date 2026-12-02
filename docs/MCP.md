@@ -1,6 +1,6 @@
 # MCP (Model Context Protocol) in mAgent
 
-Optional **stdio MCP servers** add third-party tools to mAgent — default **off**.
+Optional **stdio MCP servers** add third-party tools to mAgent — default **off**. Servers start only when you call **`mcp_status`** or an `mcp__*` tool (not when the workspace opens).
 
 ## Enable
 

@@ -14,6 +14,17 @@ from tools.verification import SyntaxGateReport
 
 
 class TurnBaselineTests(unittest.TestCase):
+    def test_line_number_drift_is_preexisting(self) -> None:
+        base = TurnBaseline(
+            syntax_by_path={
+                "a.js": {"valid": False, "errors": ["Line 4: Unexpected token"]},
+            }
+        )
+        current = {"valid": False, "errors": ["Line 6: Unexpected token"]}
+        new, pre = split_syntax_failures(base, current, "a.js")
+        self.assertEqual(new, [])
+        self.assertEqual(len(pre), 1)
+
     def test_split_new_vs_preexisting(self) -> None:
         base = TurnBaseline(
             syntax_by_path={

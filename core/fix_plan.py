@@ -70,11 +70,26 @@ def parse_report_issues(raw: list[dict[str, Any]]) -> tuple[FixPlanState | None,
 
 
 def mark_issue_done(state: FixPlanState | None, *, path: str, syntax_valid: bool) -> None:
-    if state is None or not syntax_valid:
+    """Deprecated per-edit marking — use resolve_open_issues_on_turn_success at turn end."""
+    return
+
+
+def resolve_open_issues_on_turn_success(
+    state: FixPlanState | None,
+    *,
+    syntax_gate: str,
+    runtime_verify: str,
+    touched_paths: set[str],
+) -> None:
+    """Mark fix-plan issues done only after a successful gated turn, not on first disk edit."""
+    if state is None:
         return
-    cur = state.current()
-    if not cur:
+    if syntax_gate != "passed":
         return
-    norm = path.replace("\\", "/").lower()
-    if cur.file.replace("\\", "/").lower() == norm or not cur.file:
-        cur.status = "done"
+    if runtime_verify == "failed":
+        return
+    touched = {p.replace("\\", "/").lower() for p in touched_paths}
+    for issue in list(state.open_issues()):
+        norm_file = issue.file.replace("\\", "/").lower() if issue.file else ""
+        if not norm_file or norm_file in touched:
+            issue.status = "done"

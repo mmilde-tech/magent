@@ -42,8 +42,66 @@ def _normalize_selector(selector: str) -> str:
     return s
 
 
+def _brace_span_js_aware(lines: list[str], open_line: int) -> tuple[int, int] | None:
+    """Brace balance from open_line, ignoring `{`/`}` inside strings and comments."""
+    start = max(1, open_line)
+    depth = 0
+    started = False
+    in_str: str | None = None
+    escape = False
+    in_line_comment = False
+    in_block_comment = False
+
+    for i in range(start - 1, len(lines)):
+        line = lines[i]
+        col = 0
+        while col < len(line):
+            ch = line[col]
+            nxt = line[col + 1] if col + 1 < len(line) else ""
+            if in_line_comment:
+                break
+            if in_block_comment:
+                if ch == "*" and nxt == "/":
+                    in_block_comment = False
+                    col += 2
+                    continue
+                col += 1
+                continue
+            if in_str:
+                if escape:
+                    escape = False
+                elif ch == "\\":
+                    escape = True
+                elif ch == in_str:
+                    in_str = None
+                col += 1
+                continue
+            if ch == "/" and nxt == "/":
+                in_line_comment = True
+                col += 2
+                continue
+            if ch == "/" and nxt == "*":
+                in_block_comment = True
+                col += 2
+                continue
+            if ch in ("'", '"', "`"):
+                in_str = ch
+                col += 1
+                continue
+            if ch == "{":
+                depth += 1
+                started = True
+            elif ch == "}":
+                depth -= 1
+                if started and depth == 0:
+                    return start, i + 1
+            col += 1
+        in_line_comment = False
+    return None
+
+
 def _brace_span(lines: list[str], open_line: int) -> tuple[int, int] | None:
-    """1-based inclusive span from line with opening `{`."""
+    """Fallback naive span (CSS)."""
     start = max(1, open_line)
     depth = 0
     started = False
@@ -95,23 +153,42 @@ def _resolve_js(text: str, selector: str) -> BlockSpan | str:
         if m and m.group(1) == name:
             brace_line = i + 1
             if "{" in line:
-                span = _brace_span(lines, brace_line)
+                span = _brace_span_js_aware(lines, brace_line)
             else:
+                span = None
                 for j in range(i + 1, min(i + 8, len(lines))):
                     if "{" in lines[j]:
-                        span = _brace_span(lines, j + 1)
+                        span = _brace_span_js_aware(lines, j + 1)
                         break
-                else:
+                if span is None:
                     return f"Could not find opening brace for JS function {name!r}"
             if span:
                 return BlockSpan(span[0], span[1], "javascript_function", name)
             return f"Unclosed brace for JS function {name!r}"
         m2 = _JS_METHOD.match(line)
         if m2 and m2.group(1) == name and "{" in line:
-            span = _brace_span(lines, i + 1)
+            span = _brace_span_js_aware(lines, i + 1)
             if span:
                 return BlockSpan(span[0], span[1], "javascript_method", name)
     return f"No JS function {name!r}"
+
+
+def _css_rule_matches(query: str, prelude: str) -> bool:
+    q = " ".join(query.split())
+    p = " ".join(prelude.split())
+    if q == p:
+        return True
+    if q.startswith("."):
+        token = q[1:]
+        if not token or " " in q:
+            return False
+        if re.search(rf"(^|[\s>+~,.(])\.{re.escape(token)}([\s{{:,.#]|$)", p):
+            if p == q or p.endswith(q) or f" {q}" in f" {p} ":
+                return True
+        return False
+    if q.startswith("#"):
+        return p == q or p.endswith(q)
+    return False
 
 
 def _resolve_css(text: str, selector: str) -> BlockSpan | str:
@@ -119,28 +196,39 @@ def _resolve_css(text: str, selector: str) -> BlockSpan | str:
     if not sel:
         return "Empty CSS selector"
     lines = text.replace("\r\n", "\n").split("\n")
-    norm_sel = " ".join(sel.split())
+    matches: list[tuple[int, int, str]] = []
     for i, line in enumerate(lines):
         stripped = line.strip()
-        if "{" in line:
-            prelude = line.split("{", 1)[0].strip()
-            pre_norm = " ".join(prelude.split())
-            if pre_norm == norm_sel or norm_sel in pre_norm or pre_norm.endswith(norm_sel.lstrip(".")):
-                span = _rule_line_span(lines, i + 1)
-                return BlockSpan(span[0], span[1], "css_rule", sel)
         if stripped.startswith("@"):
             continue
+        prelude = ""
+        brace_line = i + 1
+        if "{" in line:
+            prelude = line.split("{", 1)[0].strip()
+        else:
             m = _CSS_SEL.match(line)
-            if m and norm_sel in " ".join(m.group(2).split()):
-                brace_line = i + 1
-                if "{" not in line:
-                    for j in range(i + 1, min(i + 4, len(lines))):
-                        if "{" in lines[j]:
-                            brace_line = j + 1
-                            break
-                span = _rule_line_span(lines, brace_line)
-                return BlockSpan(span[0], span[1], "css_rule", sel)
-    return f"No CSS rule for selector {sel!r}"
+            if m:
+                prelude = m.group(2).strip()
+                for j in range(i + 1, min(i + 4, len(lines))):
+                    if "{" in lines[j]:
+                        brace_line = j + 1
+                        break
+        if not prelude:
+            continue
+        if not _css_rule_matches(sel, prelude):
+            continue
+        span = _rule_line_span(lines, brace_line)
+        matches.append((span[0], span[1], prelude))
+    if not matches:
+        return f"No CSS rule for selector {sel!r}"
+    if len(matches) > 1:
+        preludes = ", ".join(m[2][:40] for m in matches[:4])
+        return (
+            f"Ambiguous CSS selector {sel!r} — {len(matches)} rules "
+            f"({preludes}). Use read_file with line_numbers or a longer selector."
+        )
+    s0, s1, prelude = matches[0]
+    return BlockSpan(s0, s1, "css_rule", sel)
 
 
 class _IdFinder(HTMLParser):
@@ -148,25 +236,29 @@ class _IdFinder(HTMLParser):
         super().__init__()
         self.element_id = element_id
         self.span: tuple[int, int] | None = None
-        self._stack: list[tuple[str, int]] = []
+        self._active = False
+        self._depth = 0
+        self._start_line = 0
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         aid = dict(attrs).get("id")
         line = self.getpos()[0]
-        if aid == self.element_id:
-            self._stack = [(tag.lower(), line)]
-        elif self._stack:
-            self._stack.append((tag.lower(), line))
+        if aid == self.element_id and not self._active:
+            self._active = True
+            self._depth = 1
+            self._start_line = line
+            return
+        if self._active:
+            self._depth += 1
 
     def handle_endtag(self, tag: str) -> None:
-        if not self._stack:
+        if not self._active:
             return
-        if tag.lower() == self._stack[0][0]:
-            start = self._stack[0][1]
-            self.span = (start, self.getpos()[0])
-            self._stack = []
-        elif self._stack and len(self._stack) > 1:
-            self._stack.pop()
+        self._depth -= 1
+        if self._depth <= 0:
+            self.span = (self._start_line, self.getpos()[0])
+            self._active = False
+            self._depth = 0
 
 
 def _resolve_html_id(text: str, selector: str) -> BlockSpan | str:

@@ -274,7 +274,7 @@ EDIT_FUZZY_HINT = os.environ.get("MAGENT_EDIT_FUZZY_HINT", "1").lower() not in (
     "no",
 )
 # Auto-apply edit when one block scores >= 0.9 (guarded for Python/YAML).
-EDIT_FUZZY_AUTO = os.environ.get("MAGENT_EDIT_FUZZY_AUTO", "1").lower() not in (
+EDIT_FUZZY_AUTO = os.environ.get("MAGENT_EDIT_FUZZY_AUTO", "0").lower() not in (
     "0",
     "false",
     "no",
