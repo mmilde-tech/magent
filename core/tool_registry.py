@@ -109,7 +109,13 @@ def openai_tool_schemas(
         from core.mcp_hub import mcp_tool_schemas_for_workspace
 
         base = base + mcp_tool_schemas_for_workspace(workspace)
-    return base
+    from core.tool_schema_compact import (
+        compact_tool_schemas,
+        filter_schemas_for_workspace,
+    )
+
+    base = filter_schemas_for_workspace(base, workspace)
+    return compact_tool_schemas(base)
 
 
 def _build_tool_schemas() -> list[dict]:

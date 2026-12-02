@@ -17,6 +17,8 @@ def test_edit_repair_fixtures_listed():
     assert "missing_brace_js" in names
     assert "wrong_id_html_js" in names
     assert "unclosed_html_tag" in names
+    assert "js_delegate_data_index" in names
+    assert "css_wrong_rule_target" in names
 
 
 def test_plumbing_all_fixtures():

@@ -1,5 +1,5 @@
 {
-  "fixtures": 6,
+  "fixtures": 8,
   "all_broken_checks_fail": true,
   "all_guards_pass_on_broken": true,
   "results": [
@@ -8,6 +8,20 @@
       "check_passes_on_broken_fixture": true,
       "must_still_pass_on_broken": true,
       "check_output": "expected one .title rule, found 2",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "css_wrong_rule_target",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "missing .title rule",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "js_delegate_data_index",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "delegation still reads data-index from event.target",
       "guard_output": "ok"
     },
     {
@@ -28,7 +42,7 @@
       "fixture": "missing_brace_js",
       "check_passes_on_broken_fixture": true,
       "must_still_pass_on_broken": true,
-      "check_output": "E:\\work\\magent\\evals\\edit_repair\\fixtures\\missing_brace_js\\project\\app.js:7\n}\n \n\nSyntaxError: Unexpected end of input\n    at wrapSafe (node:internal/modules/cjs/loader:1762:18)\n    at checkSyntax (node:internal/main/check_syntax:76:3)\n\nNode.js v25.9.0",
+      "check_output": "<workspace>/app.js:7\n}\n \n\nSyntaxError: Unexpected end of input\n    at wrapSafe (node:internal/modules/cjs/loader:1762:18)\n    at checkSyntax (node:internal/main/check_syntax:76:3)\n\nNode.js v25.9.0",
       "guard_output": "ok"
     },
     {

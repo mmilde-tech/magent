@@ -273,6 +273,15 @@ EDIT_FUZZY_HINT = os.environ.get("MAGENT_EDIT_FUZZY_HINT", "1").lower() not in (
     "false",
     "no",
 )
+# Compact tool schemas in the model prompt (shorter descriptions; see tool_schema_compact.py).
+TOOL_SCHEMA_COMPACT = os.environ.get("MAGENT_TOOL_SCHEMA_COMPACT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+TOOL_SCHEMA_MAX_DESC = int(os.environ.get("MAGENT_TOOL_SCHEMA_MAX_DESC", "120"))
+# Warn in doctor/log when estimated tool-schema tokens exceed this (rough chars/4).
+TOOL_SCHEMA_TOKEN_BUDGET_WARN = int(os.environ.get("MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN", "2900"))
 # Auto-apply edit when one block scores >= 0.9 (guarded for Python/YAML).
 EDIT_FUZZY_AUTO = os.environ.get("MAGENT_EDIT_FUZZY_AUTO", "0").lower() not in (
     "0",

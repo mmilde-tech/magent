@@ -91,7 +91,13 @@ def load_mcp_servers(workspace: Path) -> tuple[list[McpServerConfig], str | None
                 timeout_sec=timeout,
             )
         )
-    note = f"Loaded MCP config from {raw_path.relative_to(workspace)}" if raw_path else None
+    note = None
+    if raw_path is not None:
+        try:
+            rel = raw_path.resolve().relative_to(workspace.resolve())
+            note = f"Loaded MCP config from {rel.as_posix()}"
+        except ValueError:
+            note = f"Loaded MCP config from {raw_path.name}"
     return out, note
 
 

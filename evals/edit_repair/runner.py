@@ -65,14 +65,17 @@ def _run_script(path: Path, *, workspace: Path | None = None) -> tuple[bool, str
 def run_plumbing(fixture_dir: Path) -> PlumbingResult:
     check = fixture_dir / "check.py"
     guard = fixture_dir / "must_still_pass.py"
-    ok_check, out_check = _run_script(check)
-    ok_guard, out_guard = _run_script(guard)
+    ok_check, out_check = _run_script(check, workspace=fixture_dir / "project")
+    ok_guard, out_guard = _run_script(guard, workspace=fixture_dir / "project")
+    from core.tool_schema_compact import sanitize_eval_output
+
+    ws = fixture_dir / "project"
     return PlumbingResult(
         fixture=fixture_dir.name,
         check_passes_on_broken_fixture=not ok_check,
         must_still_pass_on_broken=ok_guard,
-        check_output=out_check[:500],
-        guard_output=out_guard[:500],
+        check_output=sanitize_eval_output(out_check, workspace=ws),
+        guard_output=sanitize_eval_output(out_guard, workspace=ws),
     )
 
 

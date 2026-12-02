@@ -1,6 +1,6 @@
 # Harness reliability — execution plan
 
-Status: **P0–P1 implemented** (see git history). Item 9 (tool schema trim) and item 10 (live baseline + extra fixtures) remain optional follow-ups.
+Status: **P0–P1 + items 9–10 implemented** (tool schema compaction, eval plumbing hygiene, two new fixtures). Live edit-repair baseline remains maintainer-only when llama is up.
 
 ## What already works (keep)
 
@@ -122,20 +122,22 @@ Already addressed in tree (brace `when_touched`, container sliders, delegation a
 
 ---
 
-### 9. Tool schema size (~3.4k tokens)
+### 9. Tool schema size (~3.4k tokens) — **DONE** ✓
 
-**Plan:** Tool tiers by mode (ASK vs ACT); trim descriptions to one line + “see skill”; measure with `scripts/prompt_token_estimate.py` (add if missing). Target <2k tokens default ACT set.
+**Shipped:** `core/tool_schema_compact.py` compacts descriptions (strips nested parameter docs) + drops maintainer-only `run_edit_evals` outside the mAgent install; env `MAGENT_TOOL_SCHEMA_COMPACT`, `MAGENT_TOOL_SCHEMA_MAX_DESC`, `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (~2900 est. tokens vs ~3350 raw). Measure: `python scripts/prompt_token_estimate.py`. Tests: `tests/test_tool_schema_compact.py`.
 
 ---
 
-### 10. Eval corpus + hygiene
+### 10. Eval corpus + hygiene — **DONE** ✓ (fixtures + plumbing sanitize)
 
-**Plan:**
+**Shipped:**
 
-1. Live baseline: `python scripts/run_edit_evals.py --live --runs 3 --write-baseline` (exclude `live_run_*.txt` from git).
-2. Add 2–3 behavioral fixtures (delegation index, CSS wrong-target guard) — not gradient-specific.
-3. CI: do not write tracked files with machine paths; Playwright tests skip when browser missing (`pytest.importorskip` already partial).
-4. Fix Mac MCP path tests (real bug) + Chromium install note in dev docs.
+1. Fixtures `js_delegate_data_index`, `css_wrong_rule_target` (+ plumbing via `sanitize_eval_output`).
+2. Regenerate: `python scripts/run_edit_evals.py --plumbing-only --write-plumbing-baseline` (no machine paths in `plumbing.json`).
+3. Playwright contrast tests skip when Chromium cannot launch.
+4. `load_mcp_servers` note avoids `relative_to` crash on out-of-workspace config paths.
+
+**Maintainer:** live baseline `python scripts/run_edit_evals.py --live --runs 3 --write-baseline`; do not commit `live_run_*.txt`.
 
 ---
 
