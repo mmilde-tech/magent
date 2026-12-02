@@ -261,6 +261,30 @@ EDIT_FILE_RELAXED_MATCH = os.environ.get("MAGENT_EDIT_FILE_RELAXED", "1").lower(
     "true",
     "yes",
 )
+# Off: no relaxed whitespace edit_file on .py/.yaml/.yml (indentation-sensitive).
+EDIT_RELAXED_INDENT_SAFE = os.environ.get("MAGENT_EDIT_RELAXED_INDENT_SAFE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Fuzzy closest-block hints when old_string is missing (see core/edit_fuzzy_match.py).
+EDIT_FUZZY_HINT = os.environ.get("MAGENT_EDIT_FUZZY_HINT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Auto-apply edit when one block scores >= 0.9 (guarded for Python/YAML).
+EDIT_FUZZY_AUTO = os.environ.get("MAGENT_EDIT_FUZZY_AUTO", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Refuse apply_patch hunks without enough matching context (no remove-anchor-minimal).
+PATCH_STRICT_ANCHOR = os.environ.get("MAGENT_PATCH_STRICT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
 # Local models often emit one giant multi-hunk patch that never matches — split instead.
 APPLY_PATCH_MAX_HUNKS = int(os.environ.get("MAGENT_APPLY_PATCH_MAX_HUNKS", "6"))
 # Experimental: strict JSON tool schemas (MAGENT_LLM_JSON_TOOLS=1). LM Studio support varies.
@@ -405,9 +429,68 @@ READ_STALE_GUARD_ENABLED = os.environ.get("MAGENT_READ_STALE_GUARD", "1").lower(
 READ_BEFORE_EDIT_ALLOW_CREATE = True
 # After edits, fail the turn if any touched file was never read_file'd (safety net).
 READ_BEFORE_EDIT_GATE_ON_COMPLETE = True
-# Cumulative added+removed unified-diff lines per file per agent turn (0 = off). New files exempt.
+# Cumulative unified-diff line churn per file per agent turn (0 = off). New files exempt.
 MAX_EDIT_LINES_PER_FILE_PER_TURN = int(
-    os.environ.get("MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN", "120")
+    os.environ.get("MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN", "300")
+)
+# Warn near budget (70%) before hard block; relax block when same path edited within 3 tool steps.
+EDIT_LINE_BUDGET_SOFT = os.environ.get("MAGENT_EDIT_LINE_BUDGET_SOFT", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Revert write/edit/patch/replace_lines when syntax goes valid → invalid (see core/edit_syntax_transaction.py).
+EDIT_REVERT_ON_SYNTAX_REGRESSION = os.environ.get(
+    "MAGENT_EDIT_REVERT_ON_SYNTAX_REGRESSION", "1"
+).lower() not in ("0", "false", "no")
+# Snapshot gate failures at turn start; only nudge the model on new failures (see core/turn_baseline.py).
+GATE_BASELINE_ENABLED = os.environ.get("MAGENT_GATE_BASELINE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Pin latest read_file/read_block per path during context trim (edit reliability).
+CONTEXT_PIN_READS_ENABLED = os.environ.get("MAGENT_CONTEXT_PIN_READS", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Structured report_issues + fix-plan focus for fix turns.
+FIX_PLAN_ENABLED = os.environ.get("MAGENT_FIX_PLAN", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Lower temperature during tool-calling edit turns.
+EDIT_TURN_TEMPERATURE = float(os.environ.get("MAGENT_EDIT_TURN_TEMPERATURE", "0.12"))
+EDIT_TURN_TEMPERATURE_ENABLED = os.environ.get("MAGENT_EDIT_TURN_TEMP_ENABLED", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# After harness edits in the mAgent repo, run edit-repair plumbing evals before finishing the turn.
+EDIT_EVALS_AUTO_PLUMBING = os.environ.get("MAGENT_EDIT_EVALS_AUTO_PLUMBING", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# When auto plumbing fails, block turn completion (otherwise append a warning only).
+EDIT_EVALS_AUTO_STRICT = os.environ.get("MAGENT_EDIT_EVALS_AUTO_STRICT", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+# With run_edit_evals / /edit-evals suite on non-magent projects, run pytest when present.
+EDIT_EVALS_INCLUDE_TESTS = os.environ.get("MAGENT_EDIT_EVALS_INCLUDE_TESTS", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+# Flag successful writes that only change comments/whitespace (do not count as progress).
+EDIT_NO_PROGRESS_ENABLED = os.environ.get("MAGENT_EDIT_NO_PROGRESS", "1").lower() not in (
+    "0",
+    "false",
+    "no",
 )
 
 # Phase C: run .local-agent/verify.yaml hooks after syntax gate (needs FULL for shell).

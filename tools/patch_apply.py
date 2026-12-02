@@ -8,8 +8,9 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+import config
 from core.edit_string_normalize import denormalize_llm_tool_string, patch_lines_equivalent
 
 @dataclass
@@ -33,12 +34,22 @@ def _normalize_line_for_match(line: str) -> str:
     return line.replace("\t", "    ").rstrip()
 
 
-def _line_equal(a: str, b: str) -> bool:
+def _line_equal(a: str, b: str, *, allow_css_shorthand: bool = True) -> bool:
     na = _normalize_line_for_match(denormalize_llm_tool_string(a))
     nb = _normalize_line_for_match(b)
     if na == nb:
         return True
-    return patch_lines_equivalent(denormalize_llm_tool_string(a), b)
+    return patch_lines_equivalent(
+        denormalize_llm_tool_string(a), b, allow_css_shorthand=allow_css_shorthand
+    )
+
+
+def _strict_line_equal(a: str, b: str) -> bool:
+    return _line_equal(a, b, allow_css_shorthand=False)
+
+
+def _hunk_context_line_count(hunk: _Hunk) -> int:
+    return sum(1 for raw in hunk.lines if raw.startswith(" ") and len(raw) > 1 and raw[1:].strip())
 
 
 def _normalize_patch(patch: str) -> str:
@@ -188,7 +199,7 @@ def _removes_inside_consumed(
     if not removes or consumed < len(removes):
         return False
     for i in range(start, start + consumed - len(removes) + 1):
-        if all(_line_equal(lines[i + j], removes[j]) for j in range(len(removes))):
+        if all(_strict_line_equal(lines[i + j], removes[j]) for j in range(len(removes))):
             return True
     return False
 
@@ -199,7 +210,7 @@ def _find_remove_block_starts(lines: list[str], removes: list[str]) -> list[int]
     n = len(removes)
     out: list[int] = []
     for i in range(len(lines) - n + 1):
-        if all(_line_equal(lines[i + j], removes[j]) for j in range(n)):
+        if all(_strict_line_equal(lines[i + j], removes[j]) for j in range(n)):
             out.append(i)
     return out
 
@@ -357,7 +368,15 @@ def _find_hunk_start(
         (5, True, "relaxed-gap5"),
     ]
     last_ambiguous: list[int] | None = None
+    min_ctx = 2 if config.PATCH_STRICT_ANCHOR else 0
     for gap, fuzzy_blank, mode in strategies:
+        if (
+            config.PATCH_STRICT_ANCHOR
+            and mode != "exact"
+            and _hunk_context_line_count(hunk) < min_ctx
+            and old_slice
+        ):
+            continue
         pool = _find_candidates(
             lines, old_slice, gap_blanks=gap, fuzzy_blank_context=fuzzy_blank
         )
@@ -390,11 +409,12 @@ def _find_hunk_start(
                     return _FindHunkResult(
                         match=_HunkMatch(anchor, span, "remove-anchor")
                     )
-            return _FindHunkResult(
-                match=_HunkMatch(
-                    anchor, len(removes), "remove-anchor-minimal"
+            if not config.PATCH_STRICT_ANCHOR:
+                return _FindHunkResult(
+                    match=_HunkMatch(
+                        anchor, len(removes), "remove-anchor-minimal"
+                    )
                 )
-            )
         elif len(anchors) > 1:
             if read_window:
                 n = len(removes)
@@ -470,9 +490,10 @@ def _apply_hunks(
     hunks: list[_Hunk],
     *,
     read_window: tuple[int, int] | None = None,
-) -> tuple[list[str] | None, str | None]:
+) -> tuple[list[str] | None, str | None, list[dict]]:
     out = list(lines)
     offset = 0
+    hunk_matches: list[dict] = []
     for hunk in hunks:
         old_slice, new_slice = _hunk_old_new_slices(hunk)
         hint = hunk.old_start + offset
@@ -480,11 +501,11 @@ def _apply_hunks(
             out, old_slice, hint, hunk=hunk, read_window=read_window
         )
         if found.ambiguous_line_numbers:
-            return None, _ambiguous_patch_message(found.ambiguous_line_numbers)
+            return None, _ambiguous_patch_message(found.ambiguous_line_numbers), []
         if found.match is None:
             diag_start = max(0, min(hunk.old_start - 1 + offset, len(out) - 1))
             detail = _mismatch_detail(out, diag_start, old_slice)
-            return None, detail
+            return None, detail, []
         match = found.match
         start = match.start
         if match.mode == "remove-anchor-minimal":
@@ -494,14 +515,39 @@ def _apply_hunks(
             for j, inserted in enumerate(plus):
                 out.insert(start + j, inserted)
             offset += len(plus) - len(removes)
+            hunk_matches.append(
+                {
+                    "start_line": start + 1,
+                    "end_line": start + len(removes),
+                    "mode": match.mode,
+                }
+            )
             continue
         consumed = match.consumed if match.consumed > 0 else len(old_slice)
+        hunk_matches.append(
+            {
+                "start_line": start + 1,
+                "end_line": start + consumed,
+                "mode": match.mode,
+            }
+        )
         del out[start : start + consumed]
         delta = len(new_slice) - consumed
         for j, inserted in enumerate(new_slice):
             out.insert(start + j, inserted)
         offset += delta
-    return out, None
+    return out, None, hunk_matches
+
+
+@dataclass
+class PatchApplyOutcome:
+    text: str | None = None
+    error: str | None = None
+    hunk_matches: list[dict] = field(default_factory=list)
+
+    def __iter__(self):
+        yield self.text
+        yield self.error
 
 
 def apply_unified_patch_to_text(
@@ -509,7 +555,7 @@ def apply_unified_patch_to_text(
     patch: str,
     *,
     read_window: tuple[int, int] | None = None,
-) -> tuple[str | None, str | None]:
+) -> PatchApplyOutcome:
     """
     Returns (new_text, error). Supports one-file unified diff hunks (@@ headers).
     Locates hunks by context lines when @@ line numbers are wrong (common with local LLMs).
@@ -518,21 +564,25 @@ def apply_unified_patch_to_text(
     """
     patch = _normalize_patch(patch).strip()
     if not patch:
-        return None, "empty patch"
+        return PatchApplyOutcome(error="empty patch")
     hunks = _parse_hunks(patch)
     if not hunks:
-        return (
-            None,
-            "no @@ hunks found — patch must include @@ -l,s +l,s @@ headers and "
-            "lines starting with space, -, or + (not only ---/+++ file headers).",
+        return PatchApplyOutcome(
+            error=(
+                "no @@ hunks found — patch must include @@ -l,s +l,s @@ headers and "
+                "lines starting with space, -, or + (not only ---/+++ file headers)."
+            )
         )
     lines = original.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-    applied, perr = _apply_hunks(lines, hunks, read_window=read_window)
+    applied, perr, hunk_matches = _apply_hunks(lines, hunks, read_window=read_window)
     if applied is None:
-        return None, perr or "patch hunk did not match file content (read_file and retry)"
+        return PatchApplyOutcome(
+            error=perr or "patch hunk did not match file content (read_file and retry)",
+            hunk_matches=hunk_matches,
+        )
     new_text = "\n".join(applied)
     had_trailing_nl = original.endswith("\n")
     new_text = new_text.rstrip("\n")
     if had_trailing_nl or not original:
         new_text += "\n"
-    return new_text, None
+    return PatchApplyOutcome(text=new_text, hunk_matches=hunk_matches)

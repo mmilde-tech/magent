@@ -125,6 +125,8 @@ def run_syntax_gate(
     turn_trust: TurnTrustReport,
     ui: AgentUI,
     backups: object | None = None,
+    turn_baseline: object | None = None,
+    pre_existing_issues: list[dict] | None = None,
 ) -> GateStepResult:
     if not config.SYNTAX_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
@@ -140,6 +142,16 @@ def run_syntax_gate(
         ui=ui,
         strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
     )
+    if turn_baseline is not None and config.GATE_BASELINE_ENABLED:
+        from core.turn_baseline import filter_syntax_gate_with_baseline
+
+        gate_report, pre = filter_syntax_gate_with_baseline(gate_report, turn_baseline)
+        if pre and pre_existing_issues is not None:
+            pre_existing_issues.extend(pre)
+        if pre:
+            ui.activity_note(
+                f"Syntax baseline: {len(pre)} file(s) still have pre-existing issues (not nudging)."
+            )
     ui.syntax_gate_summary(gate_report)
     if gate_report.passed:
         turn_trust.syntax = "passed"
@@ -356,6 +368,7 @@ def run_web_smoke_gate(
     counters: WebSmokeGateCounters,
     turn_trust: TurnTrustReport,
     ui: AgentUI,
+    turn_baseline: object | None = None,
 ) -> GateStepResult:
     if not config.BUILTIN_WEB_SMOKE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
@@ -389,6 +402,14 @@ def run_web_smoke_gate(
                 touched_paths,
                 skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
                 permission=permission,
+            )
+    if turn_baseline is not None and config.GATE_BASELINE_ENABLED:
+        from core.turn_baseline import filter_web_smoke_failures
+
+        web_smoke, pre_smoke = filter_web_smoke_failures(web_smoke, turn_baseline)
+        if pre_smoke:
+            ui.activity_note(
+                f"Smoke baseline: {len(pre_smoke)} pre-existing browser issue(s) not nudging model."
             )
     if (
         web_smoke.passed

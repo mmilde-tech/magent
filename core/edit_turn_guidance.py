@@ -16,8 +16,7 @@ def web_repair_user_suffix(user_text: str) -> str:
     return (
         "\n\n---\n"
         f"{WEB_REPAIR_TAG} Existing static pipeline (HTML/CSS/JS) — surgical fix only.\n"
-        "Workflow: read_file the files you will touch (with line_numbers) → "
-        "apply_patch or edit_file with 4–12 verbatim lines → validate_syntax.\n"
+        "Workflow: read_block or read_file → replace_block, apply_patch, or edit_file → validate_syntax.\n"
         "• Fix only what the user named; do not restyle the whole site or chase smoke/contrast "
         "unless they asked for /smoke or theme in this message.\n"
         "• Prefer apply_patch on css/js; touch index.html only when markup/DOM/script order is wrong.\n"

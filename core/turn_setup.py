@@ -57,6 +57,7 @@ class TurnSetupResult:
     vision_bridged: bool
     use_vision: bool
     model_error: str | None = None
+    edit_turn_temperature: float | None = None
 
 
 def resolve_inline_images(
@@ -254,6 +255,17 @@ def setup_turn(
         ui.activity_note(
             "Agent is ASK — file edits and update_plan write need ACT (/act or sidebar Agent → ACT)."
         )
+    edit_turn_temperature: float | None = None
+    from config import EDIT_TURN_TEMPERATURE, EDIT_TURN_TEMPERATURE_ENABLED
+    from core.intent_signals import user_fix_intent
+
+    if (
+        EDIT_TURN_TEMPERATURE_ENABLED
+        and user_fix_intent(user_text)
+        and not modes.read_only_turn
+        and not ask_mode
+    ):
+        edit_turn_temperature = EDIT_TURN_TEMPERATURE
     return TurnSetupResult(
         model_id=model_id,
         user_text=user_text,
@@ -268,4 +280,5 @@ def setup_turn(
         vision_bridged=vision_bridged,
         use_vision=use_vision,
         model_error=model_error,
+        edit_turn_temperature=edit_turn_temperature,
     )

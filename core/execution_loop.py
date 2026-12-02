@@ -395,11 +395,19 @@ class AgentSession:
                 record_usage=self.record_llm_usage,
             )
 
+        def _unpin_read(path: str) -> None:
+            norm = path.replace("\\", "/")
+            turn_reads = getattr(self, "_turn_paths_read", None)
+            if turn_reads is not None:
+                turn_reads.discard(norm)
+
         self.messages = trim_context(
             self.messages,
             model_id=self.model_id,
             on_warn=_warn,
             compact=_compact if config.LLM_CONTEXT_COMPACT_ENABLED else None,
+            preserve_tool_call_ids=getattr(self, "_pinned_read_tool_ids", None),
+            on_read_unpinned=_unpin_read,
         )
 
     def _complete_read_turn_summary(self, ui: AgentUI, *, step: int) -> tuple[str, int]:
@@ -469,6 +477,25 @@ class AgentSession:
         turn_trust: TurnTrustReport,
         iteration: int,
     ) -> AgentRunResult:
+        from core.edit_evals_autocheck import post_turn_auto_plumbing
+
+        auto_failed, auto_note = post_turn_auto_plumbing(
+            self.workspace, touched_paths, ui, self.permission
+        )
+        if auto_note:
+            assistant_text = (
+                f"{assistant_text.rstrip()}\n\n{auto_note}"
+                if assistant_text.strip()
+                else auto_note
+            )
+        if auto_failed:
+            self.persist(last_user_preview=user_text)
+            return AgentRunResult(
+                False,
+                assistant_text=assistant_text,
+                iterations=iteration,
+                error="Edit-repair plumbing evals failed (MAGENT_EDIT_EVALS_AUTO_STRICT).",
+            )
         explore = self.ask_mode or user_explore_read_intent(user_text)
         cross = assistant_disk_path_crosscheck(
             assistant_text,
@@ -630,6 +657,19 @@ class AgentSession:
         )
         if turn.model_error:
             return AgentRunResult(False, error=turn.model_error)
+        from core.edit_evals_autocheck import try_immediate_edit_eval_turn
+
+        immediate = try_immediate_edit_eval_turn(
+            self.workspace, user_text, ui, self.permission
+        )
+        if immediate is not None:
+            self.messages.append({"role": "user", "content": turn.user_content})
+            if immediate.assistant_text:
+                self.messages.append(
+                    {"role": "assistant", "content": immediate.assistant_text}
+                )
+            self.record_turn_to_project_memory(user_text, immediate)
+            return immediate
         self.model_id = turn.model_id
         self.last_turn_mode = turn.mode_report
         user_text = turn.user_text
@@ -652,6 +692,11 @@ class AgentSession:
         tools = turn.tools
         effective_perm = turn.effective_perm
         ctx = turn.tool_context
+        edit_turn_temp = turn.edit_turn_temperature
+        fix_plan_state = None
+        pinned_read_ids: set[str] = set()
+        pins_by_path: dict[str, str] = {}
+        edit_failures_by_path: dict[str, int] = {}
         self.messages.append({"role": "user", "content": user_content})
         self._turn_messages_backup = copy.deepcopy(self.messages)
         if image_paths:
@@ -669,6 +714,8 @@ class AgentSession:
         runtime_verify_gate_ct = RuntimeVerifyGateCounters()
         verify_gate_ct = VerifyGateCounters()
         paths_read_this_turn: set[str] = set()
+        self._turn_paths_read = paths_read_this_turn
+        self._pinned_read_tool_ids = pinned_read_ids
         touched_paths: set[str] = set()
         successful_edits = 0
         failed_edits: list[dict[str, str]] = []
@@ -680,11 +727,26 @@ class AgentSession:
         minimal_edit_nudge_sent = False
         read_path_counts: dict[str, int] = {}
         read_repeat_nudge: set[str] = set()
+        no_progress_by_path: dict[str, int] = {}
         smoke_passed_since_edit = False
         syntax_valid_since_edit = False
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
+        from core.turn_baseline import TurnBaseline, capture_turn_baseline
+        from core.turn_integrity import collect_target_paths, paths_mentioned
+
+        _baseline_paths = sorted(
+            paths_mentioned(user_text, workspace=self.workspace)
+            | collect_target_paths(user_text, "", self.workspace)
+        )
+        _include_smoke = any(
+            p.lower().endswith((".html", ".htm")) for p in _baseline_paths
+        )
+        turn_baseline: TurnBaseline | None = capture_turn_baseline(
+            self.workspace, _baseline_paths, include_web_smoke=_include_smoke
+        )
+        pre_existing_gate_issues: list[dict] = []
         batch_guidance = ToolBatchGuidance(
             self.messages,
             lambda: self.trim_messages(ui),
@@ -876,6 +938,7 @@ class AgentSession:
                         stream=use_stream,
                         on_live=_on_live,
                         should_cancel=self.cancel_event.is_set,
+                        temperature=edit_turn_temp,
                     )
                     if self.cancel_event.is_set():
                         self.messages = sanitize_tool_history(self.messages)
@@ -900,6 +963,7 @@ class AgentSession:
                             stream=False,
                             on_live=_on_live,
                             should_cancel=self.cancel_event.is_set,
+                            temperature=edit_turn_temp,
                         )
                     if (
                         llm_err
@@ -926,6 +990,7 @@ class AgentSession:
                                 stream=False,
                                 on_live=_on_live,
                                 should_cancel=self.cancel_event.is_set,
+                                temperature=edit_turn_temp,
                             )
                     if not llm_err and message is not None:
                         self._note_llm_usage(ui, llm_progress)
@@ -1202,7 +1267,13 @@ class AgentSession:
                             if (
                                 config.READ_BEFORE_EDIT_ENABLED
                                 and name
-                                in ("edit_file", "write_file", "apply_patch", "replace_lines")
+                                in (
+                                    "edit_file",
+                                    "write_file",
+                                    "apply_patch",
+                                    "replace_lines",
+                                    "replace_block",
+                                )
                                 and tool_path
                             ):
                                 digests = (
@@ -1221,7 +1292,13 @@ class AgentSession:
                             if (
                                 file_scope_turn
                                 and name
-                                in ("edit_file", "write_file", "apply_patch", "replace_lines")
+                                in (
+                                    "edit_file",
+                                    "write_file",
+                                    "apply_patch",
+                                    "replace_lines",
+                                    "replace_block",
+                                )
                                 and tool_path
                                 and not path_allowed_by_edit_scope(tool_path, edit_file_scope)
                             ):
@@ -1244,12 +1321,33 @@ class AgentSession:
                                 if config.READ_BEFORE_EDIT_AUTO_PEEK and tool_path:
                                     from tools.filesystem import tool_read_file
 
+                                    peek_start, peek_end = 1, 45
+                                    try:
+                                        raw_peek = tool_read_file(
+                                            self.workspace,
+                                            tool_path,
+                                            effective_perm,
+                                        )
+                                        if raw_peek.get("success") and raw_peek.get(
+                                            "content"
+                                        ):
+                                            from core.edit_peek import peek_line_window
+
+                                            window = peek_line_window(
+                                                name,
+                                                str(raw_peek["content"]),
+                                                arg_dict,
+                                            )
+                                            if window:
+                                                peek_start, peek_end = window
+                                    except Exception:
+                                        window = None
                                     peek = tool_read_file(
                                         self.workspace,
                                         tool_path,
                                         effective_perm,
-                                        start_line=1,
-                                        end_line=45,
+                                        start_line=peek_start,
+                                        end_line=peek_end,
                                         line_numbers=True,
                                     )
                                     if peek.get("success") and peek.get("content"):
@@ -1258,7 +1356,8 @@ class AgentSession:
                                             + str(peek["content"])[:2800]
                                         )
                                         ui.activity_note(
-                                            f"Auto-peeked {tool_path} (lines 1–45) after read-before-edit block"
+                                            f"Auto-peeked {tool_path} (lines {peek_start}–{peek_end}) "
+                                            "after read-before-edit block"
                                         )
                                 result = {
                                     "success": False,
@@ -1346,10 +1445,14 @@ class AgentSession:
                                             "(already valid since last edit)."
                                         )
                                     else:
+                                        ctx.fix_plan = fix_plan_state
+                                        ctx.turn_tool_step += 1
                                         result = cap_tool_result(
                                             name, execute_tool(name, args, ctx)
                                         )
                                 else:
+                                    ctx.fix_plan = fix_plan_state
+                                    ctx.turn_tool_step += 1
                                     result = cap_tool_result(
                                         name, execute_tool(name, args, ctx)
                                     )
@@ -1369,8 +1472,41 @@ class AgentSession:
                                             "/act (or sidebar Agent → ACT). You: explain that, "
                                             "then stop calling update_plan — use read_file when ACT."
                                         )
-                            if name == "read_file" and result.get("success"):
+                            if (
+                                name in EDIT_TOUCH_TOOLS
+                                and result.get("success")
+                                and tool_path
+                                and config.READ_STALE_GUARD_ENABLED
+                            ):
+                                from core.file_digest import refresh_path_digest_after_write
+
+                                refresh_path_digest_after_write(
+                                    ctx.path_read_digests,
+                                    ctx.read_line_windows,
+                                    self.workspace,
+                                    tool_path,
+                                )
+                                ctx.last_edit_tool_step_by_path[
+                                    tool_path.replace("\\", "/").lower()
+                                ] = ctx.turn_tool_step
+                            if name == "report_issues" and result.get("success"):
+                                fix_plan_state = ctx.fix_plan
+                                if fix_plan_state:
+                                    hint = fix_plan_state.focus_nudge()
+                                    if hint:
+                                        batch_guidance.queue(hint)
+                            if name in ("read_file", "read_block") and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
+                                from core.context_pins import register_pin, tool_result_path
+
+                                pin_path = tool_result_path(name, result) or tool_path
+                                if pin_path:
+                                    register_pin(
+                                        pins_by_path,
+                                        pinned_read_ids,
+                                        path=pin_path,
+                                        tool_call_id=tc.id,
+                                    )
                                 if tool_path and config.READ_STALE_GUARD_ENABLED:
                                     record_path_read_digest(
                                         ctx.path_read_digests, self.workspace, tool_path
@@ -1500,7 +1636,22 @@ class AgentSession:
                             if isinstance(rel_path, str) and rel_path.strip():
                                 if result.get("success"):
                                     touched_paths.add(rel_path.strip())
-                                    successful_edits += 1
+                                    rel_norm = rel_path.strip()
+                                    if result.get("no_progress"):
+                                        no_progress_by_path[rel_norm] = (
+                                            no_progress_by_path.get(rel_norm, 0) + 1
+                                        )
+                                        from core.edit_no_progress import no_progress_guidance
+
+                                        batch_guidance.queue(
+                                            no_progress_guidance(
+                                                path=rel_norm,
+                                                tool_name=name,
+                                                streak=no_progress_by_path[rel_norm],
+                                            )
+                                        )
+                                    else:
+                                        successful_edits += 1
                                     smoke_passed_since_edit = False
                                     syntax_valid_since_edit = False
                                     last_syntax_valid_path = ""
@@ -1538,14 +1689,27 @@ class AgentSession:
                                             or ui_feature_turn
                                         )
                                         and not minimal_edit_nudge_sent
-                                        and not syntax_still_bad
+                                        and sc.get("valid") is True
                                     ):
                                         minimal_edit_nudge_sent = True
                                         batch_guidance.queue(
-                                            "Minimal-change task: the edit succeeded on disk. "
-                                            "Reply done in chat and do not call more tools — "
-                                            "no contrast, theme, or other fixes this turn."
+                                            "Minimal-change task: edit saved and validate_syntax "
+                                            "passed for this file. Finish any remaining edits "
+                                            "for this request (e.g. matching HTML + JS), then "
+                                            "reply done — skip unrelated contrast/theme work."
                                         )
+                                    if not result.get("no_progress"):
+                                        from core.fix_plan import mark_issue_done
+
+                                        mark_issue_done(
+                                            fix_plan_state,
+                                            path=rel_path.strip(),
+                                            syntax_valid=sc.get("valid") is True,
+                                        )
+                                    if fix_plan_state:
+                                        hint = fix_plan_state.focus_nudge()
+                                        if hint:
+                                            batch_guidance.queue(hint)
                                 else:
                                     failed_edits.append(
                                         {
@@ -1582,7 +1746,28 @@ class AgentSession:
                                                 "4–10 contiguous lines into old_string (no literal \\n in "
                                                 "JSON). Earlier reads may have been trimmed from context."
                                             )
-                                    elif name == "apply_patch":
+                                    if rel_path and name in EDIT_TOUCH_TOOLS:
+                                        from core.edit_failure_ladder import (
+                                            ladder_nudge,
+                                            record_attempt,
+                                        )
+
+                                        att = record_attempt(
+                                            edit_failures_by_path, rel_path.strip()
+                                        )
+                                        ladder = ladder_nudge(
+                                            path=rel_path.strip(),
+                                            tool_name=name,
+                                            attempt=att,
+                                            error=str(result.get("error") or ""),
+                                            has_excerpt=bool(
+                                                result.get("attempted_excerpt")
+                                                or result.get("closest_excerpt")
+                                            ),
+                                        )
+                                        if ladder:
+                                            batch_guidance.queue(ladder)
+                                    if name == "apply_patch":
                                         err = str(result.get("error") or "")
                                         rel = rel_path.strip() if rel_path else tool_path
                                         if "context mismatch" in err or "did not match" in err:
@@ -1742,6 +1927,8 @@ class AgentSession:
                     turn_trust=turn_trust,
                     ui=ui,
                     backups=self.backups,
+                    turn_baseline=turn_baseline,
+                    pre_existing_issues=pre_existing_gate_issues,
                 )
                 if syn_step.action == "fail":
                     self.persist(last_user_preview=user_text)
@@ -1781,6 +1968,7 @@ class AgentSession:
                     counters=web_smoke_gate_ct,
                     turn_trust=turn_trust,
                     ui=ui,
+                    turn_baseline=turn_baseline,
                 )
                 if emit_gate_retry(ws_step, self.messages, ui, self.trim_messages):
                     continue
@@ -2045,6 +2233,13 @@ class AgentSession:
             if not self._trace_turn_ok and "iteration" in locals():
                 self._trace_turn_iters = iteration
             _step_rec.__exit__(None, None, None)
+            if pre_existing_gate_issues:
+                ui.activity_note(
+                    "Pre-existing issues (unchanged this turn): "
+                    + ", ".join(
+                        f"{row.get('path')}" for row in pre_existing_gate_issues[:6]
+                    )
+                )
             ui.end_turn_activity()
             self.last_turn_touched = {p.replace("\\", "/") for p in touched_paths}
             if len(self.backups.changes) > turn_change_start:

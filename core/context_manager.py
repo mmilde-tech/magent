@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Callable
+from typing import Any, Callable  # noqa: F401 — used by trim_context hooks
 
 from core.turn_guidance import is_context_compact_summary
 from core.turn_repair import repair_orphan_tool_calls, sanitize_tool_history
@@ -270,6 +270,7 @@ def _shrink_stale_payloads(
     messages: list[dict[str, Any]],
     *,
     keep_recent: int = 2,
+    preserve_tool_call_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Drop giant old_string/new_string dumps from earlier steps so small models stay focused."""
     tool_idxs = [i for i, m in enumerate(messages) if m.get("role") == "tool"]
@@ -283,8 +284,12 @@ def _shrink_stale_payloads(
     if not stale_tools and not stale_asst:
         return messages
     out: list[dict[str, Any]] = []
+    preserve = preserve_tool_call_ids or set()
     for i, m in enumerate(messages):
         if i in stale_tools:
+            if m.get("tool_call_id") in preserve:
+                out.append(m)
+                continue
             c = m.get("content")
             if isinstance(c, str) and len(c) > CONTEXT_STALE_TOOL_MAX_CHARS:
                 out.append({**m, "content": _truncate_tool_content(c, CONTEXT_STALE_TOOL_MAX_CHARS)})
@@ -299,18 +304,33 @@ def _shrink_stale_payloads(
     return out
 
 
-def _shrink_tool_results(messages: list[dict[str, Any]], max_chars: int) -> list[dict[str, Any]]:
+def _shrink_tool_results(
+    messages: list[dict[str, Any]],
+    max_chars: int,
+    *,
+    preserve_tool_call_ids: set[str] | None = None,
+) -> list[dict[str, Any]]:
     """Truncate large tool role payloads before dropping whole turns."""
     if estimate_message_chars(messages) <= max_chars:
         return messages
     out: list[dict[str, Any]] = []
+    preserve = preserve_tool_call_ids or set()
     for m in messages:
         if m.get("role") != "tool":
             out.append(m)
             continue
+        if m.get("tool_call_id") in preserve:
+            out.append(m)
+            continue
         c = m.get("content")
         if isinstance(c, str) and len(c) > CONTEXT_TOOL_RESULT_MAX_CHARS:
-            m = {**m, "content": _truncate_tool_content(c, CONTEXT_TOOL_RESULT_MAX_CHARS)}
+            from core.context_pins import parse_tool_payload, re_read_stub
+
+            parsed = parse_tool_payload(c)
+            if parsed and parsed.get("path"):
+                m = {**m, "content": re_read_stub(parsed)}
+            else:
+                m = {**m, "content": _truncate_tool_content(c, CONTEXT_TOOL_RESULT_MAX_CHARS)}
         out.append(m)
     return out
 
@@ -371,6 +391,8 @@ def trim_context(
     max_chars: int | None = None,
     on_warn: WarnFn = None,
     compact: CompactFn = None,
+    preserve_tool_call_ids: set[str] | None = None,
+    on_read_unpinned: Callable[[str], None] | None = None,
 ) -> list[dict[str, Any]]:
     """Shrink tool blobs, then drop oldest turns. Keeps system + recent tail.
 
@@ -393,8 +415,12 @@ def trim_context(
     # Rewriting earlier messages invalidates the server's prompt cache, so trim rarely:
     # leave the history untouched while it fits, then cut well below the limit in one pass.
     target = int(limit * CONTEXT_TRIM_TARGET_RATIO)
-    messages = _shrink_stale_payloads(messages)
-    compressed = _shrink_tool_results(messages, target)
+    messages = _shrink_stale_payloads(
+        messages, preserve_tool_call_ids=preserve_tool_call_ids
+    )
+    compressed = _shrink_tool_results(
+        messages, target, preserve_tool_call_ids=preserve_tool_call_ids
+    )
     if estimate_message_chars(compressed) < before:
         messages = compressed
         trimmed_tools = True
@@ -422,6 +448,21 @@ def trim_context(
         )
     elif trimmed_tools and on_warn and dropped:
         on_warn("Compressed old tool output and dropped early messages to fit context.")
+
+    if on_read_unpinned:
+        from core.context_pins import parse_tool_payload
+
+        for m in messages:
+            if m.get("role") != "tool":
+                continue
+            c = m.get("content")
+            if not isinstance(c, str) or "re-read" not in c:
+                continue
+            parsed = parse_tool_payload(c)
+            if parsed and parsed.get("stub"):
+                p = parsed.get("path")
+                if isinstance(p, str) and p.strip():
+                    on_read_unpinned(p.strip())
 
     return messages
 

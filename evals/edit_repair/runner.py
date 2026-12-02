@@ -1,0 +1,234 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+"""Shared edit-repair eval helpers (plumbing + optional live agent)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
+BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
+
+
+@dataclass
+class PlumbingResult:
+    fixture: str
+    check_passes_on_broken_fixture: bool
+    must_still_pass_on_broken: bool
+    check_output: str = ""
+    guard_output: str = ""
+
+
+@dataclass
+class LiveResult:
+    fixture: str
+    fixed: bool
+    regressed: bool
+    skipped: bool
+    skip_reason: str = ""
+    finished: bool = False
+    error: str | None = None
+    iterations: int = 0
+    tool_calls: int = 0
+    edit_tool_errors: int = 0
+    reverted_edits: int = 0
+    check_output: str = ""
+    guard_output: str = ""
+
+
+def _run_script(path: Path, *, workspace: Path | None = None) -> tuple[bool, str]:
+    env = None
+    if workspace is not None:
+        import os
+
+        env = {**os.environ, "MAGENT_EVAL_WORKSPACE": str(workspace)}
+    p = subprocess.run(
+        [sys.executable, str(path)],
+        cwd=path.parent,
+        capture_output=True,
+        text=True,
+        env=env,
+    )
+    out = (p.stdout or "") + (p.stderr or "")
+    return p.returncode == 0, out.strip()
+
+
+def run_plumbing(fixture_dir: Path) -> PlumbingResult:
+    check = fixture_dir / "check.py"
+    guard = fixture_dir / "must_still_pass.py"
+    ok_check, out_check = _run_script(check)
+    ok_guard, out_guard = _run_script(guard)
+    return PlumbingResult(
+        fixture=fixture_dir.name,
+        check_passes_on_broken_fixture=not ok_check,
+        must_still_pass_on_broken=ok_guard,
+        check_output=out_check[:500],
+        guard_output=out_guard[:500],
+    )
+
+
+def list_fixtures(roots: list[Path] | None = None) -> list[Path]:
+    """List fixture dirs under one or more roots (default: bundled mAgent fixtures)."""
+    if roots is None:
+        roots = [FIXTURES_ROOT]
+    out: list[Path] = []
+    seen: set[str] = set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        for p in sorted(root.iterdir()):
+            if not p.is_dir() or not (p / "task.txt").is_file():
+                continue
+            if p.name in seen:
+                continue
+            seen.add(p.name)
+            out.append(p)
+    return out
+
+
+def copy_fixture_project(fixture_dir: Path, dest: Path) -> Path:
+    src = fixture_dir / "project"
+    if not src.is_dir():
+        raise FileNotFoundError(f"No project/ under {fixture_dir}")
+    if dest.exists():
+        shutil.rmtree(dest)
+    shutil.copytree(src, dest)
+    return dest
+
+
+def run_live_fixture(
+    fixture_dir: Path,
+    *,
+    model: str | None = None,
+    runs: int = 1,
+) -> list[LiveResult]:
+    from core import lmstudio
+    from core.startup import bootstrap
+    from core.terminal_env import configure_stdio_utf8
+    from evals.edit_repair.capture_ui import EvalCaptureUI
+
+    configure_stdio_utf8()
+    if not lmstudio.is_reachable():
+        return [
+            LiveResult(
+                fixture=fixture_dir.name,
+                fixed=False,
+                regressed=False,
+                skipped=True,
+                skip_reason="LM Studio / llama-server not reachable",
+            )
+        ]
+
+    task_path = fixture_dir / "task.txt"
+    prompt = task_path.read_text(encoding="utf-8").strip()
+    results: list[LiveResult] = []
+
+    for run_idx in range(runs):
+        with tempfile.TemporaryDirectory(prefix="magent_edit_eval_") as td:
+            ws = Path(td)
+            copy_fixture_project(fixture_dir, ws)
+            check_ok_before, _ = _run_script(fixture_dir / "check.py")
+            _ = check_ok_before
+
+            class Args:
+                workspace = ws
+                model = model
+                read_only = False
+                resume = None
+                classic = True
+                tui = False
+                no_analyze = True
+                analyze = False
+
+            session, model_id, workspace, permission, online, err = bootstrap(
+                Args(), status_cb=lambda m: None
+            )
+            if err or not session:
+                results.append(
+                    LiveResult(
+                        fixture=fixture_dir.name,
+                        fixed=False,
+                        regressed=False,
+                        skipped=True,
+                        skip_reason=err or "bootstrap failed",
+                    )
+                )
+                continue
+
+            ui = EvalCaptureUI()
+            res = session.run_turn(prompt, ui)
+            check_ok, check_out = _run_script(
+                fixture_dir / "check.py", workspace=workspace
+            )
+            guard_ok, guard_out = _run_script(
+                fixture_dir / "must_still_pass.py", workspace=workspace
+            )
+
+            edit_tools = {
+                "edit_file",
+                "apply_patch",
+                "replace_lines",
+                "replace_block",
+                "write_file",
+            }
+            edit_errors = sum(
+                1
+                for row in ui.tool_log
+                if row["name"] in edit_tools and not row["result"].get("success")
+            )
+            reverted = sum(
+                1 for row in ui.tool_log if row["result"].get("reverted")
+            )
+
+            results.append(
+                LiveResult(
+                    fixture=fixture_dir.name,
+                    fixed=check_ok,
+                    regressed=not guard_ok,
+                    skipped=False,
+                    finished=res.finished,
+                    error=res.error,
+                    iterations=res.iterations,
+                    tool_calls=len(ui.tool_log),
+                    edit_tool_errors=edit_errors,
+                    reverted_edits=reverted,
+                    check_output=check_out[:300],
+                    guard_output=guard_out[:300],
+                )
+            )
+    return results
+
+
+def summarize_live(rows: list[LiveResult]) -> dict:
+    live = [r for r in rows if not r.skipped]
+    fixed = sum(1 for r in live if r.fixed)
+    regressed = sum(1 for r in live if r.regressed)
+    return {
+        "runs": len(rows),
+        "live_runs": len(live),
+        "skipped": len(rows) - len(live),
+        "fix_rate": round(fixed / len(live), 3) if live else None,
+        "regression_rate": round(regressed / len(live), 3) if live else None,
+        "total_reverted_edits": sum(r.reverted_edits for r in live),
+        "total_edit_errors": sum(r.edit_tool_errors for r in live),
+    }
+
+
+def write_baseline(rows: list[LiveResult], summary: dict, *, label: str = "latest") -> Path:
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    path = BASELINES_DIR / f"{label}.json"
+    payload = {
+        "summary": summary,
+        "results": [r.__dict__ for r in rows],
+    }
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path

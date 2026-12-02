@@ -136,9 +136,35 @@ def _find_relaxed_block(text_n: str, old_n: str) -> tuple[int, int] | None:
     return None
 
 
+def _reindent_new_block(file_lines: list[str], start: int, old_n: str, new_n: str) -> list[str]:
+    old_lines = old_n.split("\n")
+    new_lines = new_n.split("\n")
+    base_file = re.match(r"^(\s*)", file_lines[start]).group(1) if start < len(file_lines) else ""
+    base_old = re.match(r"^(\s*)", old_lines[0]).group(1) if old_lines else ""
+    out: list[str] = []
+    for i, nl in enumerate(new_lines):
+        stripped = nl.strip()
+        if not stripped:
+            out.append(base_file.rstrip())
+            continue
+        rel = len(re.match(r"^(\s*)", nl).group(1)) - len(base_old)
+        indent = base_file + (" " * max(0, rel))
+        out.append(indent + stripped)
+    return out
+
+
+def _relaxed_allowed_for_path(path: str) -> bool:
+    if not config.EDIT_RELAXED_INDENT_SAFE:
+        return True
+    ext = Path(path).suffix.lower()
+    return ext not in (".py", ".yaml", ".yml", ".pyi")
+
+
 def _apply_relaxed_replace(
-    text_n: str, old_n: str, new_n: str
+    text_n: str, old_n: str, new_n: str, *, path: str = ""
 ) -> tuple[str, str] | None:
+    if path and not _relaxed_allowed_for_path(path):
+        return None
     matches = _count_relaxed_matches(text_n, old_n)
     if len(matches) > 1:
         return None
@@ -153,7 +179,8 @@ def _apply_relaxed_replace(
         replacement = indent + new_lines[0].strip() if new_lines[0].strip() else indent
         updated_lines = lines[:start] + [replacement] + lines[end:]
     else:
-        updated_lines = lines[:start] + new_lines + lines[end:]
+        adjusted = _reindent_new_block(lines, start, old_n, new_n)
+        updated_lines = lines[:start] + adjusted + lines[end:]
     return "\n".join(updated_lines), "relaxed_whitespace"
 
 
@@ -475,8 +502,48 @@ def tool_edit_file(
     match_mode = "exact"
 
     if old_n not in text_n:
+        if config.EDIT_FUZZY_AUTO:
+            from core.edit_fuzzy_match import find_closest_blocks, try_fuzzy_auto_replace
+
+            skip_auto = False
+            if not config.EDIT_FILE_RELAXED_MATCH:
+                near = find_closest_blocks(text_n, old_n, top_n=1, min_score=0.85)
+                if near and near[0].score >= 0.85:
+                    lines = text_n.split("\n")
+                    w = len(old_n.split("\n"))
+                    blk = "\n".join(
+                        lines[near[0].start_line - 1 : near[0].start_line - 1 + w]
+                    )
+                    if blk.rstrip() == old_n.rstrip() and blk != old_n:
+                        skip_auto = True
+            fuzzy = None if skip_auto else try_fuzzy_auto_replace(text_n, old_n, new_n, path=path)
+            if fuzzy:
+                updated, match = fuzzy
+                if updated != text_n:
+                    if backups:
+                        backups.backup_before_write(target, rel, "edit_file", created=False)
+                    try:
+                        _atomic_write_text(
+                            target,
+                            updated,
+                            newline=newline,
+                            encoding=file_encoding,
+                            write_bom=write_bom,
+                        )
+                    except OSError as e:
+                        return _err(str(e))
+                    return _ok(
+                        {
+                            "path": path,
+                            "replacements": 1,
+                            "encoding": file_encoding,
+                            "match_mode": "fuzzy_auto",
+                            "fuzzy_score": match.score,
+                            "fuzzy_lines": f"{match.start_line}-{match.end_line}",
+                        }
+                    )
         if config.EDIT_FILE_RELAXED_MATCH:
-            relaxed = _apply_relaxed_replace(text_n, old_n, new_n)
+            relaxed = _apply_relaxed_replace(text_n, old_n, new_n, path=path)
             if relaxed:
                 updated, match_mode = relaxed
                 if updated == text_n:
@@ -515,6 +582,13 @@ def tool_edit_file(
                 path=path,
             )
         hint = _edit_context_hint(text_n, old_n)
+        fuzzy_extra: dict = {}
+        if config.EDIT_FUZZY_HINT:
+            from core.edit_fuzzy_match import edit_mismatch_feedback
+
+            fuzzy_extra = edit_mismatch_feedback(text_n, old_n, path=path)
+            if fuzzy_extra.get("closest_excerpt"):
+                hint = str(fuzzy_extra["closest_excerpt"])
         extra = ""
         if len(old_n) > 800:
             extra = (
@@ -526,11 +600,17 @@ def tool_edit_file(
             if config.EDIT_FILE_RELAXED_MATCH
             else ""
         )
-        return _err(
+        err_body = (
             "old_string not found in file — copy a short unique snippet from "
-            f"read_file (whitespace/line endings matter).{extra}{relaxed_note}",
+            f"read_file (whitespace/line endings matter).{extra}{relaxed_note}"
+        )
+        if fuzzy_extra.get("closest_diff"):
+            err_body += "\n\nClosest on disk (unified diff):\n" + str(fuzzy_extra["closest_diff"])[:1600]
+        return _err(
+            err_body,
             context_excerpt=hint,
             path=path,
+            **{k: v for k, v in fuzzy_extra.items() if k not in ("closest_excerpt", "closest_diff")},
         )
 
     source, needle, replacement = text_n, old_n, new_n
@@ -622,7 +702,8 @@ def tool_apply_patch(
             path=path,
         )
 
-    updated, perr = apply_unified_patch_to_text(text, patch, read_window=read_window)
+    outcome = apply_unified_patch_to_text(text, patch, read_window=read_window)
+    updated, perr = outcome.text, outcome.error
     if perr:
         patch_lines = patch.replace("\r\n", "\n").split("\n")
         hint = ""
@@ -653,7 +734,14 @@ def tool_apply_patch(
         )
     except OSError as e:
         return _err(str(e))
-    return _ok({"path": path, "applied_as": "apply_patch", "encoding": file_encoding})
+    payload: dict = {
+        "path": path,
+        "applied_as": "apply_patch",
+        "encoding": file_encoding,
+    }
+    if outcome.hunk_matches:
+        payload["hunk_matches"] = outcome.hunk_matches
+    return _ok(payload)
 
 
 def tool_rename_file(

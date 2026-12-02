@@ -30,13 +30,20 @@ def denormalize_llm_tool_string(text: str) -> str:
     return out
 
 
-def patch_lines_equivalent(expected: str, actual: str) -> bool:
-    """True if patch context line matches file line (escapes + minor CSS shorthand)."""
+def patch_lines_equivalent(
+    expected: str,
+    actual: str,
+    *,
+    allow_css_shorthand: bool = True,
+) -> bool:
+    """True if patch context line matches file line (escapes + optional CSS shorthand)."""
     a = denormalize_llm_tool_string(expected)
     b = actual.replace("\t", "    ").rstrip()
     a = a.replace("\t", "    ").rstrip()
     if a == b:
         return True
+    if not allow_css_shorthand:
+        return False
     am = re.match(r"^(\s*)([\w-]+)\s*:\s*(.+?)\s*;?\s*$", a)
     bm = re.match(r"^(\s*)([\w-]+)\s*:\s*(.+?)\s*;?\s*$", b)
     if am and bm and am.group(1) == bm.group(1) and am.group(3) == bm.group(3):

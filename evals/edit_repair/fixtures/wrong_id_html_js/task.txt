@@ -1,0 +1,1 @@
+Fix the broken link between HTML id and JavaScript so the button works.

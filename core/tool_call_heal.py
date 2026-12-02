@@ -44,6 +44,7 @@ _TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
     "list_directory": {"path": "."},
     "project_tree": {"path": "."},
     "run_tests": {"path": "."},
+    "run_edit_evals": {"mode": "plumbing"},
     "search_in_files": {"path": "."},
     "git_diff": {},
     "git_log": {},

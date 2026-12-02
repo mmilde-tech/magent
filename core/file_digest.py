@@ -21,6 +21,20 @@ def file_content_digest(path: Path) -> str | None:
     return hashlib.sha256(data).hexdigest()[:16]
 
 
+def refresh_path_digest_after_write(
+    digests: dict[str, str],
+    read_windows: dict[str, tuple[int, int]] | None,
+    workspace: Path,
+    rel_path: str,
+) -> None:
+    """After agent write on a path, treat disk as matching last read (stale guard)."""
+    record_path_read_digest(digests, workspace, rel_path)
+    if read_windows is not None:
+        norm = normalize_rel_path(rel_path)
+        if norm:
+            read_windows.pop(norm.lower(), None)
+
+
 def record_path_read_digest(
     digests: dict[str, str],
     workspace: Path,

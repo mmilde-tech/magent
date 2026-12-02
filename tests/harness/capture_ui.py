@@ -10,6 +10,7 @@ from interface.terminal_ui import AgentUI
 @dataclass
 class CaptureUI(AgentUI):
     lines: list[str] = field(default_factory=list)
+    tool_log: list[dict] = field(default_factory=list)
 
     def _cap(self, tag: str, message: str) -> None:
         self.lines.append(f"{tag}: {message}")
@@ -30,9 +31,11 @@ class CaptureUI(AgentUI):
         self._cap("tool", f"{name} {args[:500]}")
 
     def tool_result(self, name: str, result: dict) -> None:
+        self.tool_log.append({"name": name, "result": dict(result)})
         ok = result.get("success")
         err = result.get("error", "")
         self._cap("result", f"{name} success={ok} {str(err)[:300]}")
+
 
     def confirm_action(self, reason: str) -> bool:
         return True

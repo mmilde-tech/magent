@@ -39,9 +39,8 @@ def extend_existing_suffix(user_text: str, workspace) -> str:
     return (
         "\n\n---\n"
         f"{_EXTEND_TAG} Add features without breaking what already works.\n"
-        "• read_file the full scripts.js / styles.css (or line ranges) before editing — "
-        "one concern per file per batch of patches.\n"
-        "• Prefer apply_patch with small hunks; avoid replacing entire files with write_file.\n"
+        "• read_block / read_file the function or rule you will change before editing.\n"
+        "• Prefer replace_block or apply_patch with small hunks; avoid whole-file write_file.\n"
         "• Keep existing event listeners working — extend with delegation or add hooks, "
         "do not rip out renderColorStops/init without reading current flow.\n"
         "• After each file edit: validate_syntax; load_skill verify-work before claiming done.\n"

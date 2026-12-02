@@ -31,6 +31,11 @@ class ToolContext:
     read_line_windows: dict[str, tuple[int, int]] = field(default_factory=dict)
     path_read_digests: dict[str, str] = field(default_factory=dict)
     edit_line_budget: dict[str, int] = field(default_factory=dict)
+    syntax_valid_cache: dict[str, bool | None] = field(default_factory=dict)
+    turn_tool_step: int = 0
+    last_edit_tool_step_by_path: dict[str, int] = field(default_factory=dict)
+    edit_line_budget_warned: set[str] = field(default_factory=set)
+    fix_plan: Any = None
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -47,6 +52,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "git_diff",
         "git_log",
         "outline_file",
+        "read_block",
         "list_skills",
         "load_skill",
         "update_plan",
@@ -156,6 +162,76 @@ def _build_tool_schemas() -> list[dict]:
                         "content": {"type": "string"},
                     },
                     "required": ["path", "content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "read_block",
+                "description": (
+                    "Read one symbol block with line numbers: Python def/class, JS function name, "
+                    "CSS selector, or HTML id (#foo). Prefer over whole-file read_file when editing one unit."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "selector": {
+                            "type": "string",
+                            "description": "Function name, CSS selector, or #html_id",
+                        },
+                    },
+                    "required": ["path", "selector"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "replace_block",
+                "description": (
+                    "Replace a whole function/rule/element by selector (same as read_block). "
+                    "Use when edit_file old_string fails; read_block first."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "path": {"type": "string"},
+                        "selector": {"type": "string"},
+                        "new_content": {"type": "string"},
+                    },
+                    "required": ["path", "selector", "new_content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "report_issues",
+                "description": (
+                    "Fix turn only: register a short checklist of issues to fix one-at-a-time "
+                    "({id, file, symbol_or_lines, problem, fix}). Call once before edits."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "issues": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "id": {"type": "string"},
+                                    "file": {"type": "string"},
+                                    "symbol_or_lines": {"type": "string"},
+                                    "problem": {"type": "string"},
+                                    "fix": {"type": "string"},
+                                },
+                                "required": ["id", "problem", "fix"],
+                            },
+                        }
+                    },
+                    "required": ["issues"],
                 },
             },
         },
@@ -307,6 +383,43 @@ def _build_tool_schemas() -> list[dict]:
                         "content": {"type": "string"},
                     },
                     "required": ["path", "start_line", "end_line", "content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_edit_evals",
+                "description": (
+                    "Run edit-repair evals for the current workspace (any project). "
+                    "plumbing=fixture scripts (if any) + syntax on touched files; "
+                    "workspace=syntax (+ pytest if present); suite=pytest; live=agent on fixtures (slow)."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "mode": {
+                            "type": "string",
+                            "enum": ["plumbing", "workspace", "suite", "live"],
+                            "default": "plumbing",
+                        },
+                        "fixture": {
+                            "type": "string",
+                            "description": "Optional fixture folder name under evals/edit_repair/fixtures",
+                        },
+                        "runs": {"type": "integer", "default": 1},
+                        "write_baseline": {"type": "boolean", "default": False},
+                        "timeout_sec": {"type": "integer", "default": 300},
+                        "include_bundled_fixtures": {
+                            "type": "boolean",
+                            "description": "Include mAgent bundled fixtures (default: only when workspace is mAgent source)",
+                        },
+                        "run_project_tests": {
+                            "type": "boolean",
+                            "description": "For workspace mode: run pytest when tests/ exists",
+                        },
+                    },
+                    "required": [],
                 },
             },
         },
@@ -575,6 +688,49 @@ def _build_tool_schemas() -> list[dict]:
     return schemas
 
 
+def _read_file_before_write(workspace: Path, path: str) -> str | None:
+    from security.protected_paths import normalize_rel_path
+
+    norm = normalize_rel_path(path) or path.replace("\\", "/")
+    target = workspace / norm
+    if not target.is_file():
+        return None
+    try:
+        return target.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _finish_write_tool_result(
+    workspace: Path,
+    path: str,
+    result: dict[str, Any],
+    ctx: ToolContext,
+    *,
+    before_text: str | None,
+    valid_before: bool | None,
+) -> dict[str, Any]:
+    from core.edit_result_enrich import enrich_edit_result
+    from core.edit_syntax_transaction import maybe_revert_syntax_regression
+
+    if not result.get("success"):
+        return result
+    result = _attach_syntax_check(
+        workspace, result, path, backups=ctx.backups
+    )
+    result = enrich_edit_result(
+        workspace, path, result, backups=ctx.backups, before_text=before_text
+    )
+    return maybe_revert_syntax_regression(
+        workspace,
+        path,
+        result,
+        valid_before=valid_before,
+        backups=ctx.backups,
+        before_text=before_text,
+    )
+
+
 def _attach_syntax_check(
     workspace: Path,
     result: dict[str, Any],
@@ -646,22 +802,38 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
 
     ws, perm, backups = ctx.workspace, ctx.permission, ctx.backups
 
+    import config as magent_config
     from config import MAX_EDIT_LINES_PER_FILE_PER_TURN
     from core.edit_line_budget import (
         WRITE_BUDGET_TOOLS,
         edit_line_budget_block_reason,
+        edit_line_budget_warn_reason,
         estimate_tool_line_change,
         record_line_change,
     )
+    from core.edit_syntax_transaction import (
+        WRITE_GUARD_TOOLS,
+        syntax_valid_before_edit,
+    )
 
     line_budget_estimate = None
+    line_budget_warning: str | None = None
     if name in WRITE_BUDGET_TOOLS and MAX_EDIT_LINES_PER_FILE_PER_TURN > 0:
         line_budget_estimate = estimate_tool_line_change(ws, name, args)
         if line_budget_estimate:
+            if magent_config.EDIT_LINE_BUDGET_SOFT:
+                line_budget_warning = edit_line_budget_warn_reason(
+                    ctx.edit_line_budget,
+                    line_budget_estimate,
+                    limit=MAX_EDIT_LINES_PER_FILE_PER_TURN,
+                )
             block = edit_line_budget_block_reason(
                 ctx.edit_line_budget,
                 line_budget_estimate,
                 limit=MAX_EDIT_LINES_PER_FILE_PER_TURN,
+                current_tool_step=ctx.turn_tool_step,
+                last_edit_step_by_path=ctx.last_edit_tool_step_by_path,
+                soft_near_edit=magent_config.EDIT_LINE_BUDGET_SOFT,
             )
             if block:
                 return {
@@ -671,9 +843,27 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     "path": line_budget_estimate.rel,
                 }
 
+    write_path = str(args.get("path", "") or "")
+    before_text: str | None = None
+    valid_before: bool | None = None
+    if name in WRITE_GUARD_TOOLS and write_path:
+        before_text = _read_file_before_write(ws, write_path)
+        if before_text is not None and magent_config.EDIT_REVERT_ON_SYNTAX_REGRESSION:
+            valid_before = syntax_valid_before_edit(
+                ws, write_path, ctx.syntax_valid_cache
+            )
+
     def _record_budget_on_ok(result: dict[str, Any]) -> dict[str, Any]:
-        if line_budget_estimate and result.get("success"):
+        if line_budget_estimate and result.get("success") and not result.get("reverted"):
             record_line_change(ctx.edit_line_budget, line_budget_estimate)
+        if line_budget_warning and result.get("success"):
+            norm = line_budget_estimate.rel if line_budget_estimate else ""
+            key = norm.replace("\\", "/").lower()
+            if key and key not in ctx.edit_line_budget_warned:
+                ctx.edit_line_budget_warned.add(key)
+                prior = result.get("warning") or ""
+                result = dict(result)
+                result["warning"] = f"{prior} {line_budget_warning}".strip()
         return result
 
     try:
@@ -690,11 +880,64 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 end_line=args.get("end_line"),
                 line_numbers=bool(args.get("line_numbers", False)),
             )
+        if name == "read_block":
+            from tools.block_tools import tool_read_block
+
+            return tool_read_block(
+                ws, args["path"], str(args.get("selector", "") or ""), perm
+            )
+        if name == "report_issues":
+            import config as cfg
+
+            from core.fix_plan import parse_report_issues
+
+            if not cfg.FIX_PLAN_ENABLED:
+                return {"success": False, "error": "report_issues disabled (MAGENT_FIX_PLAN=0)."}
+            raw = args.get("issues")
+            if not isinstance(raw, list):
+                return {"success": False, "error": "issues must be an array."}
+            plan, perr = parse_report_issues(raw)
+            if perr or plan is None:
+                return {"success": False, "error": perr or "invalid issues"}
+            ctx.fix_plan = plan
+            return {
+                "success": True,
+                "issue_count": len(plan.issues),
+                "ids": [i.id for i in plan.issues],
+            }
+        if name == "replace_block":
+            from tools.block_tools import tool_replace_block
+
+            result = _record_budget_on_ok(
+                tool_replace_block(
+                    ws,
+                    args["path"],
+                    str(args.get("selector", "") or ""),
+                    str(args.get("new_content", "") or ""),
+                    perm,
+                    backups,
+                )
+            )
+            return _finish_write_tool_result(
+                ws,
+                args.get("path", ""),
+                result,
+                ctx,
+                before_text=before_text,
+                valid_before=valid_before,
+            )
         if name == "write_file":
             result = _record_budget_on_ok(
                 fs_tools.tool_write_file(ws, args["path"], args["content"], perm, backups)
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
+            return _finish_write_tool_result(
+                ws,
+                args.get("path", ""),
+                result,
+                ctx,
+                before_text=before_text,
+                valid_before=valid_before,
+            )
         if name == "edit_file":
             result = _record_budget_on_ok(
                 fs_tools.tool_edit_file(
@@ -707,7 +950,14 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     backups,
                 )
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
+            return _finish_write_tool_result(
+                ws,
+                args.get("path", ""),
+                result,
+                ctx,
+                before_text=before_text,
+                valid_before=valid_before,
+            )
         if name == "apply_patch":
             from core.read_before_edit import path_read_window
 
@@ -722,7 +972,14 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     read_window=rw,
                 )
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
+            return _finish_write_tool_result(
+                ws,
+                args.get("path", ""),
+                result,
+                ctx,
+                before_text=before_text,
+                valid_before=valid_before,
+            )
         if name == "outline_file":
             from tools.outline import tool_outline_file
 
@@ -760,7 +1017,28 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     backups,
                 )
             )
-            return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
+            return _finish_write_tool_result(
+                ws,
+                args.get("path", ""),
+                result,
+                ctx,
+                before_text=before_text,
+                valid_before=valid_before,
+            )
+        if name == "run_edit_evals":
+            from tools.run_edit_evals import tool_run_edit_evals
+
+            return tool_run_edit_evals(
+                ws,
+                mode=str(args.get("mode") or "plumbing"),
+                fixture=args.get("fixture"),
+                runs=int(args.get("runs", 1) or 1),
+                write_baseline=bool(args.get("write_baseline")),
+                permission=perm,
+                timeout_sec=int(args["timeout_sec"]) if args.get("timeout_sec") is not None else None,
+                include_bundled_fixtures=args.get("include_bundled_fixtures"),
+                run_project_tests=args.get("run_project_tests"),
+            )
         if name == "run_tests":
             from tools.run_tests import tool_run_tests
 

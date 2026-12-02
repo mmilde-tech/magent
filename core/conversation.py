@@ -156,6 +156,15 @@ def build_system_prompt(
 
     profile_block = profile_prompt_addon(model_id)
 
+    edit_eval_block = (
+        "\n\n## Edit verification (any workspace)\n"
+        "- Plain language: verify my edits, run edit-repair evals, run project checks.\n"
+        "- Tool `run_edit_evals`: plumbing (default), workspace (syntax + optional pytest), suite, live (fixtures only).\n"
+        "- Slash: `/edit-evals` | `workspace` | `suite` | `live`.\n"
+        "- Optional project fixtures: `.local-agent/edit_repair/fixtures/<name>/` "
+        "(task.txt, project/, check.py, must_still_pass.py).\n"
+    )
+
     figma_block = ""
     try:
         from core.figma_config import figma_root, figma_tools_enabled
@@ -174,6 +183,7 @@ def build_system_prompt(
         figma_block = ""
 
     return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
+{edit_eval_block}
 
 Workspace root: {ws}
 Permission: {mode_label(permission)}

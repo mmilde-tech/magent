@@ -11,6 +11,7 @@ import config
 from config import PermissionMode
 from core.edit_line_budget import (
     LineChangeEstimate,
+    _line_delta,
     edit_line_budget_block_reason,
     estimate_tool_line_change,
     record_line_change,
@@ -30,6 +31,11 @@ class EditLineBudgetTests(unittest.TestCase):
     def tearDown(self) -> None:
         config.MAX_EDIT_LINES_PER_FILE_PER_TURN = self.prev_limit
         self.tmp.cleanup()
+
+    def test_line_delta_uses_max_not_sum(self) -> None:
+        before = "a\nb\nc\n"
+        after = "a\nx\nc\n"
+        self.assertEqual(_line_delta(before, after), 1)
 
     def test_block_reason_math(self) -> None:
         budget: dict[str, int] = {"app.js": 5}
@@ -81,15 +87,15 @@ class EditLineBudgetTests(unittest.TestCase):
         self.assertTrue(r.get("edit_line_budget"))
 
     def test_budget_tracks_successful_edit(self) -> None:
-        (self.ws / "x.js").write_text("hello\n", encoding="utf-8")
+        (self.ws / "x.js").write_text("const v = 1;\n", encoding="utf-8")
         ctx = ToolContext(workspace=self.ws, permission=PermissionMode.EDIT, backups=self.backups)
         r = execute_tool(
             "edit_file",
             json.dumps(
                 {
                     "path": "x.js",
-                    "old_string": "hello\n",
-                    "new_string": "hello world\n",
+                    "old_string": "const v = 1;",
+                    "new_string": "const v = 2;",
                 }
             ),
             ctx,

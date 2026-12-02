@@ -18,4 +18,24 @@ Suites are defined in `evals/registry.py`. **Intent fixtures** live in `evals/fi
 python scripts/run_evals.py --intent-report   # 20 JSON intent fixtures
 ```
 
+### Edit-repair / project checks (any workspace)
+
+From chat or at the shell (workspace = your project folder):
+
+| What you want | Plain language (ACT + edit permission) | Slash / tool |
+|---------------|----------------------------------------|--------------|
+| Syntax on files you edited + optional local fixtures | “Verify my edits” | `/edit-evals` or `run_edit_evals` mode=plumbing |
+| Syntax (+ pytest if `tests/`) | “Run project checks” | `/edit-evals workspace` |
+| Pytest | “Run edit repair eval suite” | `/edit-evals suite` |
+| Agent-on-fixture score | “Run live edit evals” (model server up) | `/edit-evals live` |
+
+After any code edit, mAgent can auto-run checks at end of turn (`MAGENT_EDIT_EVALS_AUTO_PLUMBING=1`, default on). Optional per-project fixtures: [edit_repair_fixtures.md](examples/edit_repair_fixtures.md).
+
+```powershell
+python scripts/run_edit_evals.py --plumbing-only
+python scripts/run_edit_evals.py --live --runs 3 --write-baseline
+```
+
+See [evals/edit_repair/README.md](../evals/edit_repair/README.md).
+
 See also [STABILIZATION.md](STABILIZATION.md) for the full P0–P5 map.

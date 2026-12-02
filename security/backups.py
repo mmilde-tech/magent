@@ -152,6 +152,10 @@ class BackupStore:
                 return rec
         return None
 
+    def restore_last(self, relative_path: str) -> dict:
+        """Restore workspace file from the latest pre-write backup for this path."""
+        return self.rollback(relative_path)
+
     def rollback(self, relative_path: str) -> dict:
         rec = self.latest_for(relative_path)
         if not rec:

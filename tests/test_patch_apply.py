@@ -31,15 +31,17 @@ def test_apply_no_hunks():
 
 
 def test_fuzzy_blank_context_line():
-    """Blank context in patch (space-only line) may match a comment line on disk."""
+    """Context lines align with disk (strict anchor — no blind remove-only hunks)."""
     original = "/* indicator */\n.accordion-content {\n  max-height: 0;\n  overflow: hidden;\n}\n"
-    patch = """@@ -1,4 +1,4 @@
- 
- .accordion-content {
--  max-height: 0;
-+  max-height: 1px;
-  overflow: hidden;
- }"""
+    patch = (
+        "@@ -1,4 +1,4 @@\n"
+        " /* indicator */\n"
+        " .accordion-content {\n"
+        "-  max-height: 0;\n"
+        "+  max-height: 1px;\n"
+        "   overflow: hidden;\n"
+        " }\n"
+    )
     new_text, err = apply_unified_patch_to_text(original, patch)
     assert err is None
     assert "max-height: 1px" in (new_text or "")
@@ -65,9 +67,20 @@ def test_remove_anchor_when_context_wrong():
 +target-new
  also-wrong"""
     new_text, err = apply_unified_patch_to_text(original, patch)
-    assert err is None
-    assert "target-new" in (new_text or "")
-    assert "target-old" not in (new_text or "")
+    assert new_text is None
+    assert err
+
+
+def test_remove_line_no_css_shorthand_mismatch():
+    original = ".x {\n    background: red;\n}\n"
+    patch = """@@ -1,2 +1,2 @@
+ .x {
+-    background-color: red;
++    background-color: blue;
+ }"""
+    new_text, err = apply_unified_patch_to_text(original, patch)
+    assert new_text is None
+    assert err
 
 
 def test_extra_blank_line_before_selector():
@@ -83,13 +96,15 @@ def test_extra_blank_line_before_selector():
         "  margin-bottom: 5px;\n"
         "}\n"
     )
-    patch = """@@ -490,4 +490,4 @@
- }
- .metric-card h4 {
--  color: var(--gray-color);
-+  color: var(--text-primary);
-  margin-bottom: 5px;
- }"""
+    patch = (
+        "@@ -5,5 +5,5 @@\n"
+        " .metric-card h4 {\n"
+        "   font-size: 0.9rem;\n"
+        "-  color: var(--gray-color);\n"
+        "+  color: var(--text-primary);\n"
+        "   margin-bottom: 5px;\n"
+        " }\n"
+    )
     new_text, err = apply_unified_patch_to_text(original, patch)
     assert err is None, err
     assert "var(--text-primary)" in (new_text or "")

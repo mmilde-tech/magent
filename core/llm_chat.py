@@ -116,6 +116,7 @@ def complete_chat(
     stream: bool,
     on_live: LiveHook = None,
     should_cancel: CancelCheck = None,
+    temperature: float | None = None,
 ) -> tuple[ChatCompletionMessage | None, str | None, StreamProgress]:
     """
     Returns (message, error, progress). message matches non-streaming shape.
@@ -139,9 +140,12 @@ def complete_chat(
     if should_cancel and should_cancel():
         return None, "Cancelled", progress
 
-    temp_override = profile_temperature(model)
-    if temp_override is not None:
-        kwargs["temperature"] = temp_override
+    if temperature is not None:
+        kwargs["temperature"] = temperature
+    else:
+        temp_override = profile_temperature(model)
+        if temp_override is not None:
+            kwargs["temperature"] = temp_override
 
     def _emit(hint: str) -> None:
         if on_live:

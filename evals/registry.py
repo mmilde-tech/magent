@@ -36,6 +36,13 @@ SUITES: dict[str, list[str]] = {
         "tests/test_run_tests_tool.py",
         "tests/test_read_stale_guard.py",
     ],
+    "edit_repair": [
+        "tests/test_run_edit_evals.py",
+        "tests/test_edit_syntax_revert.py",
+        "tests/test_block_tools.py",
+        "tests/test_patch_apply.py",
+        "tests/test_fix_plan.py",
+    ],
     "full": [],  # filled below
 }
 

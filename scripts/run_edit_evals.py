@@ -1,0 +1,124 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+"""Run edit-repair eval fixtures (plumbing or live agent turns)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from evals.edit_repair.discover import resolve_edit_eval_scope
+from evals.edit_repair.runner import (
+    list_fixtures,
+    run_live_fixture,
+    run_plumbing,
+    summarize_live,
+    write_baseline,
+)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Edit-repair eval runner")
+    parser.add_argument(
+        "--plumbing-only",
+        action="store_true",
+        help="Validate fixture scripts on broken baseline (no agent)",
+    )
+    parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Run headless agent turn per fixture (needs local model server)",
+    )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        help="Repeat live runs per fixture (default 1; use 3 for stability)",
+    )
+    parser.add_argument("--model", default=None, help="Model id override")
+    parser.add_argument(
+        "--fixture",
+        default=None,
+        help="Run one fixture folder name only",
+    )
+    parser.add_argument(
+        "--workspace",
+        default=None,
+        help="User project workspace (for resolving project-local fixtures)",
+    )
+    parser.add_argument(
+        "--no-bundled",
+        action="store_true",
+        help="Do not include bundled mAgent eval fixtures",
+    )
+    parser.add_argument("--json", action="store_true", help="Print JSON summary")
+    parser.add_argument(
+        "--write-baseline",
+        action="store_true",
+        help="Save live results to evals/edit_repair/baselines/latest.json",
+    )
+    args = parser.parse_args()
+
+    ws = Path(args.workspace).resolve() if args.workspace else ROOT
+    scope = resolve_edit_eval_scope(
+        ws,
+        include_bundled=not args.no_bundled,
+    )
+    names = list_fixtures(scope.fixture_roots)
+    if args.fixture:
+        names = [p for p in names if p.name == args.fixture]
+    if not names:
+        print(
+            "No fixtures under evals/edit_repair/fixtures or .local-agent/edit_repair/fixtures",
+            file=sys.stderr,
+        )
+        return 1
+
+    if args.plumbing_only:
+        rows = [run_plumbing(p) for p in names]
+        if args.json:
+            print(json.dumps([r.__dict__ for r in rows], indent=2))
+        else:
+            for row in rows:
+                print(
+                    f"{row.fixture}: broken_ok={row.check_passes_on_broken_fixture} "
+                    f"guard={row.must_still_pass_on_broken}"
+                )
+        bad = [r for r in rows if not r.must_still_pass_on_broken]
+        return 0 if not bad else 1
+
+    if not args.live:
+        print("Tip: use --plumbing-only or --live", file=sys.stderr)
+        return 0
+
+    live_rows = []
+    for fix in names:
+        live_rows.extend(run_live_fixture(fix, model=args.model, runs=max(1, args.runs)))
+    summary = summarize_live(live_rows)
+    if args.write_baseline:
+        path = write_baseline(live_rows, summary)
+        print(f"Baseline written: {path}", file=sys.stderr)
+    if args.json:
+        print(json.dumps({"summary": summary, "results": [r.__dict__ for r in live_rows]}, indent=2))
+    else:
+        print(f"Summary: {summary}")
+        for row in live_rows:
+            if row.skipped:
+                print(f"  {row.fixture}: SKIPPED ({row.skip_reason})")
+            else:
+                print(
+                    f"  {row.fixture}: fixed={row.fixed} regress={row.regressed} "
+                    f"iters={row.iterations} reverted={row.reverted_edits} err={row.edit_tool_errors}"
+                )
+    if summary.get("fix_rate") is not None and summary["fix_rate"] < 0.7:
+        print("WARN: fix_rate below 70% target", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

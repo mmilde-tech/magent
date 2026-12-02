@@ -444,6 +444,7 @@ class AgentUI:
 | `/serverlog [N]` | Last N lines of the llama-server log (default 30) |
 | `/smoke` | Built-in headless browser smoke (mAgent Playwright; not npm) |
 | `/smokefix` | Autofix + focused agent pass for contrast/theme failures |
+| `/edit-evals [plumbing\\|workspace\\|suite\\|live]` | Verify edits / project checks (any workspace) |
 | `/verify` | List project hooks; `/verify run` runs them (FULL) |
 | `/status` | Model server, session, syntax toolchain (Node/tsc/esbuild) |
 | `/verbose` | Toggle fuller model text in the activity log while steps run (`/verbose on` / `off`) |

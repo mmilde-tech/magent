@@ -258,6 +258,25 @@ def handle_slash_command(
         ui.status("Use /project analyze to re-scan · /project forget to drop past tasks and open threads.")
         return CommandResult(True)
 
+    if cmd == "/edit-evals":
+        from tools.run_edit_evals import tool_run_edit_evals
+
+        mode = "plumbing"
+        if args:
+            sub = args[0].lower()
+            if sub in ("plumbing", "suite", "live", "workspace"):
+                mode = sub
+        result = tool_run_edit_evals(session.workspace, mode=mode, permission=session.permission)
+        body = (result.get("output") or result.get("error") or "").strip()
+        if result.get("success"):
+            ui.status(f"Edit-repair evals ({mode}): passed")
+        else:
+            ui.error(result.get("error") or "Edit-repair evals failed")
+        for line in body.splitlines()[:50]:
+            if line.strip():
+                ui.activity_note(line.strip()[:400])
+        return CommandResult(True)
+
     if cmd == "/smoke":
         from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
         from tools.builtin_web_smoke import run_builtin_web_smoke_now

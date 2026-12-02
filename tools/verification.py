@@ -28,7 +28,14 @@ import config
 from tools.web_coherence import expand_web_related_paths, web_coherence_checks
 
 EDIT_TOUCH_TOOLS = frozenset(
-    {"write_file", "edit_file", "apply_patch", "replace_lines", "fix_css_duplicate_selectors"}
+    {
+        "write_file",
+        "edit_file",
+        "apply_patch",
+        "replace_lines",
+        "replace_block",
+        "fix_css_duplicate_selectors",
+    }
 )
 
 SYNTAX_CHECK_EXTENSIONS = frozenset(
@@ -73,7 +80,8 @@ _BALANCE_EXT = frozenset(
 _CSS_PROP = re.compile(r"^[\w-]+\s*:")
 _SEPARATOR = re.compile(r"^[=\-]{3,}\s*$")
 _SKIP_SEPARATOR_EXT = frozenset({".md", ".markdown", ".yaml", ".yml", ".txt"})
-_SKIP_BALANCE_EXT = frozenset({".py", ".json"})
+# JS/JSX: trust node --check; delimiter heuristics false-positive on template/CSS in strings.
+_SKIP_BALANCE_EXT = frozenset({".py", ".json", ".js", ".mjs", ".cjs", ".jsx"})
 _MAX_ISSUES = 12
 
 
@@ -935,11 +943,24 @@ def tool_validate_syntax(workspace: Path, path: str) -> dict:
     except OSError as e:
         return {"success": False, "error": str(e)}
 
+    _JS_NODE_FIRST = frozenset({".js", ".mjs", ".cjs"})
+    validator = EXT_VALIDATORS.get(ext)
+    if ext in _JS_NODE_FIRST and validator:
+        try:
+            node_result = validator(workspace, target, path, text)  # type: ignore[operator]
+        except (subprocess.TimeoutExpired, OSError) as e:
+            return {"success": False, "error": str(e)}
+        if node_result.get("valid") is not True:
+            return node_result
+        universal = lint_universal(text, ext)
+        if universal:
+            return _validation_fail(path, "universal", universal, method="universal-lint")
+        return node_result
+
     universal = lint_universal(text, ext)
     if universal:
         return _validation_fail(path, "universal", universal, method="universal-lint")
 
-    validator = EXT_VALIDATORS.get(ext)
     if not validator:
         return _validation_unknown(path, f"No validator registered for {ext}")
 
