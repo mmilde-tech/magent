@@ -59,6 +59,26 @@ class RuntimeVerifyBootstrapTests(unittest.TestCase):
         self.assertIn("#angle", blob)
         self.assertIn("gradientPreview", blob)
 
+    def test_container_sliders_tested_alongside_angle(self) -> None:
+        disc = WebBehaviorDiscovery(
+            preview="#gradientPreview",
+            range_sliders=["#angle"],
+            stops_container="#colorStopsContainer",
+            container_range_selectors=[
+                "#colorStopsContainer .stop-slider",
+                "#colorStopsContainer .opacity-slider",
+            ],
+        )
+        suite = build_suite_from_discovery(disc)
+        blob = str(suite)
+        self.assertIn("stop-slider", blob)
+        self.assertIn("opacity-slider", blob)
+        self.assertIn("wait_for", blob)
+        self.assertGreaterEqual(
+            blob.count("assert_style_changed"),
+            3,
+        )
+
     def test_ensure_writes_managed_yaml_on_repair_prompt(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

@@ -579,9 +579,19 @@ def run_runtime_verify_gate(
     if counters.retries < config.RUNTIME_VERIFY_GATE_MAX_RETRIES:
         counters.retries += 1
         turn_trust.runtime_verify = "failed"
+        nudge = runtime_verify_gate_nudge_message(result)
+        from core.intent_signals import user_form_control_repair_turn
+        from tools.js_delegation_audit import audit_touched_js_delegation
+
+        if user_form_control_repair_turn(user_text, workspace) or user_web_repair_turn(
+            user_text, workspace
+        ):
+            hints = audit_touched_js_delegation(workspace, touched_paths)
+            if hints:
+                nudge = nudge + "\n\nDelegation audit:\n" + "\n".join(f"• {h}" for h in hints[:3])
         return GateStepResult(
             "retry",
-            nudge=runtime_verify_gate_nudge_message(result),
+            nudge=nudge,
             status_line="Runtime verify blocked completion — fix behavior (DOM/CSSOM/JS)…",
             activity_line=(
                 f"Runtime verify retry {counters.retries}/"

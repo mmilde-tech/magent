@@ -36,6 +36,12 @@ class TestRuntimeVerifyConfig(unittest.TestCase):
     def test_touch_matches(self) -> None:
         self.assertTrue(_touch_matches("*.js", {"app.js", "index.html"}))
         self.assertFalse(_touch_matches("*.css", {"app.js"}))
+        self.assertTrue(
+            _touch_matches("*.{js,html,htm,css,scss}", {"scripts.js", "index.html"})
+        )
+        self.assertFalse(
+            _touch_matches("*.{js,html,htm,css,scss}", {"readme.md"})
+        )
 
     def test_gate_no_yaml(self) -> None:
         import tempfile

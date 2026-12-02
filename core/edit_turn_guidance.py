@@ -39,11 +39,13 @@ _FORM_CONTROL_CSS = (
     "[mAgent form controls] Sliders / range inputs:\n"
     "• Do not use `.parent input[type=range]` with padding, border, or width:100% — it hits "
     "every slider and breaks thumbs.\n"
-    "• Scope: `#angle` for the main angle slider; `.color-stop-item .stop-slider` and "
-    "`.opacity-slider` for per-row controls (padding:0).\n"
-    "• JS: one `input` listener on `#colorStopsContainer` (delegation), not per-row on each "
-    "`renderColorStops()`.\n"
-    "• mAgent auto-tests slider moves against the preview via runtime-verify at turn end.\n"
+    "• Scope CSS per control: main slider (often one `#id`) vs row/nested sliders (class per row).\n"
+    "• JS: one delegated `input`/`change` listener on a stable parent (container id), not "
+    "re-attaching inside every `render*` that sets innerHTML.\n"
+    "• Row index: read `data-index` (or similar) from the row parent via "
+    "`event.target.closest('.…')`, not from `event.target` (the range input).\n"
+    "• After edits, each nested slider must change the preview/output — runtime-verify tests "
+    "static + container sliders at turn end.\n"
 )
 
 

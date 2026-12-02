@@ -34,14 +34,25 @@ def load_runtime_verify_config(workspace: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def _expand_brace_globs(pattern: str) -> list[str]:
+    """Expand `*.{js,css}` into `*.js`, `*.css` (bash-style, one level)."""
+    if "{" not in pattern or "}" not in pattern:
+        return [pattern]
+    pre, rest = pattern.split("{", 1)
+    alts, post = rest.split("}", 1)
+    return [pre + alt.strip() + post for alt in alts.split(",") if alt.strip()]
+
+
 def _touch_matches(pattern: str | None, touched: set[str]) -> bool:
     if not pattern:
         return bool(touched)
     pat = pattern.replace("\\", "/")
+    globs = _expand_brace_globs(pat)
     for rel in touched:
         norm = rel.replace("\\", "/")
-        if fnmatch.fnmatch(norm, pat):
-            return True
+        for g in globs:
+            if fnmatch.fnmatch(norm, g):
+                return True
     return False
 
 

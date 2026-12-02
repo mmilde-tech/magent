@@ -54,6 +54,8 @@ class WebBehaviorDiscovery:
     generate_btn: str | None = None
     range_sliders: list[str] = field(default_factory=list)
     stops_container: str | None = None
+    #: Range inputs inside stops_container (dynamic DOM — classes from JS templates).
+    container_range_selectors: list[str] = field(default_factory=list)
 
     def has_tests(self) -> bool:
         return bool(self.preview or self.generate_btn or self.range_sliders)
@@ -96,6 +98,28 @@ def _pick_preview(html: str, extra_html: str) -> str | None:
 
     best = sorted(set(candidates), key=score)[0]
     return f"#{best}"
+
+
+def _discover_container_range_selectors(
+    container: str | None,
+    scripts: str,
+) -> list[str]:
+    """Find sliders rendered inside a container (not in static index.html)."""
+    if not container:
+        return []
+    selectors: list[str] = []
+    for m in re.finditer(r"""class\s*=\s*["']([^"']+)["']""", scripts):
+        for cls in m.group(1).split():
+            low = cls.lower()
+            if not cls or cls.startswith("remove-"):
+                continue
+            if "slider" in low or low.endswith("-range"):
+                sel = f"{container} .{cls}"
+                if sel not in selectors:
+                    selectors.append(sel)
+    if not selectors:
+        selectors.append(f"{container} input[type=range]")
+    return selectors[:4]
 
 
 def _collect_range_selectors(html: str) -> list[str]:
@@ -150,6 +174,9 @@ def discover_web_behaviors(workspace: Path) -> WebBehaviorDiscovery | None:
     disc.range_sliders = _collect_range_selectors(html)
     if m := _CONTAINER_ID.search(html):
         disc.stops_container = f"#{m.group(1)}"
+        disc.container_range_selectors = _discover_container_range_selectors(
+            disc.stops_container, scripts
+        )
     return disc
 
 
@@ -204,11 +231,24 @@ def build_suite_from_discovery(disc: WebBehaviorDiscovery) -> dict[str, Any]:
             }
         )
 
-    sliders = list(disc.range_sliders)
+    sliders: list[str] = []
+    seen: set[str] = set()
+    for sel in disc.range_sliders:
+        if sel not in seen:
+            sliders.append(sel)
+            seen.add(sel)
+    for sel in disc.container_range_selectors:
+        if sel not in seen:
+            sliders.append(sel)
+            seen.add(sel)
     if not sliders and disc.stops_container:
-        sliders = [f"{disc.stops_container} input[type=range]"]
+        fb = f"{disc.stops_container} input[type=range]"
+        sliders.append(fb)
 
-    for sel in sliders[:3]:
+    if disc.stops_container and disc.container_range_selectors:
+        steps.append({"wait_for": f"{disc.stops_container} input[type=range]", "timeout_ms": 5000})
+
+    for sel in sliders[:5]:
         target = preview or disc.app_root
         if not target:
             break
@@ -338,6 +378,7 @@ def ensure_runtime_verify_yaml(
             "preview": disc.preview,
             "generate_btn": disc.generate_btn,
             "range_sliders": disc.range_sliders,
+            "container_range_selectors": disc.container_range_selectors,
         },
     }
 
