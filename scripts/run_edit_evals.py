@@ -19,6 +19,7 @@ from evals.edit_repair.runner import (
     run_plumbing,
     summarize_live,
     write_baseline,
+    write_plumbing_baseline,
 )
 
 
@@ -62,6 +63,11 @@ def main() -> int:
         action="store_true",
         help="Save live results to evals/edit_repair/baselines/latest.json",
     )
+    parser.add_argument(
+        "--write-plumbing-baseline",
+        action="store_true",
+        help="Save --plumbing-only snapshot to evals/edit_repair/baselines/plumbing.json",
+    )
     args = parser.parse_args()
 
     ws = Path(args.workspace).resolve() if args.workspace else ROOT
@@ -89,6 +95,9 @@ def main() -> int:
                     f"{row.fixture}: broken_ok={row.check_passes_on_broken_fixture} "
                     f"guard={row.must_still_pass_on_broken}"
                 )
+        if args.write_plumbing_baseline:
+            path = write_plumbing_baseline(rows)
+            print(f"Plumbing baseline written: {path}", file=sys.stderr)
         bad = [r for r in rows if not r.must_still_pass_on_broken]
         return 0 if not bad else 1
 

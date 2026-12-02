@@ -16,12 +16,19 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-Copy the example config:
+**Auto-bootstrap (default on):** On web-repair / broken-slider turns, mAgent scans `index.html`
+and linked JS, writes `.local-agent/runtime-verify.yaml` (`magent_managed: true`), and runs the
+suite at turn end. Set `magent_managed: false` in that file to keep your own steps. Env:
+`MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP`, `MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR`.
+
+Manual copy still works:
 
 ```bash
 mkdir -p .local-agent
 cp docs/examples/runtime-verify.yaml.example .local-agent/runtime-verify.yaml
 ```
+
+The agent can also call **`ensure_runtime_verify`** to regenerate the managed yaml after you change IDs.
 
 ## `verify_runtime` step types
 

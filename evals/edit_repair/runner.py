@@ -223,6 +223,19 @@ def summarize_live(rows: list[LiveResult]) -> dict:
     }
 
 
+def write_plumbing_baseline(rows: list[PlumbingResult], *, label: str = "plumbing") -> Path:
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    path = BASELINES_DIR / f"{label}.json"
+    payload = {
+        "fixtures": len(rows),
+        "all_broken_checks_fail": all(r.check_passes_on_broken_fixture for r in rows),
+        "all_guards_pass_on_broken": all(r.must_still_pass_on_broken for r in rows),
+        "results": [r.__dict__ for r in rows],
+    }
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
+
+
 def write_baseline(rows: list[LiveResult], summary: dict, *, label: str = "latest") -> Path:
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
     path = BASELINES_DIR / f"{label}.json"

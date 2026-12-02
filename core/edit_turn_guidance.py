@@ -28,8 +28,9 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• When validate_syntax fails, fix issues one at a time (replace_lines / edit_file / "
         "any fix_* tool the error suggests) — avoid one patch with many hunks.\n"
         "• After a successful disk edit, call validate_syntax on touched paths before claiming done.\n"
-        "• run_web_smoke is optional mid-turn; mAgent may run browser checks at turn end only when "
-        "you asked for QA — otherwise finish the user's fix first."
+        "• mAgent auto-writes .local-agent/runtime-verify.yaml when needed and runs Playwright checks "
+        "at turn end — do not ask the user to create config files or run smoke/scripts.\n"
+        "• Call ensure_runtime_verify only if you changed preview/slider IDs and need to refresh the managed yaml."
     )
 
 
@@ -42,8 +43,7 @@ _FORM_CONTROL_CSS = (
     "`.opacity-slider` for per-row controls (padding:0).\n"
     "• JS: one `input` listener on `#colorStopsContainer` (delegation), not per-row on each "
     "`renderColorStops()`.\n"
-    "• Gates do not test dragging — after CSS/JS edits, mention which controls the user should "
-    "try (angle, stop %, opacity).\n"
+    "• mAgent auto-tests slider moves against the preview via runtime-verify at turn end.\n"
 )
 
 

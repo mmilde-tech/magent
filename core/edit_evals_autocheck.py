@@ -176,37 +176,84 @@ def try_immediate_edit_eval_turn(
     return run_edit_evals_for_user(workspace, user_text, ui, permission)
 
 
+def auto_verify_mode_for_turn(touched_paths: set[str]) -> str:
+    """Harness repo edits → fixture plumbing; user projects → syntax on touched files only."""
+    return "plumbing" if harness_paths_touched(touched_paths) else "workspace"
+
+
+def should_block_turn_on_auto_verify_failure(
+    mode: str,
+    touched_paths: set[str],
+    result: dict,
+) -> bool:
+    """User apps: block only on broken syntax in touched files; harness: block on fixture regressions."""
+    if config.EDIT_EVALS_AUTO_STRICT:
+        return True
+    payload = result.get("json")
+    if not isinstance(payload, dict):
+        return False
+    harness = harness_paths_touched(touched_paths)
+    if mode == "plumbing" and harness and config.EDIT_EVALS_AUTO_STRICT_HARNESS:
+        fix = payload.get("fixtures") or {}
+        if fix.get("no_fixtures"):
+            ws = payload.get("workspace") or {}
+            return bool(ws.get("syntax_failed"))
+        if not fix.get("success", True):
+            return True
+        ws = payload.get("workspace") or {}
+        if config.EDIT_EVALS_AUTO_BLOCK_WORKSPACE_SYNTAX and ws.get("syntax_failed"):
+            return True
+        return False
+    if mode == "workspace":
+        if config.EDIT_EVALS_AUTO_BLOCK_WORKSPACE_SYNTAX and payload.get("syntax_failed"):
+            return True
+        if (
+            config.EDIT_EVALS_AUTO_BLOCK_WORKSPACE_TESTS
+            and payload.get("tests_ran")
+            and payload.get("tests_passed") is False
+        ):
+            return True
+    return False
+
+
 def post_turn_auto_plumbing(
     workspace: Path,
     touched_paths: set[str],
     ui: AgentUI,
     permission: object,
 ) -> tuple[bool, str | None]:
+    """Automatic verification after a turn — user does not run scripts or slash commands."""
     if not config.EDIT_EVALS_AUTO_PLUMBING:
         return False, None
     if not project_paths_touched(touched_paths):
         return False, None
     from config import PermissionMode
 
-    ui.activity_note("Running post-edit project checks…")
+    mode = auto_verify_mode_for_turn(touched_paths)
+    if mode == "plumbing":
+        ui.activity_note("Harness regression checks (fixtures + touched files)…")
+    else:
+        ui.activity_note("Verifying syntax on files you edited…")
     result = tool_run_edit_evals(
         workspace,
-        mode="plumbing",
+        mode=mode,
         permission=permission if isinstance(permission, PermissionMode) else PermissionMode.EDIT,
         timeout_sec=180,
         touched_paths=sorted(touched_paths),
         include_bundled_fixtures=harness_paths_touched(touched_paths),
     )
     if result.get("success"):
-        ui.status("Post-edit checks: passed")
+        ui.status("Automatic verification: passed")
         return False, None
-    ui.error("Post-edit checks failed")
+    ui.error("Automatic verification failed")
     for line in (result.get("output") or "").splitlines()[:15]:
         if line.strip():
             ui.activity_note(line.strip()[:300])
-    if config.EDIT_EVALS_AUTO_STRICT:
+    block = should_block_turn_on_auto_verify_failure(mode, touched_paths, result)
+    if block:
+        ui.status("Turn blocked — fix verification failures before claiming done.")
         return True, format_eval_result_message(result)
     return False, (
-        "_(Auto check: post-edit verification failed — "
-        "run `/edit-evals` or ask to verify edits.)_"
+        "_(mAgent: some automatic checks failed (non-blocking). "
+        "Ask to fix if the app still looks wrong — no shell commands needed.)_"
     )

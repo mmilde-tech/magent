@@ -1,0 +1,1 @@
+Fix app.js so clicking the button only increments the counter once per click (listeners must not stack on each render).

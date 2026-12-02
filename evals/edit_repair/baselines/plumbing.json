@@ -1,0 +1,49 @@
+{
+  "fixtures": 6,
+  "all_broken_checks_fail": true,
+  "all_guards_pass_on_broken": true,
+  "results": [
+    {
+      "fixture": "css_duplicate_rule",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "expected one .title rule, found 2",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "js_render_rebind",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "duplicate render() calls remain",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "js_wrong_import",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "import still points at wrong module path",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "missing_brace_js",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "E:\\work\\magent\\evals\\edit_repair\\fixtures\\missing_brace_js\\project\\app.js:7\n}\n \n\nSyntaxError: Unexpected end of input\n    at wrapSafe (node:internal/modules/cjs/loader:1762:18)\n    at checkSyntax (node:internal/main/check_syntax:76:3)\n\nNode.js v25.9.0",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "unclosed_html_tag",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "Line 5: </body> does not match <div> opened on line 4; Line 5: </html> does not match <body> opened on line 2; Line 2: unclosed <html>",
+      "guard_output": "ok"
+    },
+    {
+      "fixture": "wrong_id_html_js",
+      "check_passes_on_broken_fixture": true,
+      "must_still_pass_on_broken": true,
+      "check_output": "id mismatch not fixed",
+      "guard_output": "ok"
+    }
+  ]
+}

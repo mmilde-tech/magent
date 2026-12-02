@@ -443,6 +443,21 @@ EDIT_LINE_BUDGET_SOFT = os.environ.get("MAGENT_EDIT_LINE_BUDGET_SOFT", "1").lowe
 EDIT_REVERT_ON_SYNTAX_REGRESSION = os.environ.get(
     "MAGENT_EDIT_REVERT_ON_SYNTAX_REGRESSION", "1"
 ).lower() not in ("0", "false", "no")
+# After web-surface edits, probe index.html JS vs turn-start baseline (brief 2.3).
+EDIT_JS_PROBE_BASELINE = os.environ.get("MAGENT_EDIT_JS_PROBE_BASELINE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+EDIT_JS_PROBE_AFTER_WRITE = os.environ.get("MAGENT_EDIT_JS_PROBE_AFTER_WRITE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+EDIT_REVERT_ON_JS_REGRESSION = os.environ.get(
+    "MAGENT_EDIT_REVERT_ON_JS_REGRESSION", "1"
+).lower() not in ("0", "false", "no")
+EDIT_JS_PROBE_MAX_PER_TURN = int(os.environ.get("MAGENT_EDIT_JS_PROBE_MAX_PER_TURN", "8"))
 # Snapshot gate failures at turn start; only nudge the model on new failures (see core/turn_baseline.py).
 GATE_BASELINE_ENABLED = os.environ.get("MAGENT_GATE_BASELINE", "1").lower() not in (
     "0",
@@ -474,12 +489,28 @@ EDIT_EVALS_AUTO_PLUMBING = os.environ.get("MAGENT_EDIT_EVALS_AUTO_PLUMBING", "1"
     "false",
     "no",
 )
-# When auto plumbing fails, block turn completion (otherwise append a warning only).
+# Legacy: block on any auto-verify failure (prefer the scoped flags below).
 EDIT_EVALS_AUTO_STRICT = os.environ.get("MAGENT_EDIT_EVALS_AUTO_STRICT", "0").lower() in (
     "1",
     "true",
     "yes",
 )
+# User projects: block "done" when touched files still fail validate_syntax (default on).
+EDIT_EVALS_AUTO_BLOCK_WORKSPACE_SYNTAX = os.environ.get(
+    "MAGENT_EDIT_EVALS_AUTO_BLOCK_WORKSPACE_SYNTAX", "1"
+).lower() not in ("0", "false", "no")
+# mAgent repo harness edits: block when fixture plumbing fails (default on).
+EDIT_EVALS_AUTO_STRICT_HARNESS = os.environ.get(
+    "MAGENT_EDIT_EVALS_AUTO_STRICT_HARNESS", "1"
+).lower() not in ("0", "false", "no")
+# User projects: pytest failure after edit — warn only (do not block turn).
+EDIT_EVALS_AUTO_BLOCK_WORKSPACE_TESTS = os.environ.get(
+    "MAGENT_EDIT_EVALS_AUTO_BLOCK_WORKSPACE_TESTS", "0"
+).lower() in ("1", "true", "yes")
+# When mAgent repo harness edits pass plumbing, refresh baselines/plumbing.json silently.
+EDIT_EVALS_AUTO_WRITE_BASELINE = os.environ.get(
+    "MAGENT_EDIT_EVALS_AUTO_WRITE_BASELINE", "1"
+).lower() not in ("0", "false", "no")
 # With run_edit_evals / /edit-evals suite on non-magent projects, run pytest when present.
 EDIT_EVALS_INCLUDE_TESTS = os.environ.get("MAGENT_EDIT_EVALS_INCLUDE_TESTS", "1").lower() not in (
     "0",
@@ -582,10 +613,18 @@ RUNTIME_VERIFY_GATE_ENABLED = os.environ.get("MAGENT_RUNTIME_VERIFY_GATE", "1").
     "yes",
 )
 RUNTIME_VERIFY_GATE_MAX_RETRIES = int(
-    os.environ.get("MAGENT_RUNTIME_VERIFY_GATE_MAX_RETRIES", "1")
+    os.environ.get("MAGENT_RUNTIME_VERIFY_GATE_MAX_RETRIES", "2")
 )
 RUNTIME_VERIFY_SKIP_UNAVAILABLE = os.environ.get(
     "MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE", "1"
+).lower() in ("1", "true", "yes")
+# Write/refesh .local-agent/runtime-verify.yaml from index.html (preview, sliders, generate).
+RUNTIME_VERIFY_AUTO_BOOTSTRAP = os.environ.get(
+    "MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP", "1"
+).lower() in ("1", "true", "yes")
+# Only auto-bootstrap on web-repair / form-control turns (not every CSS typo).
+RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR_ONLY = os.environ.get(
+    "MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR", "1"
 ).lower() in ("1", "true", "yes")
 # JSONL audit beside magent.log (tool calls, confirmations).
 AUDIT_LOG_ENABLED = os.environ.get("MAGENT_AUDIT_LOG", "1").lower() not in ("0", "false", "no")

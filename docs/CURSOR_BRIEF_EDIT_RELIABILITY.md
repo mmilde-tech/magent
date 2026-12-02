@@ -3,6 +3,10 @@
 Audience: Cursor AI working in this repo (Windows dev box, Python 3.11+, local Qwen Coder on llama-server, ~24k context).
 Origin: full static read of the codebase. Nothing below was run live; every claim cites a file/line so you can confirm it before changing anything.
 
+## Implementation status (harness)
+
+Many brief items are already in the tree: syntax transactional revert, gate baseline, stale-read digest refresh, fuzzy edit hints, `replace_block`/`read_block`, fix plan + failure ladder, line budget soft cap (300), strict patches, context read pinning, completion nudge (0.5), pin invalidation on edit (1.7), **JS console baseline + revert (2.3)** (`web_console_probe`, `edit_js_regression`), edit-repair eval harness (6 fixtures). **Next:** `--live --write-baseline` scores. **Recent:** 1.6 outline/symbol auto-peek, apply_patch fuzzy diff, smoke baseline uses JS console snapshot.
+
 ## The problem in one paragraph
 
 mAgent is good at greenfield (write_file) and weak at editing existing files. Symptoms: it finds the right bug but cannot land the fix, and it breaks working code while fixing something else. Root cause is NOT the model alone. The harness (a) saves an edit to disk first and checks it afterwards, (b) gives the model little feedback about what an edit actually did, (c) loses the file contents from context between steps, and (d) fights its own safeguards (stale-read guard, line budget). Fix the harness; the same model becomes much better.

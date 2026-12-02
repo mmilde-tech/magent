@@ -22,6 +22,21 @@ def tool_result_path(tool_name: str, result: dict[str, Any]) -> str | None:
     return str(p).replace("\\", "/").lower() if isinstance(p, str) and p.strip() else None
 
 
+def invalidate_pin_for_path(
+    pins_by_path: dict[str, str],
+    preserve_ids: set[str],
+    *,
+    path: str,
+) -> None:
+    """Drop a pinned read after the file was edited (full read text no longer matches disk)."""
+    if not config.CONTEXT_PIN_READS_ENABLED:
+        return
+    key = path.replace("\\", "/").lower()
+    old_id = pins_by_path.pop(key, None)
+    if old_id:
+        preserve_ids.discard(old_id)
+
+
 def register_pin(
     pins_by_path: dict[str, str],
     preserve_ids: set[str],

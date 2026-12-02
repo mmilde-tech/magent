@@ -706,15 +706,39 @@ def tool_apply_patch(
     updated, perr = outcome.text, outcome.error
     if perr:
         patch_lines = patch.replace("\r\n", "\n").split("\n")
+        anchor = ""
         hint = ""
         for raw in patch_lines:
             if raw.startswith(" ") and len(raw) > 1:
-                hint = _edit_context_hint(text, raw[1:])
+                anchor = raw[1:]
+                hint = _edit_context_hint(text, anchor)
                 break
             if raw.startswith("-") and len(raw) > 1:
-                hint = _edit_context_hint(text, raw[1:])
+                anchor = raw[1:]
+                hint = _edit_context_hint(text, anchor)
                 break
-        return _err(perr, path=path, context_excerpt=hint or None)
+        extra: dict = {}
+        if config.EDIT_FUZZY_HINT and anchor.strip():
+            from core.edit_fuzzy_match import edit_mismatch_feedback
+
+            extra = edit_mismatch_feedback(
+                _normalize_newlines(text), _normalize_newlines(anchor), path=path
+            )
+            if extra.get("closest_excerpt"):
+                hint = str(extra["closest_excerpt"])
+        body = perr
+        if extra.get("closest_diff"):
+            body += "\n\nClosest on disk (unified diff):\n" + str(extra["closest_diff"])[:1400]
+        return _err(
+            body,
+            path=path,
+            context_excerpt=hint or None,
+            **{
+                k: v
+                for k, v in extra.items()
+                if k not in ("closest_excerpt", "closest_diff")
+            },
+        )
     assert updated is not None
     if _normalize_newlines(updated) == _normalize_newlines(text):
         return _err(

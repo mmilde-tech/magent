@@ -92,12 +92,21 @@ def evaluate_runtime_verify_gate(
 
 
 def doctor_runtime_verify_lines(workspace: Path) -> list[str]:
+    from tools.runtime_verify_bootstrap import doctor_auto_runtime_lines
+
+    lines = doctor_auto_runtime_lines(workspace)
     path = runtime_verify_path(workspace)
     if path.is_file():
         cfg = load_runtime_verify_config(workspace)
         n = len(cfg.get("suites") or []) if cfg else 0
-        return [f"runtime-verify.yaml: {n} suite(s) at {_RUNTIME_FILE}"]
-    return [f"runtime-verify.yaml: not set (optional) — see docs/examples/runtime-verify.yaml.example"]
+        managed = (cfg or {}).get("magent_managed")
+        tag = " (magent-managed)" if managed else ""
+        lines.append(f"runtime-verify.yaml: {n} suite(s) at {_RUNTIME_FILE}{tag}")
+    else:
+        lines.append(
+            f"runtime-verify.yaml: not on disk — auto-bootstrap on web-repair turns when index.html has controls"
+        )
+    return lines
 
 
 def runtime_verify_gate_nudge_message(result: dict[str, Any]) -> str:
@@ -105,7 +114,7 @@ def runtime_verify_gate_nudge_message(result: dict[str, Any]) -> str:
         "Runtime behavioral checks failed (.local-agent/runtime-verify.yaml).",
         "Static syntax/smoke can pass while preview/DOM/CSSOM is wrong — e.g. assign backgroundImage",
         "without a trailing ';', or call update handlers after fixing JS.",
-        "read_file the script → fix → call verify_runtime with the same steps.",
+        "read_file the script → fix wiring (event delegation, updateGradient) → verify_runtime or ensure_runtime_verify.",
     ]
     for f in (result.get("failures") or [])[:8]:
         lines.append(f"  • {f}")

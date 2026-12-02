@@ -19,6 +19,8 @@ from tools import verification as verify_tools
 class TurnBaseline:
     syntax_by_path: dict[str, dict[str, Any]] = field(default_factory=dict)
     web_smoke: dict[str, Any] | None = None
+    page_js_errors: list[str] = field(default_factory=list)
+    page_js_probe_ok: bool = False
 
     def syntax_valid(self, path: str) -> bool | None:
         row = self.syntax_by_path.get(path.replace("\\", "/").lower())
@@ -28,24 +30,47 @@ class TurnBaseline:
         return v if isinstance(v, bool) else None
 
 
+def baseline_page_js_errors(baseline: TurnBaseline | None) -> list[str] | None:
+    """None when baseline missing or console probe did not run at turn start."""
+    if baseline is None or not baseline.page_js_probe_ok:
+        return None
+    return list(baseline.page_js_errors)
+
+
+def _norm_smoke_err(msg: str) -> str:
+    return " ".join(str(msg).split())[:400]
+
+
 def filter_web_smoke_failures(
     report,
     baseline: TurnBaseline | None,
 ) -> tuple[object, list[str]]:
     """Drop smoke failures that existed at turn start."""
-    if baseline is None or not baseline.web_smoke:
+    if baseline is None:
         return report, []
-    before = {str(x) for x in (baseline.web_smoke.get("errors") or [])}
+    before: set[str] = set()
+    if baseline.web_smoke:
+        before |= {_norm_smoke_err(x) for x in (baseline.web_smoke.get("errors") or [])}
+    if baseline.page_js_probe_ok:
+        for js in baseline.page_js_errors:
+            before.add(_norm_smoke_err(f"JavaScript error on load: {js}"))
+            before.add(_norm_smoke_err(js))
     if not before:
         return report, []
     new_failures: list = []
     pre: list[str] = []
     for item in getattr(report, "failures", []) or []:
         err = str(item.get("error", "") if isinstance(item, dict) else item)
-        if err in before:
+        norm = _norm_smoke_err(err)
+        if norm in before:
             pre.append(err)
-        else:
-            new_failures.append(item)
+            continue
+        if err.startswith("JavaScript error") and any(
+            b in norm or norm.endswith(b) for b in before if b
+        ):
+            pre.append(err)
+            continue
+        new_failures.append(item)
     if not new_failures and report.failures:
         report.passed = True
         report.failures = []
@@ -60,6 +85,7 @@ def capture_turn_baseline(
     paths: list[str],
     *,
     include_web_smoke: bool = False,
+    include_page_console: bool = False,
 ) -> TurnBaseline | None:
     if not config.GATE_BASELINE_ENABLED:
         return None
@@ -84,6 +110,16 @@ def capture_turn_baseline(
             base.web_smoke = {"errors": errs, "raw": smoke}
         except Exception:
             base.web_smoke = None
+    if include_page_console and config.EDIT_JS_PROBE_BASELINE:
+        try:
+            from tools.web_console_probe import probe_entry_page_js_errors
+
+            probe = probe_entry_page_js_errors(workspace)
+            if probe.get("success") and not probe.get("skipped"):
+                base.page_js_probe_ok = True
+                base.page_js_errors = list(probe.get("errors") or [])
+        except Exception:
+            base.page_js_probe_ok = False
     return base
 
 

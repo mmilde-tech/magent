@@ -116,12 +116,9 @@ Only touch index.html and css/styles.css — add a footer section to the page ma
 
 ### Preview or control “does not work” (syntax OK)
 
-```
-Fix #myPreview so it updates in the browser after I click Add.
-Use verify_runtime on index.html with assert_computed_style on #myPreview.
-```
-
-Copy `docs/examples/runtime-verify.yaml.example` into the project for automatic turn-end checks.
+Describe the bug in plain language, e.g. “sliders don’t update the preview.” On repair turns, mAgent
+auto-builds `.local-agent/runtime-verify.yaml` and blocks “done” until Playwright checks pass.
+You do **not** need to copy examples or call `/smoke`.
 
 ### After a failed turn
 

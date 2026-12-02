@@ -1,0 +1,1 @@
+Fix styles.css so .title uses the accent color from the second rule (visible red), not hidden by duplicate selectors.

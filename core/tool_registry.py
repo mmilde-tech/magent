@@ -36,6 +36,8 @@ class ToolContext:
     last_edit_tool_step_by_path: dict[str, int] = field(default_factory=dict)
     edit_line_budget_warned: set[str] = field(default_factory=set)
     fix_plan: Any = None
+    turn_baseline: Any = None
+    js_probe_count: int = 0
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -468,6 +470,26 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "ensure_runtime_verify",
+                "description": (
+                    "Scan index.html/JS and write or refresh .local-agent/runtime-verify.yaml "
+                    "(magent-managed). Use when preview/slider selectors changed or checks are missing."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "force": {
+                            "type": "boolean",
+                            "description": "Overwrite magent-managed yaml even if unchanged.",
+                        },
+                    },
+                    "required": [],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "verify_runtime",
                 "description": (
                     "Playwright behavioral checks on a workspace HTML page (mAgent venv). "
@@ -721,7 +743,7 @@ def _finish_write_tool_result(
     result = enrich_edit_result(
         workspace, path, result, backups=ctx.backups, before_text=before_text
     )
-    return maybe_revert_syntax_regression(
+    result = maybe_revert_syntax_regression(
         workspace,
         path,
         result,
@@ -729,6 +751,31 @@ def _finish_write_tool_result(
         backups=ctx.backups,
         before_text=before_text,
     )
+    from core.edit_js_regression import maybe_revert_js_regression
+    from core.turn_baseline import baseline_page_js_errors
+    import config as magent_config
+
+    baseline_errs = baseline_page_js_errors(getattr(ctx, "turn_baseline", None))
+    if (
+        result.get("success")
+        and baseline_errs is not None
+        and magent_config.EDIT_JS_PROBE_AFTER_WRITE
+        and ctx.js_probe_count < magent_config.EDIT_JS_PROBE_MAX_PER_TURN
+    ):
+        from tools.web_console_probe import probe_entry_page_js_errors
+
+        ctx.js_probe_count += 1
+        probe = probe_entry_page_js_errors(workspace)
+        result = maybe_revert_js_regression(
+            workspace,
+            path,
+            result,
+            baseline_page_errors=baseline_errs,
+            backups=ctx.backups,
+            before_text=before_text,
+            probe_cache=probe,
+        )
+    return result
 
 
 def _attach_syntax_check(
@@ -1062,6 +1109,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             from tools.builtin_web_smoke import tool_run_web_smoke
 
             return tool_run_web_smoke(ws, skip_if_unavailable=BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE)
+        if name == "ensure_runtime_verify":
+            from tools.runtime_verify_bootstrap import tool_ensure_runtime_verify
+
+            return tool_ensure_runtime_verify(ws, force=bool(args.get("force")))
         if name == "verify_runtime":
             from tools.runtime_assertions import tool_verify_runtime
 

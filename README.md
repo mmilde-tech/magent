@@ -88,7 +88,7 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Edit diffs** — after `write_file` / `edit_file` / `apply_patch`, colored unified diff in chat (`path +N -M`); `/diff path` anytime
 - **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; project rules from `.local-agent/rules.md` or `AGENTS.md`
 - **Browser smoke** — Playwright in the mAgent venv (`run_web_smoke`, `/smoke`); contrast on gradients uses conservative rules (no false “white on white” on gradient headers); unmeasurable backgrounds show **NOTE — not measured**, not FAIL — [docs/PLAYWRIGHT_VERIFY.md](docs/PLAYWRIGHT_VERIFY.md)
-- **Runtime verify** — `verify_runtime` tool + optional `.local-agent/runtime-verify.yaml` gate (computed style, clicks) for “syntax OK but preview broken” — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
+- **Runtime verify** — `verify_runtime` / auto-generated `.local-agent/runtime-verify.yaml` on web-repair turns (preview + sliders); gate blocks “done” when behavior fails — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
 - **`/verbose`** — toggles fuller model streaming text in the activity log (**on by default**; saved in `/settings` → `stream_verbose`; `MAGENT_STREAM_VERBOSE=0` for compact)
 - **ESLint in syntax gate** — when the repo has eslint config, touched `.js`/`.ts` files are linted at gate time (`MAGENT_ESLINT_GATE=0` to disable)
 - **Edit preview** — optional `MAGENT_EDIT_PREVIEW=1`: unified diff + Apply/Reject before each write/edit/patch

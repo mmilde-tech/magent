@@ -182,6 +182,19 @@ def tool_run_edit_evals(
             lines.append(f"  syntax FAIL {f['path']}: {f['error'][:160]}")
         fixture_ok = fix["success"] if not fix["no_fixtures"] else True
         ok = fixture_ok and ws_row.success
+        if (
+            ok
+            and not fix["no_fixtures"]
+            and magent_config.EDIT_EVALS_AUTO_WRITE_BASELINE
+            and is_magent_source_workspace(ws)
+        ):
+            try:
+                from evals.edit_repair.runner import run_plumbing, write_plumbing_baseline
+
+                rows = [run_plumbing(p) for p in list_all_fixtures(scope)]
+                write_plumbing_baseline(rows)
+            except OSError:
+                pass
         return {
             "success": ok,
             "mode": "plumbing",

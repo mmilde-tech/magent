@@ -99,8 +99,9 @@ WEB_PROJECT_RULES = """
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
 - Static pages (HTML/CSS/JS): matching open/close tags; exactly one </body> and one main script bundle. After HTML edits, validate_syntax on index.html and linked css/js.
 - Do the user's stated task first — do not reopen unrelated areas (theme, contrast, other components) unless they named them this turn.
-- mAgent may run browser smoke at turn end after web file edits; you do not need to call run_web_smoke mid-turn unless the user asked for QA.
-- When run_web_smoke passes and validate_syntax is valid, stop calling tools — summarize in chat only (mAgent ends the turn).
+- The user does not configure verification files or run smoke/eval shell commands — mAgent auto-runs syntax gates, optional runtime-verify on repair turns (Playwright), and post-edit checks. Only call run_web_smoke/verify_runtime when diagnosing mid-turn.
+- On broken preview/sliders/controls, fix JS/CSS wiring until turn-end runtime checks pass — do not tell the user to copy yaml examples or run scripts.
+- When gates pass and validate_syntax is valid, stop calling tools — summarize in chat (mAgent ends the turn).
 - If smoke reports theme/contrast issues but the user did not ask for that work, finish their task and mention smoke — do not hijack the turn.
 - Smoke/contrast messages name specific selectors — fix only those; do not invent transparency, body background, or h1 problems not in the failure text.
 - When the user *does* ask for theme/dark mode: if JS adds a class to body, CSS must define that class with real overrides; one body.dark-mode block with explicit background/color tokens.
@@ -157,12 +158,12 @@ def build_system_prompt(
     profile_block = profile_prompt_addon(model_id)
 
     edit_eval_block = (
-        "\n\n## Edit verification (any workspace)\n"
-        "- Plain language: verify my edits, run edit-repair evals, run project checks.\n"
-        "- Tool `run_edit_evals`: plumbing (default), workspace (syntax + optional pytest), suite, live (fixtures only).\n"
-        "- Slash: `/edit-evals` | `workspace` | `suite` | `live`.\n"
-        "- Optional project fixtures: `.local-agent/edit_repair/fixtures/<name>/` "
-        "(task.txt, project/, check.py, must_still_pass.py).\n"
+        "\n\n## Verification (automatic — user does not run eval scripts)\n"
+        "- After edits, mAgent verifies syntax on touched files, runs trust gates (smoke/runtime on web repair), "
+        "and may re-probe JS in the browser — without the user invoking `/edit-evals` or shell.\n"
+        "- Do not instruct the user to run `python scripts/…`, copy verify yaml, or `/smoke` unless they explicitly "
+        "ask for a manual QA pass.\n"
+        "- `run_edit_evals` is for maintainers debugging the harness only — not part of normal user tasks.\n"
     )
 
     figma_block = ""

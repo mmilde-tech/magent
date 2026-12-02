@@ -520,19 +520,47 @@ def run_runtime_verify_gate(
     *,
     workspace: Path,
     touched_paths: set[str],
+    user_text: str = "",
     counters: RuntimeVerifyGateCounters,
     turn_trust: TurnTrustReport,
     ui: AgentUI,
 ) -> GateStepResult:
     if not config.RUNTIME_VERIFY_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
+    from tools.runtime_verify_bootstrap import (
+        behavioral_verify_wanted,
+        ensure_runtime_verify_yaml,
+    )
     from tools.runtime_verify_config import (
         evaluate_runtime_verify_gate,
         runtime_verify_gate_nudge_message,
         runtime_verify_path,
     )
 
+    if behavioral_verify_wanted(user_text, workspace, touched_paths):
+        boot = ensure_runtime_verify_yaml(
+            workspace,
+            user_text=user_text,
+            touched_paths=touched_paths,
+        )
+        action = boot.get("action")
+        if action in ("created", "updated"):
+            ui.activity_note(
+                f"Runtime-verify bootstrap {action} {boot.get('path', '')} "
+                f"({boot.get('steps', 0)} steps, preview={boot.get('discovery', {}).get('preview')})"
+            )
+        elif action == "skip" and boot.get("reason") == "nothing_to_test":
+            ui.activity_note(
+                "Runtime verify: no preview/sliders found in index.html — "
+                "behavior not gated (add ids or ensure_runtime_verify)."
+            )
+
     if not runtime_verify_path(workspace).is_file():
+        if behavioral_verify_wanted(user_text, workspace, touched_paths):
+            turn_trust.runtime_verify = "skipped"
+            ui.activity_note(
+                "Runtime verify skipped — no behavioral suite could be generated."
+            )
         return GateStepResult("proceed")
     result = evaluate_runtime_verify_gate(workspace, touched_paths)
     if not result.get("ran"):

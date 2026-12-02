@@ -494,7 +494,7 @@ class AgentSession:
                 False,
                 assistant_text=assistant_text,
                 iterations=iteration,
-                error="Edit-repair plumbing evals failed (MAGENT_EDIT_EVALS_AUTO_STRICT).",
+                error="Automatic post-edit verification failed — fix syntax or harness checks.",
             )
         explore = self.ask_mode or user_explore_read_intent(user_text)
         cross = assistant_disk_path_crosscheck(
@@ -743,9 +743,20 @@ class AgentSession:
         _include_smoke = any(
             p.lower().endswith((".html", ".htm")) for p in _baseline_paths
         )
-        turn_baseline: TurnBaseline | None = capture_turn_baseline(
-            self.workspace, _baseline_paths, include_web_smoke=_include_smoke
+        from core.project_profile import ProjectKind, get_project_profile
+        from tools.builtin_web_smoke import _entry_html
+
+        _prof = get_project_profile(self.workspace)
+        _include_console = (
+            _prof.kind == ProjectKind.STATIC_WEB and _entry_html(self.workspace) is not None
         )
+        turn_baseline: TurnBaseline | None = capture_turn_baseline(
+            self.workspace,
+            _baseline_paths,
+            include_web_smoke=_include_smoke,
+            include_page_console=_include_console,
+        )
+        ctx.turn_baseline = turn_baseline
         pre_existing_gate_issues: list[dict] = []
         batch_guidance = ToolBatchGuidance(
             self.messages,
@@ -1318,10 +1329,12 @@ class AgentSession:
                                     f"Read-before-edit: blocked {name} → {tool_path}"
                                 )
                                 peek_note = ""
+                                peek_note_ready = False
                                 if config.READ_BEFORE_EDIT_AUTO_PEEK and tool_path:
                                     from tools.filesystem import tool_read_file
 
                                     peek_start, peek_end = 1, 45
+                                    outline_note = ""
                                     try:
                                         raw_peek = tool_read_file(
                                             self.workspace,
@@ -1331,37 +1344,56 @@ class AgentSession:
                                         if raw_peek.get("success") and raw_peek.get(
                                             "content"
                                         ):
-                                            from core.edit_peek import peek_line_window
+                                            from core.edit_peek import resolve_peek_window
 
-                                            window = peek_line_window(
+                                            window = resolve_peek_window(
                                                 name,
                                                 str(raw_peek["content"]),
                                                 arg_dict,
+                                                path=tool_path,
                                             )
                                             if window:
                                                 peek_start, peek_end = window
+                                            else:
+                                                from core.edit_peek import format_outline_peek
+
+                                                outline_note = format_outline_peek(
+                                                    self.workspace, tool_path
+                                                )
                                     except Exception:
                                         window = None
-                                    peek = tool_read_file(
-                                        self.workspace,
-                                        tool_path,
-                                        effective_perm,
-                                        start_line=peek_start,
-                                        end_line=peek_end,
-                                        line_numbers=True,
-                                    )
-                                    if peek.get("success") and peek.get("content"):
+                                    if outline_note:
                                         peek_note = (
-                                            "\n\n--- Disk preview (read before edit) ---\n"
-                                            + str(peek["content"])[:2800]
+                                            "\n\n--- File outline (read before edit) ---\n"
+                                            + outline_note[:2800]
                                         )
+                                        peek_note_ready = True
                                         ui.activity_note(
-                                            f"Auto-peeked {tool_path} (lines {peek_start}–{peek_end}) "
-                                            "after read-before-edit block"
+                                            f"Auto-outline for {tool_path} after read-before-edit block"
                                         )
+                                    else:
+                                        peek = tool_read_file(
+                                            self.workspace,
+                                            tool_path,
+                                            effective_perm,
+                                            start_line=peek_start,
+                                            end_line=peek_end,
+                                            line_numbers=True,
+                                        )
+                                        if peek.get("success") and peek.get("content"):
+                                            peek_note = (
+                                                "\n\n--- Disk preview (read before edit) ---\n"
+                                                + str(peek["content"])[:2800]
+                                            )
+                                            peek_note_ready = True
+                                            ui.activity_note(
+                                                f"Auto-peeked {tool_path} (lines {peek_start}–{peek_end}) "
+                                                "after read-before-edit block"
+                                            )
                                 result = {
                                     "success": False,
-                                    "error": blocked + peek_note,
+                                    "error": blocked
+                                    + (peek_note if peek_note_ready else ""),
                                     "read_before_edit": True,
                                     "path": tool_path,
                                 }
@@ -1485,6 +1517,13 @@ class AgentSession:
                                     ctx.read_line_windows,
                                     self.workspace,
                                     tool_path,
+                                )
+                                from core.context_pins import invalidate_pin_for_path
+
+                                invalidate_pin_for_path(
+                                    pins_by_path,
+                                    pinned_read_ids,
+                                    path=tool_path,
                                 )
                                 ctx.last_edit_tool_step_by_path[
                                     tool_path.replace("\\", "/").lower()
@@ -1682,22 +1721,24 @@ class AgentSession:
                                                     f"{rel_path.strip()} before more edits or "
                                                     "claiming done."
                                                 )
-                                    if (
-                                        (
-                                            minimal_edit_turn
-                                            or layout_edit_turn
-                                            or ui_feature_turn
+                                    if not minimal_edit_nudge_sent:
+                                        from core.edit_completion_nudge import (
+                                            completion_nudge_message,
+                                            should_offer_completion_nudge,
                                         )
-                                        and not minimal_edit_nudge_sent
-                                        and sc.get("valid") is True
-                                    ):
-                                        minimal_edit_nudge_sent = True
-                                        batch_guidance.queue(
-                                            "Minimal-change task: edit saved and validate_syntax "
-                                            "passed for this file. Finish any remaining edits "
-                                            "for this request (e.g. matching HTML + JS), then "
-                                            "reply done — skip unrelated contrast/theme work."
-                                        )
+
+                                        if should_offer_completion_nudge(
+                                            minimal_edit_turn=minimal_edit_turn,
+                                            layout_edit_turn=layout_edit_turn,
+                                            ui_feature_turn=ui_feature_turn,
+                                            web_repair_turn=web_repair_turn,
+                                            fix_plan_state=fix_plan_state,
+                                            syntax_valid=sc.get("valid") is True,
+                                            successful_edits=successful_edits,
+                                            touched_path_count=len(touched_paths),
+                                        ):
+                                            minimal_edit_nudge_sent = True
+                                            batch_guidance.queue(completion_nudge_message())
                                     if not result.get("no_progress"):
                                         from core.fix_plan import mark_issue_done
 
@@ -1976,6 +2017,7 @@ class AgentSession:
                 rv_step = run_runtime_verify_gate(
                     workspace=self.workspace,
                     touched_paths=touched_paths,
+                    user_text=user_text,
                     counters=runtime_verify_gate_ct,
                     turn_trust=turn_trust,
                     ui=ui,

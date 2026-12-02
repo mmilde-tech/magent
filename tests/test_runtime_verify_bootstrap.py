@@ -1,0 +1,97 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+from tools.runtime_verify_bootstrap import (
+    build_suite_from_discovery,
+    discover_web_behaviors,
+    ensure_runtime_verify_yaml,
+    WebBehaviorDiscovery,
+)
+
+
+_SAMPLE_HTML = """<!DOCTYPE html>
+<html><body>
+<div id="app">
+  <div id="gradientPreview"></div>
+  <button id="generateBtn">Go</button>
+  <input type="range" id="angle" min="0" max="360" value="90">
+  <div id="colorStopsContainer">
+    <input type="range" class="stop-slider" id="stop1" min="0" max="100" value="50">
+    <input type="range" class="opacity-slider" id="stopOpacity1" min="0" max="100" value="100">
+  </div>
+</div>
+<script src="app.js"></script>
+</body></html>
+"""
+
+
+class RuntimeVerifyBootstrapTests(unittest.TestCase):
+    def test_discover_gradient_tool(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(_SAMPLE_HTML, encoding="utf-8")
+            (ws / "app.js").write_text(
+                "const p = document.getElementById('gradientPreview');\n", encoding="utf-8"
+            )
+            disc = discover_web_behaviors(ws)
+            self.assertIsNotNone(disc)
+            assert disc is not None
+            self.assertEqual(disc.preview, "#gradientPreview")
+            self.assertEqual(disc.generate_btn, "#generateBtn")
+            self.assertIn("#angle", disc.range_sliders)
+            self.assertTrue(disc.has_tests())
+
+    def test_build_suite_has_slider_steps(self) -> None:
+        disc = WebBehaviorDiscovery(
+            preview="#gradientPreview",
+            generate_btn="#generateBtn",
+            range_sliders=["#angle"],
+        )
+        suite = build_suite_from_discovery(disc)
+        blob = str(suite)
+        self.assertIn("assert_style_changed", blob)
+        self.assertIn("#angle", blob)
+        self.assertIn("gradientPreview", blob)
+
+    def test_ensure_writes_managed_yaml_on_repair_prompt(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(_SAMPLE_HTML, encoding="utf-8")
+            (ws / "app.js").write_text("x=1\n", encoding="utf-8")
+            msg = "the gradient generator is broken — sliders do not update the preview"
+            out = ensure_runtime_verify_yaml(
+                ws, user_text=msg, touched_paths={"scripts.js"}
+            )
+            self.assertEqual(out.get("action"), "created")
+            path = ws / ".local-agent" / "runtime-verify.yaml"
+            self.assertTrue(path.is_file())
+            text = path.read_text(encoding="utf-8")
+            self.assertIn("magent_managed: true", text)
+            self.assertIn("gradientPreview", text)
+
+    def test_user_owned_yaml_not_overwritten(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(_SAMPLE_HTML, encoding="utf-8")
+            la = ws / ".local-agent"
+            la.mkdir()
+            (la / "runtime-verify.yaml").write_text(
+                "magent_managed: false\nsuites: []\n", encoding="utf-8"
+            )
+            out = ensure_runtime_verify_yaml(
+                ws,
+                user_text="fix broken gradient",
+                touched_paths={"app.js"},
+                force=True,
+            )
+            self.assertEqual(out.get("reason"), "user_owned")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,6 +47,25 @@ class TurnBaselineTests(unittest.TestCase):
         self.assertTrue(filtered.passed)
         self.assertEqual(pre[0]["path"], "a.js")
 
+    def test_smoke_filters_preexisting_js_error(self) -> None:
+        from core.turn_baseline import filter_web_smoke_failures
+
+        base = TurnBaseline(
+            page_js_probe_ok=True,
+            page_js_errors=["ReferenceError: x is not defined"],
+        )
+
+        class _R:
+            passed = False
+            failures = [
+                {"error": "JavaScript error on load: ReferenceError: x is not defined"}
+            ]
+
+        report = _R()
+        filtered, pre = filter_web_smoke_failures(report, base)
+        self.assertTrue(filtered.passed)
+        self.assertEqual(len(pre), 1)
+
     def test_capture_disabled(self) -> None:
         import config
 
