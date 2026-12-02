@@ -1,6 +1,6 @@
 # MCP (Model Context Protocol) in mAgent
 
-Optional **stdio MCP servers** extend mAgent like Cline/OpenHands — default **off**.
+Optional **stdio MCP servers** add third-party tools to mAgent — default **off**.
 
 ## Enable
 
@@ -19,7 +19,7 @@ mcp:
 
 ## Configure servers
 
-Create **`.local-agent/mcp.json`** in your project (Cline-compatible shape):
+Create **`.local-agent/mcp.json`** in your project (standard `mcpServers` JSON):
 
 ```json
 {
@@ -36,7 +36,7 @@ Create **`.local-agent/mcp.json`** in your project (Cline-compatible shape):
 
 | Field | Meaning |
 |-------|---------|
-| `command` / `args` | Stdio server launch (same as VS Code / Cline) |
+| `command` / `args` | Stdio server launch (common MCP editor layout) |
 | `env` | Extra environment variables |
 | `cwd` | Working directory (defaults to workspace) |
 | `disabled` | Skip this server |
@@ -55,7 +55,7 @@ Example: `mcp__demo__echo`
 
 Built-in **`mcp_status`** lists servers, errors, and registered tool names (ACT mode only).
 
-## Safety (Cline-style)
+## Safety
 
 | Flag | Default | Effect |
 |------|---------|--------|

@@ -1,24 +1,24 @@
-# mAgent next improvement plan (borrow from top local agents)
+# mAgent improvement plan (maintainers)
 
-**Goal:** Keep mAgent’s strengths (fully local, verification-heavy, Windows/small-GPU) and close gaps vs **Aider**, **Cline**, and **OpenHands** without becoming a cloud IDE clone.
+**Goal:** Keep mAgent’s strengths (fully local, verification-heavy, Windows/small-GPU) and add predictable editing, context, and optional MCP — without becoming a hosted IDE product.
 
 **Success bar (unchanged):** edit-repair eval ≥70% fix rate, ≤5% regression (`evals/edit_repair/`, `docs/EVALS.md`).
 
 ## Status snapshot
 
-| Area | Borrowed from | Status |
-|------|-------------|--------|
-| Transactional edits + baseline gates | Aider (diff discipline) + mAgent gates | **Done** — see `CURSOR_BRIEF_EDIT_RELIABILITY.md` harness |
-| Fix ledger (`report_issues`) | Cline plan discipline | **Done** — `core/fix_plan.py` |
-| **Repo map** (ranked symbols) | Aider repomap | **Done** — `repo_map` + auto-inject |
-| Fix-plan first nudge on repair turns | Cline Plan→Act | **Done** — `core/fix_plan_turn.py` |
-| Git auto-snapshot after successful turn | Aider git integration | **Done (opt-in)** `MAGENT_GIT_AUTO_SNAPSHOT` |
-| MCP tool namespace | Cline / OpenHands | **Done** — `MAGENT_MCP`, [MCP.md](MCP.md) |
-| Agent profile YAML | Continue-style config | **Done** — `.local-agent/magent.profile.yaml` |
-| MCP per-tool confirm | Cline approvals | **Done** — `MAGENT_MCP_CONFIRM` + `autoApprove` |
-| Collapse turn modes → EDIT / EXPLORE | Cline simplicity | **Done** — `MAGENT_HARNESS_SIMPLE_MODES` |
+| Area | Pattern | Status |
+|------|---------|--------|
+| Transactional edits + baseline gates | Diff discipline + verification gates | **Done** — see `CURSOR_BRIEF_EDIT_RELIABILITY.md` harness |
+| Fix ledger (`report_issues`) | Structured plan before edits | **Done** — `core/fix_plan.py` |
+| **Repo map** (ranked symbols) | Ranked workspace context | **Done** — `repo_map` + auto-inject |
+| Fix-plan first nudge on repair turns | Plan → act on repair turns | **Done** — `core/fix_plan_turn.py` |
+| Git auto-snapshot after successful turn | Opt-in git integration | **Done (opt-in)** `MAGENT_GIT_AUTO_SNAPSHOT` |
+| MCP tool namespace | Stdio MCP in ACT mode | **Done** — `MAGENT_MCP`, [MCP.md](MCP.md) |
+| Agent profile YAML | Workspace profile file | **Done** — `.local-agent/magent.profile.yaml` |
+| MCP per-tool confirm | Per-call approval + autoApprove | **Done** — `MAGENT_MCP_CONFIRM` + `autoApprove` |
+| Collapse turn modes → EDIT / EXPLORE | Simple harness budgets | **Done** — `MAGENT_HARNESS_SIMPLE_MODES` |
 | Compact system prompt + skills | Context tax | **Done** — `MAGENT_COMPACT_SYSTEM_PROMPT` |
-| Sandbox shell | OpenHands | **Deferred** — Docker/WSL optional |
+| Sandbox shell | Isolated command environment | **Deferred** — Docker/WSL optional |
 
 ---
 
@@ -35,7 +35,7 @@
 
 On fix/repair turns, harness suffix: call `report_issues` first (1–5 items), then one issue at a time (`MAGENT_FIX_PLAN`).
 
-### 1.3 Git auto-snapshot (Aider-style, opt-in)
+### 1.3 Git auto-snapshot (opt-in)
 
 After a **successful** turn with disk edits, optional `git add` touched paths + commit `mAgent: …` when repo is clean enough.
 - Default **off:** `MAGENT_GIT_AUTO_SNAPSHOT=0`.
@@ -49,7 +49,7 @@ After a **successful** turn with disk edits, optional `git add` touched paths + 
 |------|--------|
 | **MCP client** (optional) | `MAGENT_MCP=1`, config in `.local-agent/mcp.json`; tools namespaced `mcp__server__tool` |
 | **Human agent profile** | Single `magent.profile.yaml`: model, gates, permissions, repo_map budgets |
-| **Per-tool policy tiers** | Map Cline buckets → mAgent `READ` / `EDIT` / `FULL` + confirm list |
+| **Per-tool policy tiers** | Map tool classes → mAgent `READ` / `EDIT` / `FULL` + confirm list |
 
 ---
 
@@ -84,5 +84,3 @@ After a **successful** turn with disk edits, optional `git add` touched paths + 
 - [CURSOR_BRIEF_EDIT_RELIABILITY.md](CURSOR_BRIEF_EDIT_RELIABILITY.md)
 - [ROADMAP.md](ROADMAP.md)
 - [EVALS.md](EVALS.md)
-- Aider repomap: https://aider.chat/docs/repomap.html
-- Cline Plan & Act: https://docs.cline.bot/core-workflows/plan-and-act

@@ -152,3 +152,5 @@ Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verif
 | **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
 
 Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [STABILIZATION.md](STABILIZATION.md).
+
+**About:** mAgent was developed with substantial help from [Cursor AI](https://cursor.com) in the Cursor editor.

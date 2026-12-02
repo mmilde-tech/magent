@@ -137,13 +137,13 @@ magent</pre>
           <li>Transactional edits — syntax regression can revert the file; gate <strong>baseline</strong> ignores pre-existing smoke/syntax noise.</li>
           <li>Optional <code>MAGENT_GIT_AUTO_SNAPSHOT=1</code> — commit touched files after a successful turn.</li>
         </ul>
-        <p class="note">Roadmap and comparator notes: <code>docs/NEXT_IMPROVEMENT_PLAN.md</code> in the repo.</p>
+        <p class="note">Maintainer roadmap: <code>docs/ROADMAP.md</code> and <code>docs/NEXT_IMPROVEMENT_PLAN.md</code> in the repo.</p>
       </section>
 
       <section class="doc-block">
         <h2>Optional MCP</h2>
         <p>
-          Off by default. Set <code>MAGENT_MCP=1</code> and add <code>.local-agent/mcp.json</code> (stdio servers, Cline-compatible).
+          Off by default. Set <code>MAGENT_MCP=1</code> and add <code>.local-agent/mcp.json</code> (stdio servers, standard <code>mcpServers</code> JSON).
           Tools appear as <code>mcp__server__tool</code>; use <code>mcp_status</code> in ACT mode.
           Confirm dialogs unless listed in server <code>autoApprove</code>. Not available in ASK.
           Full detail: <code>docs/MCP.md</code>.
@@ -231,7 +231,7 @@ magent</pre>
 
     <footer class="foot">
       <div class="foot-inner wrap">
-        <span>© <span id="y">2026</span> M.Milde · Free Use License v1.0</span>
+        <span>© <span id="y">2026</span> M.Milde · Free Use License v1.0 · Built with help from <a href="https://cursor.com" rel="noopener">Cursor AI</a></span>
         <nav>
           <a href="index.html">Home</a>
           <a href="https://github.com/mmilde-tech/magent" rel="noopener">GitHub</a>

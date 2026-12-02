@@ -2,6 +2,8 @@
 
 **Goal:** one folder on disk, no `setx`, movable USB paths. Drop GGUF files in known places, run **`magent`** from any project directory (after one-time `install-cli.bat`).
 
+mAgent was built with substantial help from **Cursor AI** ([Cursor](https://cursor.com) editor).
+
 ## Layout
 
 After `kit\setup-kit.ps1` (run once from the magent repo):

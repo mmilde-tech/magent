@@ -9,7 +9,7 @@
 
 # mAgent
 
-Fully local coding agent: **Qwen Coder on llama-server → tools → your project files**. **Privacy and security first:** prompts and edits stay on **loopback** (`127.0.0.1`); no cloud API for the agent loop; GGUF trust checks, protected `.env`, shell confirmations, and an **exfil guard** on risky `run_terminal` commands.
+Fully local coding agent (developed with substantial help from **[Cursor AI](https://cursor.com)** in the Cursor editor): **Qwen Coder on llama-server → tools → your project files**. **Privacy and security first:** prompts and edits stay on **loopback** (`127.0.0.1`); no cloud API for the agent loop; GGUF trust checks, protected `.env`, shell confirmations, and an **exfil guard** on risky `run_terminal` commands.
 
 GGUF models are **not part of this repo** — download once (LM Studio, Hugging Face, etc.) and point mAgent at the paths. Prefer **official coder builds** (Qwen, unsloth, bartowski, lmstudio-community); run **`/model audit`** after download.
 

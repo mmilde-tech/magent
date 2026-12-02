@@ -289,7 +289,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
 </div>
 
 <footer class="foot">
-  mAgent · llama-server + Qwen Coder · November 2026 ·
+  mAgent · llama-server + Qwen Coder · Built with help from Cursor AI ·
   <a href="https://github.com/mmilde-tech/magent" rel="noopener">GitHub</a>
   <a href="README.md">README.md</a>
 </footer>
@@ -384,9 +384,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
   backdrop.addEventListener("click", () => setTocOpen(false));
 
   tocLinks.forEach(a => a.addEventListener("click", () => {
-
     if (window.matchMedia("(max-width: 960px)").matches) setTocOpen(false);
-
   }));
 
   const guideHome = document.getElementById("guide-home");
@@ -395,6 +393,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
   const docBack = document.getElementById("doc-back");
   const docLinks = document.querySelectorAll("a.doc-link[data-doc]");
   const docs = window.MAGENT_GUIDE_DOCS || {};
+  const guideSectionIds = ["install", "daily", "security", "screenshots", "more"];
 
   function setActiveDocLink(path) {
     docLinks.forEach(a => a.classList.toggle("active-doc", a.dataset.doc === path));
@@ -404,14 +403,43 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     });
   }
 
-  function showGuideHome() {
+  function revealGuideHome() {
     guideHome.classList.remove("is-hidden");
     docView.hidden = true;
     document.title = "mAgent — Setup Guide";
     setActiveDocLink("");
+  }
+
+  function scrollToGuideSection(id) {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function showGuideHome() {
+    revealGuideHome();
     if (location.hash.startsWith("#doc")) {
       history.replaceState(null, "", location.pathname + location.search);
+    } else if (location.hash.length > 1) {
+      history.replaceState(null, "", location.pathname + location.search);
     }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function routeFromHash() {
+    const h = location.hash;
+    if (h.startsWith("#doc-")) {
+      showDoc(decodeURIComponent(h.slice(5)));
+      return;
+    }
+    if (h.length > 1) {
+      const id = h.slice(1);
+      if (guideSectionIds.includes(id) || document.getElementById(id)) {
+        revealGuideHome();
+        requestAnimationFrame(() => scrollToGuideSection(id));
+        return;
+      }
+    }
+    revealGuideHome();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -454,28 +482,52 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     });
   }
 
+  function openDocLink(a, e) {
+    if (e) e.preventDefault();
+    const path = a.getAttribute("data-doc");
+    if (path) showDoc(path);
+    if (window.matchMedia("(max-width: 960px)").matches) setTocOpen(false);
+  }
+
   docLinks.forEach(a => {
-    a.addEventListener("click", e => {
-      e.preventDefault();
-      const path = a.getAttribute("data-doc");
-      if (path) showDoc(path);
-      if (window.matchMedia("(max-width: 960px)").matches) setTocOpen(false);
-    });
+    a.addEventListener("click", e => openDocLink(a, e));
   });
 
   docBack.addEventListener("click", showGuideHome);
+
+  document.querySelectorAll("a[href^='#']").forEach(a => {
+    if (a.classList.contains("doc-link")) return;
+    const href = a.getAttribute("href");
+    if (!href || href === "#" || href === "#doc") return;
+    const id = href.slice(1);
+    if (!guideSectionIds.includes(id) && !document.getElementById(id)) return;
+    a.addEventListener("click", e => {
+      e.preventDefault();
+      if (location.hash === "#" + id) {
+        routeFromHash();
+      } else {
+        location.hash = id;
+      }
+    });
+  });
 
   const mdLinkMap = {
     "MAGENT_KIT.md": "docs/MAGENT_KIT.md",
     "LLAMA_SERVER.md": "docs/LLAMA_SERVER.md",
     "QUICKSTART.md": "docs/QUICKSTART.md",
     "README.md": "README.md",
+    "MCP.md": "docs/MCP.md",
     "TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
     "STABILIZATION.md": "docs/STABILIZATION.md",
     "SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
     "PLAYWRIGHT_VERIFY.md": "docs/PLAYWRIGHT_VERIFY.md",
     "RUNTIME_VERIFY.md": "docs/RUNTIME_VERIFY.md",
+    "RELIABLE_STATIC_WEB.md": "docs/RELIABLE_STATIC_WEB.md",
+    "EDIT_EVAL_LIVE.md": "docs/EDIT_EVAL_LIVE.md",
+    "EVALS.md": "docs/EVALS.md",
+    "NEXT_IMPROVEMENT_PLAN.md": "docs/NEXT_IMPROVEMENT_PLAN.md",
     "docs/MAGENT_KIT.md": "docs/MAGENT_KIT.md",
+    "docs/MCP.md": "docs/MCP.md",
     "docs/STABILIZATION.md": "docs/STABILIZATION.md",
     "docs/SHELL_SAFETY.md": "docs/SHELL_SAFETY.md",
     "docs/TRUST_AND_VERIFICATION.md": "docs/TRUST_AND_VERIFICATION.md",
@@ -483,6 +535,10 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     "docs/QUICKSTART.md": "docs/QUICKSTART.md",
     "docs/PLAYWRIGHT_VERIFY.md": "docs/PLAYWRIGHT_VERIFY.md",
     "docs/RUNTIME_VERIFY.md": "docs/RUNTIME_VERIFY.md",
+    "docs/RELIABLE_STATIC_WEB.md": "docs/RELIABLE_STATIC_WEB.md",
+    "docs/EDIT_EVAL_LIVE.md": "docs/EDIT_EVAL_LIVE.md",
+    "docs/EVALS.md": "docs/EVALS.md",
+    "docs/NEXT_IMPROVEMENT_PLAN.md": "docs/NEXT_IMPROVEMENT_PLAN.md",
     "SETUP_GUIDE.html": null
   };
 
@@ -497,18 +553,27 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     }
   });
 
-  window.addEventListener("popstate", () => {
-    const h = location.hash;
-    if (h.startsWith("#doc-")) {
-      const path = decodeURIComponent(h.slice(5));
-      showDoc(path);
-    } else {
-      showGuideHome();
-    }
-  });
+  window.addEventListener("hashchange", routeFromHash);
+  window.addEventListener("popstate", routeFromHash);
 
-  if (location.hash.startsWith("#doc-")) {
-    showDoc(decodeURIComponent(location.hash.slice(5)));
+  const topBrand = document.querySelector(".topbar-brand");
+  if (topBrand) {
+    topBrand.addEventListener("click", e => {
+      e.preventDefault();
+      if (location.hash) {
+        history.replaceState(null, "", location.pathname + location.search);
+      }
+      showGuideHome();
+    });
+  }
+
+  if (location.hash) {
+    routeFromHash();
+  } else if (!Object.keys(docs).length) {
+    console.warn(
+      "mAgent setup guide: MAGENT_GUIDE_DOCS is empty. " +
+        "Run python scripts/embed_setup_guide_docs.py and reload (Ctrl+F5)."
+    );
   }
 
 </script>

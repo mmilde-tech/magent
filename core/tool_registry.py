@@ -309,7 +309,7 @@ def _build_tool_schemas() -> list[dict]:
                 "name": "repo_map",
                 "description": (
                     "Ranked map of the workspace: top source files and symbols relevant to your query. "
-                    "Use before multi-file fixes (Aider-style context). read_file only what you need."
+                    "Use before multi-file fixes for ranked workspace context. read_file only what you need."
                 ),
                 "parameters": {
                     "type": "object",

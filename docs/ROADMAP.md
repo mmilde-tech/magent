@@ -61,7 +61,7 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 
 ## Next (planned)
 
-See **[NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md)** (borrow from Aider/Cline/OpenHands).
+See **[NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md)** (maintainer phases and status).
 
 | Tier | Focus |
 |------|--------|
