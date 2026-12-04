@@ -358,6 +358,18 @@ READ_BEFORE_EDIT_AUTO_PEEK = os.environ.get("MAGENT_READ_BEFORE_EDIT_AUTO_PEEK",
     "true",
     "yes",
 )
+# On block (no read this turn), register disk read and run the edit — avoids a wasted model step.
+READ_BEFORE_EDIT_AUTO_SATISFY = os.environ.get("MAGENT_READ_BEFORE_EDIT_AUTO_SATISFY", "1").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+# Pre-register paths the user named in their message (edit intent) before the first tool call.
+READ_BEFORE_EDIT_PREFETCH_NAMED = os.environ.get("MAGENT_READ_BEFORE_EDIT_PREFETCH_NAMED", "1").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 # Warn in the activity bar when a turn is running low on tool steps.
 TURN_BUDGET_WARN_RATIO = float(os.environ.get("MAGENT_TURN_BUDGET_WARN_RATIO", "0.7"))
 # Textual UI: max prompts waiting while a turn is in progress (0 = reject new prompts).

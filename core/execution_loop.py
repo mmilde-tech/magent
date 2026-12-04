@@ -48,6 +48,7 @@ from core.step_trace import StepRecorder, active_recorder, loop_reflection_messa
 from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
+    auto_satisfy_read_before_edit,
     read_before_edit_block_reason,
     record_path_read,
     record_path_read_window,
@@ -228,8 +229,10 @@ def _last_assistant_raw(messages: list[dict[str, Any]]) -> str:
 
 def _sanitize_messages_for_persist(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Drop reasoning blocks from stored assistant text (smaller sessions, less re-sent noise)."""
+    from core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
+
     out: list[dict[str, Any]] = []
-    for m in messages:
+    for m in strip_harness_suffixes_from_all_user_messages(messages):
         if not isinstance(m, dict):
             continue
         m2 = dict(m)
@@ -685,6 +688,9 @@ class AgentSession:
             self.workspace, user_text, ui, self.permission
         )
         if immediate is not None:
+            from core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
+
+            strip_harness_suffixes_from_prior_user_messages(self.messages)
             self.messages.append({"role": "user", "content": turn.user_content})
             if immediate.assistant_text:
                 self.messages.append(
@@ -719,6 +725,9 @@ class AgentSession:
         pinned_read_ids: set[str] = set()
         pins_by_path: dict[str, str] = {}
         edit_failures_by_path: dict[str, int] = {}
+        from core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
+
+        strip_harness_suffixes_from_prior_user_messages(self.messages)
         self.messages.append({"role": "user", "content": user_content})
         self._turn_messages_backup = copy.deepcopy(self.messages)
         if image_paths:
@@ -737,6 +746,40 @@ class AgentSession:
         verify_gate_ct = VerifyGateCounters()
         paths_read_this_turn: set[str] = set()
         self._turn_paths_read = paths_read_this_turn
+        if (
+            config.READ_BEFORE_EDIT_ENABLED
+            and config.READ_BEFORE_EDIT_PREFETCH_NAMED
+            and not read_only_turn
+            and not self.ask_mode
+        ):
+            from core.intent_signals import paths_in_message, user_has_edit_intent
+            from security.protected_paths import workspace_relative_path
+
+            if user_has_edit_intent(user_text):
+                prefetch: list[str] = []
+                for rel in sorted(paths_in_message(user_text, workspace=self.workspace)):
+                    try:
+                        norm = workspace_relative_path(self.workspace, rel)
+                    except Exception:
+                        continue
+                    if not norm or not (self.workspace / norm).is_file():
+                        continue
+                    suf = (self.workspace / norm).suffix.lower()
+                    if suf not in (".js", ".mjs", ".cjs", ".ts", ".tsx", ".css", ".scss", ".html", ".htm", ".py"):
+                        continue
+                    auto_satisfy_read_before_edit(
+                        self.workspace,
+                        norm,
+                        paths_read_this_turn,
+                        ctx.path_read_digests if config.READ_STALE_GUARD_ENABLED else None,
+                    )
+                    prefetch.append(norm)
+                if prefetch:
+                    ui.activity_note(
+                        "Read-before-edit: pre-registered "
+                        + ", ".join(prefetch[:6])
+                        + ("…" if len(prefetch) > 6 else "")
+                    )
         self._pinned_read_tool_ids = pinned_read_ids
         touched_paths: set[str] = set()
         successful_edits = 0
@@ -1326,6 +1369,26 @@ class AgentSession:
                                     allow_create_without_read=config.READ_BEFORE_EDIT_ALLOW_CREATE,
                                     path_digests=digests,
                                 )
+                                if blocked and config.READ_BEFORE_EDIT_AUTO_SATISFY:
+                                    auto_satisfy_read_before_edit(
+                                        self.workspace,
+                                        tool_path,
+                                        paths_read_this_turn,
+                                        digests,
+                                    )
+                                    blocked = read_before_edit_block_reason(
+                                        self.workspace,
+                                        tool_path,
+                                        paths_read_this_turn,
+                                        tool=name,
+                                        allow_create_without_read=config.READ_BEFORE_EDIT_ALLOW_CREATE,
+                                        path_digests=digests,
+                                    )
+                                    if blocked is None:
+                                        ui.activity_note(
+                                            f"Read-before-edit: auto-satisfied for "
+                                            f"{tool_path} — running {name}"
+                                        )
                             if (
                                 file_scope_turn
                                 and name

@@ -46,6 +46,30 @@ class EditFileScopeTests(unittest.TestCase):
         scope = parse_user_edit_file_scope("fix contrast on cards in dark mode")
         self.assertFalse(scope.active)
 
+    def test_no_css_only_meta_phrase_does_not_forbid_css(self) -> None:
+        scope = parse_user_edit_file_scope(
+            "Fix gradients. No css-only or html-only file scope — edit scripts.js and styles.css."
+        )
+        self.assertFalse(scope.active, scope.summary)
+        self.assertTrue(path_allowed_by_edit_scope("styles.css", scope))
+
+    def test_no_css_still_forbids(self) -> None:
+        scope = parse_user_edit_file_scope("fix layout no css changes this turn")
+        self.assertTrue(scope.active)
+        self.assertFalse(path_allowed_by_edit_scope("styles.css", scope))
+
+    def test_index_html_only_if_required_not_html_scope(self) -> None:
+        msg = "scripts.js + styles.css (index.html only if required)"
+        scope = parse_user_edit_file_scope(msg)
+        self.assertFalse(scope.active, scope.summary)
+        self.assertTrue(path_allowed_by_edit_scope("scripts.js", scope))
+        self.assertTrue(path_allowed_by_edit_scope("styles.css", scope))
+
+    def test_html_only_phrase_still_scopes(self) -> None:
+        scope = parse_user_edit_file_scope("fix the footer — html only this turn")
+        self.assertTrue(scope.active)
+        self.assertIn(".html", scope.allowed_suffixes)
+
 
 if __name__ == "__main__":
     unittest.main()

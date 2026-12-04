@@ -283,6 +283,11 @@ def setup_turn(
     note = mode_report.activity_note
     if note:
         ui.activity_note(note)
+    if edit_file_scope.active:
+        ui.status(
+            f"FILE SCOPE ACTIVE — {edit_file_scope.summary}. "
+            "edit_file/write_file only on allowed paths; applies to this message only."
+        )
     if ask_mode and effective_perm != PermissionMode.READ_ONLY:
         ui.activity_note(
             "Agent is ASK — file edits and update_plan write need ACT (/act or sidebar Agent → ACT)."

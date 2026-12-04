@@ -43,8 +43,9 @@ _ONLY_TYPE = re.compile(
     )
 )
 
+# Do not treat "index.html only …" / "file.js only …" as "html only" / "js only".
 _TYPE_ONLY_TRAILING = re.compile(
-    r"(?iu)\b({types})\s+only\b".format(
+    r"(?iu)(?<![.\w/\\-])({types})\s+only\b".format(
         types="|".join(re.escape(k) for k in sorted(_TYPE_TO_SUFFIXES, key=len, reverse=True))
     )
 )
@@ -54,8 +55,9 @@ _FORBID_TYPE = re.compile(
     r"(html|htm|css|stylesheet|javascript|js|python|py|typescript|ts)\b"
 )
 
+# "no css-only …" is meta (do not scope), not "do not edit css".
 _NO_TYPE = re.compile(
-    r"(?iu)\bno\s+(html|htm|css|javascript|js|python|py|ts|tsx|jsx)\b"
+    r"(?iu)\bno\s+(html|htm|css|javascript|js|python|py|ts|tsx|jsx)(?!-only)\b"
 )
 
 _ONLY_NAMED_FILE = re.compile(
@@ -200,6 +202,7 @@ def edit_file_scope_user_suffix(scope: UserEditFileScope, user_text: str) -> str
         "\n\n---\n",
         _SCOPE_TAG,
         f" User limited writes this turn ({scope.summary}).",
+        "• Applies to this message only — prior turns are not file-scoped.",
         "• edit_file / apply_patch / write_file only on allowed paths or extensions.",
         "• Do not open unrelated files; prefer search/read only on allowed files.",
         "• validate_syntax on files you change, then finish.",

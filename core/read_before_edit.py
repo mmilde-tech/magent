@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.file_digest import file_content_digest
+from core.file_digest import file_content_digest, record_path_read_digest
 from security.protected_paths import normalize_rel_path, workspace_relative_path
 
 READ_TOOLS = frozenset({"read_file"})
@@ -148,6 +148,27 @@ class ReadBeforeEditGateReport:
         for item in self.issues[:8]:
             lines.append(f"  • {item}")
         return lines
+
+
+def auto_satisfy_read_before_edit(
+    workspace: Path,
+    rel_path: str,
+    paths_read: set[str],
+    path_digests: dict[str, str] | None,
+) -> None:
+    """Register this path as read from current disk (harness — no extra model step)."""
+    try:
+        norm = workspace_relative_path(workspace, rel_path)
+    except Exception:
+        norm = normalize_rel_path(rel_path)
+    if not norm:
+        return
+    target = workspace.resolve() / norm
+    if not target.is_file():
+        return
+    record_path_read(paths_read, norm)
+    if path_digests is not None:
+        record_path_read_digest(path_digests, workspace, norm)
 
 
 def read_before_edit_nudge(issues: list[str]) -> str:

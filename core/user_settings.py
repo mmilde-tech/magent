@@ -50,6 +50,22 @@ SETTING_REGISTRY: list[SettingSpec] = [
         hint="Show file lines when edit blocked without read",
     ),
     SettingSpec(
+        "read_before_auto_satisfy",
+        "READ_BEFORE_EDIT_AUTO_SATISFY",
+        "bool",
+        "Auto-satisfy read gate",
+        "Trust gates",
+        hint="Register disk read and apply edit when model skipped read_file",
+    ),
+    SettingSpec(
+        "read_before_prefetch",
+        "READ_BEFORE_EDIT_PREFETCH_NAMED",
+        "bool",
+        "Prefetch named paths",
+        "Trust gates",
+        hint="Pre-register files the user named in their message",
+    ),
+    SettingSpec(
         "read_before_create",
         "READ_BEFORE_EDIT_ALLOW_CREATE",
         "bool",

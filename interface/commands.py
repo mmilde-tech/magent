@@ -112,7 +112,9 @@ def handle_slash_command(
     if cmd == "/clear":
         session.messages = []
         _rebuild_messages(session)
-        ui.status("Conversation cleared.")
+        ui.status(
+            "Conversation cleared — prior file-scope and harness hints removed from context."
+        )
         return CommandResult(True)
 
     if cmd == "/new":
@@ -146,7 +148,9 @@ def handle_slash_command(
         session.workspace = Path(rec.workspace)
         session.model_id = rec.model_id
         session.permission = PermissionMode(rec.permission)
-        session.messages = rec.messages or []
+        from core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
+
+        session.messages = strip_harness_suffixes_from_all_user_messages(rec.messages or [])
         session._hydrate_token_totals()
         _rebuild_messages(session)
         if session.permission == PermissionMode.FULL:

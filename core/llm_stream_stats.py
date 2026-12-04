@@ -17,11 +17,24 @@ def chars_to_token_estimate(chars: int) -> int:
 
 
 def format_token_count(n: int) -> str:
+    """Human-readable token counts (42, 2.4k, 2.9M — not ambiguous 2876k)."""
+    n = max(0, int(n))
     if n < 1000:
         return str(n)
-    if n < 10_000:
+    if n < 1_000_000:
         return f"{n / 1000:.1f}k"
-    return f"{int(round(n / 1000))}k"
+    if n < 1_000_000_000:
+        m = n / 1_000_000
+        if m >= 100:
+            return f"{int(round(m))}M"
+        if m >= 10:
+            return f"{m:.1f}M"
+        text = f"{m:.2f}M"
+        if text.endswith("0M"):
+            return f"{m:.1f}M"
+        return text
+    b = n / 1_000_000_000
+    return f"{b:.2f}B".rstrip("0").rstrip(".") + "B"
 
 
 @dataclass

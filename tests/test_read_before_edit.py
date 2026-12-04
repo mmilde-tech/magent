@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from core.read_before_edit import (
+    auto_satisfy_read_before_edit,
     path_read_window,
     path_was_read,
     read_before_edit_block_reason,
@@ -53,6 +54,22 @@ class ReadBeforeEditTests(unittest.TestCase):
         self.assertEqual(path_read_window(wins, "styles.css"), (480, 510))
         record_path_read_window(wins, "styles.css", 100, 120)
         self.assertEqual(path_read_window(wins, "styles.css"), (100, 120))
+
+    def test_auto_satisfy_clears_missing_read_block(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "app.js").write_text("const x = 1;\n", encoding="utf-8")
+            read: set[str] = set()
+            digests: dict[str, str] = {}
+            err = read_before_edit_block_reason(
+                ws, "app.js", read, tool="edit_file", allow_create_without_read=True, path_digests=digests
+            )
+            self.assertIsNotNone(err)
+            auto_satisfy_read_before_edit(ws, "app.js", read, digests)
+            err2 = read_before_edit_block_reason(
+                ws, "app.js", read, tool="edit_file", allow_create_without_read=True, path_digests=digests
+            )
+            self.assertIsNone(err2)
 
     def test_gate_catches_unread_touched(self) -> None:
         with tempfile.TemporaryDirectory() as td:

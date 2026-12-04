@@ -18,6 +18,9 @@ class LlmStreamStatsTests(unittest.TestCase):
     def test_format_token_count(self) -> None:
         self.assertEqual(format_token_count(42), "42")
         self.assertEqual(format_token_count(2400), "2.4k")
+        self.assertEqual(format_token_count(15_000), "15.0k")
+        self.assertEqual(format_token_count(2_876_000), "2.88M")
+        self.assertEqual(format_token_count(20_000), "20.0k")
 
     def test_progress_suffix_with_usage(self) -> None:
         p = StreamProgress(

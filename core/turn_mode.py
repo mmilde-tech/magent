@@ -86,7 +86,7 @@ TURN_MODE_HINTS: tuple[TurnModeHint, ...] = (
     ),
     TurnModeHint(
         "file_scope",
-        "File scope — writes limited",  # summary appended at runtime
+        "FILE SCOPE ACTIVE — writes limited",  # summary appended at runtime
         lambda s, _ask: s.file_scope_turn,
     ),
     TurnModeHint(
@@ -191,14 +191,14 @@ def turn_activity_note(
         budget = max_iterations if max_iterations is not None else max_iterations_for_mode(state)
         note = harness_activity_note(mode, max_iterations=budget)
         if state.file_scope_turn and file_scope_summary:
-            return f"{note} · {file_scope_summary}"
+            return f"FILE SCOPE ACTIVE — {file_scope_summary} (this turn only)"
         return note
     for hint in TURN_MODE_HINTS:
         if not hint.matches(state, ask_mode):
             continue
         note = hint.activity_note
         if hint.key == "file_scope" and file_scope_summary:
-            return f"{note} ({file_scope_summary})"
+            return f"FILE SCOPE ACTIVE — {file_scope_summary} (this turn only)"
         return note
     return None
 
