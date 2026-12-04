@@ -58,11 +58,24 @@ class ProjectTestRunnerTests(unittest.TestCase):
             self.assertTrue(r["success"])
 
     def test_build_tsc_check(self) -> None:
+        import sys
+
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
             (ws / "tsconfig.json").write_text("{}", encoding="utf-8")
+            bin_dir = ws / "node_modules" / ".bin"
+            bin_dir.mkdir(parents=True)
+            if sys.platform == "win32":
+                (bin_dir / "tsc.cmd").write_text("@echo off\n", encoding="utf-8")
+            else:
+                shim = bin_dir / "tsc"
+                shim.write_text("#!/bin/sh\n", encoding="utf-8")
+                shim.chmod(0o755)
             built = build_edit_check_command(ws, kind="tsc")
             self.assertIsNotNone(built)
+            assert built is not None
+            argv, _runner = built
+            self.assertTrue(any("tsc" in part for part in argv))
 
     def test_regression_ids_by_test_id(self) -> None:
         before = ProjectTestBaseline(

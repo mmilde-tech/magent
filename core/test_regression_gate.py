@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import config
@@ -28,6 +28,7 @@ class ProjectTestBaseline:
     success: bool = True
     ran: bool = False
     skip_reason: str = ""
+    from_disk_cache: bool = False
 
 
 def capture_test_regression_baseline(
@@ -37,10 +38,17 @@ def capture_test_regression_baseline(
 ) -> ProjectTestBaseline | None:
     if not config.TEST_REGRESSION_GATE_ENABLED:
         return None
-    if detect_test_runner(workspace) is None:
+    spec = detect_test_runner(workspace)
+    if spec is None:
         return None
     timeout = timeout_sec or config.TEST_REGRESSION_TIMEOUT_SEC
     cache_key = test_baseline_cache_key(workspace)
+    command = " ".join(spec.argv)
+    from core.test_baseline_cache import load_cached_baseline, save_cached_baseline
+
+    cached = load_cached_baseline(workspace, cache_key=cache_key, command=command)
+    if cached is not None and cached.ran:
+        return replace(cached, from_disk_cache=True)
     out = run_detected_tests(workspace, timeout_sec=timeout)
     if out.skipped:
         return ProjectTestBaseline(
@@ -50,7 +58,7 @@ def capture_test_regression_baseline(
             ran=False,
             skip_reason=out.skip_reason,
         )
-    return ProjectTestBaseline(
+    baseline = ProjectTestBaseline(
         cache_key=cache_key,
         runner=out.runner,
         command=out.command,
@@ -60,6 +68,8 @@ def capture_test_regression_baseline(
         success=out.success,
         ran=True,
     )
+    save_cached_baseline(baseline, workspace)
+    return baseline
 
 
 def find_regressed_test_ids(

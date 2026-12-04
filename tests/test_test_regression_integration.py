@@ -47,6 +47,30 @@ class RegressionIntegrationTests(unittest.TestCase):
                 any("test_add" in r for r in regressed) or "__exit_code_regression__" in regressed
             )
 
+    def test_same_size_one_char_edit_still_regresses(self) -> None:
+        """+ vs - keeps file size; -B/--import-mode=importlib avoids stale .pyc."""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ensure_pytest_venv(ws)
+            (ws / "calc.py").write_text(
+                "def add(a, b):\n    return a + b\n",
+                encoding="utf-8",
+            )
+            (ws / "tests").mkdir()
+            (ws / "tests" / "test_calc.py").write_text(
+                "from calc import add\n\ndef test_add():\n    assert add(1, 2) == 3\n",
+                encoding="utf-8",
+            )
+            baseline = capture_test_regression_baseline(ws)
+            assert baseline is not None
+            (ws / "calc.py").write_text(
+                "def add(a, b):\n    return a - b\n",
+                encoding="utf-8",
+            )
+            after = run_detected_tests(ws)
+            regressed = find_regressed_test_ids(baseline, after)
+            self.assertTrue(regressed)
+
     def test_exit_code_only_regression(self) -> None:
         from core.project_test_runner import TestRunOutcome
 

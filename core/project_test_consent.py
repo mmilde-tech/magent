@@ -1,5 +1,5 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-"""Per-workspace consent before running the project's native test command."""
+"""Test-run consent stored in mAgent STATE_DIR (not inside the workspace)."""
 
 from __future__ import annotations
 
@@ -7,54 +7,57 @@ import json
 from pathlib import Path
 from typing import Literal
 
+import config
 from core.project_test_runner import detected_test_command
 
 ConsentChoice = Literal["once", "always", "never", "cancel"]
 
-
-def _settings_path(workspace: Path) -> Path:
-    return workspace.resolve() / ".local-agent" / "ui_settings.json"
+_CONSENT_FILE = config.STATE_DIR / "project_test_consent.json"
 
 
-def _load(workspace: Path) -> dict:
-    path = _settings_path(workspace)
-    if not path.is_file():
+def _load_all() -> dict:
+    if not _CONSENT_FILE.is_file():
         return {}
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(_CONSENT_FILE.read_text(encoding="utf-8"))
         return raw if isinstance(raw, dict) else {}
     except (OSError, json.JSONDecodeError):
         return {}
 
 
-def _save(workspace: Path, data: dict) -> None:
-    path = _settings_path(workspace)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2), encoding="utf-8")
+def _save_all(data: dict) -> None:
+    _CONSENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    _CONSENT_FILE.write_text(json.dumps(data, indent=2), encoding="utf-8")
 
 
-def _test_consent_block(data: dict) -> dict:
-    block = data.get("project_test_consent")
+def _workspace_key(workspace: Path) -> str:
+    return str(workspace.resolve())
+
+
+def _entry(data: dict, workspace: Path) -> dict | None:
+    block = data.get("workspaces")
     if not isinstance(block, dict):
-        block = {}
-        data["project_test_consent"] = block
-    return block
+        return None
+    row = block.get(_workspace_key(workspace))
+    return row if isinstance(row, dict) else None
 
 
 def is_test_command_denied(workspace: Path, command: str) -> bool:
     if not command.strip():
         return True
-    block = _test_consent_block(_load(workspace))
-    never = block.get("never") or []
-    return command in never
+    row = _entry(_load_all(), workspace)
+    if not row:
+        return False
+    return row.get("choice") == "never" and row.get("command") == command
 
 
 def is_test_command_always_allowed(workspace: Path, command: str) -> bool:
     if not command.strip():
         return False
-    block = _test_consent_block(_load(workspace))
-    always = block.get("always") or []
-    return command in always
+    row = _entry(_load_all(), workspace)
+    if not row:
+        return False
+    return row.get("choice") == "always" and row.get("command") == command
 
 
 def record_test_consent(
@@ -64,20 +67,13 @@ def record_test_consent(
 ) -> None:
     if not command.strip() or choice in ("cancel", "once"):
         return
-    data = _load(workspace)
-    block = _test_consent_block(data)
-    key = "always" if choice == "always" else "never"
-    lst = list(block.get(key) or [])
-    if command not in lst:
-        lst.append(command)
-    block[key] = lst
-    if choice == "always":
-        never = [c for c in (block.get("never") or []) if c != command]
-        block["never"] = never
-    elif choice == "never":
-        always = [c for c in (block.get("always") or []) if c != command]
-        block["always"] = always
-    _save(workspace, data)
+    data = _load_all()
+    block = data.setdefault("workspaces", {})
+    if choice == "never":
+        block[_workspace_key(workspace)] = {"choice": "never", "command": command}
+    elif choice == "always":
+        block[_workspace_key(workspace)] = {"choice": "always", "command": command}
+    _save_all(data)
 
 
 def ensure_project_test_consent(

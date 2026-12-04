@@ -837,9 +837,16 @@ class AgentSession:
                 and test_regression_baseline.ran
                 and hasattr(ui, "activity_note")
             ):
+                src = (
+                    "cached"
+                    if getattr(test_regression_baseline, "from_disk_cache", False)
+                    else "fresh run"
+                )
                 ui.activity_note(
-                    f"Project test baseline: {len(test_regression_baseline.passed_ids)} "
-                    f"passing ({test_regression_baseline.runner})."
+                    f"Project test baseline ({src}): "
+                    f"{len(test_regression_baseline.passed_ids)} passing, "
+                    f"{len(test_regression_baseline.failed_ids)} failing "
+                    f"({test_regression_baseline.runner})."
                 )
         pre_existing_gate_issues: list[dict] = []
         batch_guidance = ToolBatchGuidance(

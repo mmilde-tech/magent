@@ -522,6 +522,9 @@ TEST_REGRESSION_TIMEOUT_SEC = int(os.environ.get("MAGENT_TEST_REGRESSION_TIMEOUT
 TEST_REGRESSION_GATE_MAX_RETRIES = int(
     os.environ.get("MAGENT_TEST_REGRESSION_GATE_MAX_RETRIES", "2")
 )
+TEST_REGRESSION_BASELINE_CACHE = os.environ.get(
+    "MAGENT_TEST_REGRESSION_BASELINE_CACHE", "1"
+).lower() not in ("0", "false", "no")
 # Pin latest read_file/read_block per path during context trim (edit reliability).
 CONTEXT_PIN_READS_ENABLED = os.environ.get("MAGENT_CONTEXT_PIN_READS", "1").lower() not in (
     "0",

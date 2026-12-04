@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
@@ -717,10 +717,24 @@ def run_test_regression_gate(
 
     if not isinstance(baseline, ProjectTestBaseline) or not baseline.ran:
         return GateStepResult("proceed")
+    from core.test_baseline_cache import save_cached_baseline
+
     after = run_detected_tests(
         workspace,
         timeout_sec=config.TEST_REGRESSION_TIMEOUT_SEC,
     )
+    if baseline.ran:
+        from core.project_test_runner import test_baseline_cache_key
+
+        updated = replace(
+            baseline,
+            cache_key=test_baseline_cache_key(workspace),
+            passed_ids=frozenset(after.passed_ids),
+            failed_ids=frozenset(after.failed_ids),
+            exit_code=after.exit_code,
+            success=after.success,
+        )
+        save_cached_baseline(updated, workspace)
     from core.test_regression_gate import format_regression_plain
 
     regressed = find_regressed_test_ids(baseline, after)

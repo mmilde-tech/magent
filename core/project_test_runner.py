@@ -102,7 +102,7 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
         return TestRunnerSpec(runner="cargo", argv=["cargo", "test"], cwd=ws)
     if _has_pytest_project(ws):
         py = resolve_project_python(ws)
-        argv = py + ["-m", "pytest", rel, "-rA", "--tb=short", "-q"]
+        argv = _pytest_argv(py, rel)
         return TestRunnerSpec(runner="pytest", argv=argv, cwd=ws)
     tests_dir = ws / rel / "tests" if rel != "." else ws / "tests"
     if not tests_dir.is_dir() and (ws / "tests").is_dir():
@@ -122,6 +122,19 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
         ]
         return TestRunnerSpec(runner="unittest", argv=argv, cwd=ws)
     return None
+
+
+def _pytest_argv(py: list[str], target: str) -> list[str]:
+    return py + [
+        "-B",
+        "-m",
+        "pytest",
+        target,
+        "-rA",
+        "--tb=short",
+        "-q",
+        "--import-mode=importlib",
+    ]
 
 
 def _apply_pytest_filter(argv: list[str], test_filter: str | None) -> list[str]:
@@ -190,8 +203,7 @@ def run_detected_tests(
     if spec.runner == "pytest":
         py = resolve_project_python(workspace)
         target = path if path and path != "." else "."
-        argv = py + ["-m", "pytest", target, "-rA", "--tb=short", "-q"]
-        argv = _apply_pytest_filter(argv, test_filter)
+        argv = _apply_pytest_filter(_pytest_argv(py, target), test_filter)
     cmd_display = " ".join(argv)
     timeout = max(30, min(int(timeout_sec), 600))
     cwd = spec.cwd or workspace.resolve()
@@ -249,6 +261,37 @@ def detected_test_command(workspace: Path) -> str:
     return " ".join(spec.argv)
 
 
+def _source_digests_for_cache(ws: Path, *, limit: int = 160) -> list[str]:
+    from core.file_digest import file_content_digest
+
+    skip = {
+        ".venv",
+        "venv",
+        "node_modules",
+        ".git",
+        "__pycache__",
+        ".local-agent",
+        "dist",
+        "build",
+    }
+    suffixes = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
+    found: list[str] = []
+    for path in sorted(ws.rglob("*")):
+        if len(found) >= limit:
+            break
+        if not path.is_file():
+            continue
+        if any(part in skip for part in path.parts):
+            continue
+        if path.suffix.lower() not in suffixes:
+            continue
+        rel = path.relative_to(ws).as_posix()
+        digest = file_content_digest(path)
+        if digest:
+            found.append(f"{rel}:{digest}")
+    return found
+
+
 def test_baseline_cache_key(workspace: Path) -> str:
     ws = workspace.resolve()
     parts: list[str] = []
@@ -262,11 +305,17 @@ def test_baseline_cache_key(workspace: Path) -> str:
     ):
         p = ws / name
         if p.is_file():
-            try:
-                st = p.stat()
-                parts.append(f"{name}:{st.st_mtime_ns}:{st.st_size}")
-            except OSError:
+            from core.file_digest import file_content_digest
+
+            digest = file_content_digest(p)
+            if digest:
+                parts.append(f"{name}:{digest}")
+            else:
                 parts.append(name)
+    parts.extend(_source_digests_for_cache(ws))
+    cmd = detected_test_command(ws)
+    if cmd:
+        parts.append(f"cmd:{cmd}")
     return "|".join(parts) or str(ws)
 
 
