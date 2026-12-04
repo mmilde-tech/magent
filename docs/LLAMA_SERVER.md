@@ -134,21 +134,21 @@ That is all — no LM Studio, no second window.
 
 ### Make it faster or use less memory
 
-mAgent starts llama-server with these settings by default ( **`n_ctx` 24576** ; use power profile below for more):
+mAgent starts llama-server with these settings by default (**`n_ctx` 49152**; power **65536**; low-memory **24576** via `MAGENT_LOW_MEMORY=1`):
 
 ```
---jinja --load-mode none -c 24576 -ngl 99 --n-cpu-moe 48 --top-p 0.8 --top-k 20 --repeat-penalty 1.05
+--jinja --load-mode none -c 49152 -ngl 99 --n-cpu-moe 48 -fa on -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05
 ```
 
 To change them, set `MAGENT_LLAMA_ARGS` with **all** settings you want (it replaces the whole line, so always keep `--jinja` and `--load-mode none`):
 
 ```powershell
-setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 8192 -ngl 99 --n-cpu-moe 44 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
+setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 8192 -ngl 99 --n-cpu-moe 44 -fa on -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
 ```
 
 - **`--load-mode none`** loads the model into memory once. Without it, this model can take up the RAM **twice** and Windows starts swapping to disk, which makes everything very slow.
 
-- **`-c`** is how much text the model can remember at once. Lower (8192) = less memory. Default **24576** suits 32 GB RAM + Qwen Coder; **32768** is the “power” tier if RAM/VRAM stay stable (watch Task Manager).
+- **`-c`** is how much text the model can remember at once. Lower (8192) = less memory. Default **49152** suits 32 GB RAM + Qwen Coder; **65536** with `MAGENT_POWER_PROFILE=1`; **24576** with `MAGENT_LOW_MEMORY=1` (watch Task Manager).
 - **`--n-cpu-moe`** is how much of the model stays in normal RAM instead of the graphics card. Lower = more on the graphics card = faster, but too low gives "out of memory". On a 4 GB card, try 44, then 40.
 
 Open a new window after changing it.
@@ -164,7 +164,7 @@ Turn on larger defaults (50 tool steps per turn, **32k** server context, wider t
 ```powershell
 setx MAGENT_POWER_PROFILE 1
 setx MAGENT_MAX_AGENT_ITERATIONS 50
-setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 32768 -ngl 99 --n-cpu-moe 48 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
+setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 65536 -ngl 99 --n-cpu-moe 48 -fa on -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
 ```
 
 Open a **new** terminal and restart mAgent. mAgent drops a fixed `MAGENT_PROMPT_BUDGET_TOKENS` if set — let auto-sizing use the full `n_ctx` instead.
@@ -173,7 +173,7 @@ Open a **new** terminal and restart mAgent. mAgent drops a fixed `MAGENT_PROMPT_
 |---------|------------------|---------------|
 | Steps / turn | 40 | 50 (or set `MAGENT_MAX_AGENT_ITERATIONS` up to 60 in `/settings`) |
 | Read-only cap | 20 | 24 |
-| llama `-c` (if no `MAGENT_LLAMA_ARGS`) | 24576 | 32768 |
+| llama `-c` (if no `MAGENT_LLAMA_ARGS`) | 49152 (`MAGENT_LOW_MEMORY=1` → 24576) | 65536 |
 | Chat budget | auto ≈ `n_ctx − reserve − max_out` | same, wider window |
 
 If llama-server is slow, OOMs, or the GPU sits at 100% with tiny free VRAM, step down: `-c 24576` or `-c 16384`. **`/clear`** still trims a huge session instantly.

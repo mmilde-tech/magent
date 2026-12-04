@@ -452,6 +452,15 @@ class TextualAgentUI:
         self._enter_log_section("activity")
         return self.app.ask_confirm("Confirm", reason, allow_always=False)
 
+    def confirm_project_test_run(self, reason: str, command: str) -> str:
+        self._enter_log_section("activity")
+        ok = self.app.ask_confirm("Project tests", reason, allow_always=True)
+        if not ok:
+            return "cancel"
+        if getattr(self.app, "_confirm_allow_always", False):
+            return "always"
+        return "once"
+
     def confirm_full_shell(self, reason: str) -> bool:
         if self.app.session.full_shell_auto_allow:
             return True

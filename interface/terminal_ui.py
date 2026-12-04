@@ -336,6 +336,27 @@ class AgentUI:
     def confirm_full_shell(self, reason: str) -> bool:
         return self.confirm_action(reason)
 
+    def confirm_project_test_run(self, reason: str, command: str) -> str:
+        from core.project_test_consent import ConsentChoice
+
+        console.print()
+        console.print(
+            Panel(Text(reason, style="status.warn"), title="Project tests", border_style="#F59E0B", box=panel_box())
+        )
+        try:
+            answer = console.input(
+                "[muted][y] once · [a] always · [n] never · other = cancel: [/]"
+            ).strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return "cancel"
+        if answer in ("a", "always"):
+            return "always"
+        if answer in ("n", "never"):
+            return "never"
+        if answer in ("y", "yes", ""):
+            return "once"
+        return "cancel"
+
     def confirm_package_install(self, req: PackageInstallRequest, reason: str) -> bool:
         console.print()
         body = Text(reason if reason else format_package_install_prompt(req))

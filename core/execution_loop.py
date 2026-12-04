@@ -823,9 +823,15 @@ class AgentSession:
         ctx.turn_baseline = turn_baseline
         test_regression_baseline = None
         if not read_only_turn and not tool_free_turn:
+            from core.project_test_consent import ensure_project_test_consent
             from core.test_regression_gate import capture_test_regression_baseline
 
-            test_regression_baseline = capture_test_regression_baseline(self.workspace)
+            if ensure_project_test_consent(
+                ui,
+                self.workspace,
+                session_allowed=self.allowed_shell_commands,
+            ):
+                test_regression_baseline = capture_test_regression_baseline(self.workspace)
             if (
                 test_regression_baseline
                 and test_regression_baseline.ran
@@ -1346,6 +1352,12 @@ class AgentSession:
                                     str(arg_dict.get("kind", "")),
                                     str(arg_dict.get("path", "")),
                                 )
+                                if cmd_ok:
+                                    self.allowed_shell_commands.add(cmd_ok)
+                            if allowed and name == "run_tests":
+                                from core.project_test_runner import detected_test_command
+
+                                cmd_ok = detected_test_command(self.workspace)
                                 if cmd_ok:
                                     self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":

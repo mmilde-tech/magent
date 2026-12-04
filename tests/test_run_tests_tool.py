@@ -10,8 +10,11 @@ from tools.run_tests import tool_run_tests
 
 class RunTestsToolTests(unittest.TestCase):
     def test_pytest_runs_in_workspace(self) -> None:
+        from tests.helpers.pytest_venv import ensure_pytest_venv
+
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
+            ensure_pytest_venv(ws)
             (ws / "tests").mkdir()
             (ws / "tests" / "test_ok.py").write_text(
                 "def test_x():\n    assert 1 + 1 == 2\n",

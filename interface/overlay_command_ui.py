@@ -108,6 +108,9 @@ class OverlayCollectUI(AgentUI):
         preview = body if len(body) < 3500 else body[:3500] + "…"
         self._add(f"[bold]{escape(title)}[/]\n{escape(preview)}\n")
 
+    def confirm_project_test_run(self, reason: str, command: str) -> str:
+        return "once" if self.confirm_action(reason) else "cancel"
+
     def confirm_action(self, reason: str) -> bool:
         self.error("Cannot confirm actions from overlay — wait for the task or use Esc.")
         return False

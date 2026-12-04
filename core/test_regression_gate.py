@@ -14,6 +14,8 @@ from core.project_test_runner import (
     test_baseline_cache_key,
 )
 
+_EXIT_CODE_REGRESSION = "__exit_code_regression__"
+
 
 @dataclass
 class ProjectTestBaseline:
@@ -22,6 +24,8 @@ class ProjectTestBaseline:
     command: str
     passed_ids: frozenset[str] = field(default_factory=frozenset)
     failed_ids: frozenset[str] = field(default_factory=frozenset)
+    exit_code: int = 0
+    success: bool = True
     ran: bool = False
     skip_reason: str = ""
 
@@ -52,6 +56,8 @@ def capture_test_regression_baseline(
         command=out.command,
         passed_ids=frozenset(out.passed_ids),
         failed_ids=frozenset(out.failed_ids),
+        exit_code=out.exit_code,
+        success=out.success,
         ran=True,
     )
 
@@ -62,23 +68,45 @@ def find_regressed_test_ids(
 ) -> list[str]:
     if not before.ran or after.skipped:
         return []
-    after_passed = set(after.passed_ids)
+    before_failed = set(before.failed_ids)
     after_failed = set(after.failed_ids)
-    regressed: list[str] = []
+    regressed = sorted(after_failed - before_failed)
     for tid in before.passed_ids:
-        if tid in after_failed or tid not in after_passed:
+        if tid in after_failed and tid not in regressed:
             regressed.append(tid)
-    return sorted(set(regressed))
+    regressed = sorted(set(regressed))
+    if before.exit_code == 0 and after.exit_code != 0:
+        if not regressed:
+            regressed = [_EXIT_CODE_REGRESSION]
+        elif _EXIT_CODE_REGRESSION not in regressed:
+            regressed.append(_EXIT_CODE_REGRESSION)
+    return regressed
 
 
 def regression_gate_user_message(regressed: list[str], after: TestRunOutcome) -> str:
-    ids = ", ".join(regressed[:12])
-    if len(regressed) > 12:
-        ids += f" (+{len(regressed) - 12} more)"
+    display = [r for r in regressed if r != _EXIT_CODE_REGRESSION]
+    if _EXIT_CODE_REGRESSION in regressed and not display:
+        ids = "test suite (exit code regressed)"
+    else:
+        ids = ", ".join(display[:12])
+        if len(display) > 12:
+            ids += f" (+{len(display) - 12} more)"
+        if _EXIT_CODE_REGRESSION in regressed:
+            ids += "; whole suite now fails"
     tail = (after.output_tail or "").strip()
     if len(tail) > 800:
         tail = tail[-800:]
     return (
-        f"{len(regressed)} test(s) that passed at turn start now fail or are missing: {ids}.\n"
+        f"{len(regressed)} test regression(s) since turn start: {ids}.\n"
         f"Re-run run_tests and fix regressions before finishing.\n\n{tail}"
     )
+
+
+def format_regression_plain(regressed: list[str]) -> str:
+    display = [r for r in regressed if r != _EXIT_CODE_REGRESSION]
+    if display:
+        return (
+            f"{len(regressed)} test(s) that passed before now fail: "
+            + ", ".join(display[:8])
+        )
+    return "The project's test suite passed at turn start but fails now."

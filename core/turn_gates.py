@@ -721,16 +721,15 @@ def run_test_regression_gate(
         workspace,
         timeout_sec=config.TEST_REGRESSION_TIMEOUT_SEC,
     )
+    from core.test_regression_gate import format_regression_plain
+
     regressed = find_regressed_test_ids(baseline, after)
     if not regressed:
-        ui.activity_note("Project tests: no regressions since turn start.")
+        ui.activity_note("Project tests: no new regressions since turn start.")
         if turn_trust is not None:
-            turn_trust.project_tests = "passed"
+            turn_trust.project_tests = "passed" if after.success else "failed"
         return GateStepResult("proceed")
-    plain = (
-        f"{len(regressed)} test(s) that passed before now fail: "
-        + ", ".join(regressed[:8])
-    )
+    plain = format_regression_plain(regressed)
     ui.activity_note(plain)
     if counters.retries < config.TEST_REGRESSION_GATE_MAX_RETRIES:
         counters.retries += 1

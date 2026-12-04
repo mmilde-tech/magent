@@ -103,6 +103,24 @@ def tool_needs_confirmation(
             return True, f"Run shell command in workspace?\n{cmd}\n(Allow once — same command skips confirm this session.)", None
         return False, "", None
 
+    if name == "run_tests":
+        if workspace is None:
+            return True, "Run project tests?", None
+        from core.project_test_runner import detected_test_command
+
+        cmd = detected_test_command(workspace)
+        if (
+            config.SHELL_CONFIRM_EVERY
+            and cmd
+            and (allowed_shell_commands is None or cmd not in allowed_shell_commands)
+        ):
+            return (
+                True,
+                f"Run project tests?\n{cmd}\n(Allow once — same command skips confirm this session.)",
+                None,
+            )
+        return False, "", None
+
     if name == "run_check":
         kind = str(args.get("kind", "") or "")
         path = str(args.get("path", "") or "")

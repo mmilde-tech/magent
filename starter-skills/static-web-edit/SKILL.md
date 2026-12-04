@@ -11,8 +11,8 @@ For static sites with `index.html` at the project root.
 ## Workflow
 
 1. `list_directory` or `project_tree` — confirm entry HTML and asset paths.
-2. `read_file` (with line numbers on large files) on files you will change **before** `apply_patch` / `edit_file`.
-3. Prefer `apply_patch` for surgical hunks; use `edit_file` only for short unique `old_string` snippets.
+2. `read_file` (with line numbers on large files) on files you will change **before** `edit_file`.
+3. Use `edit_file` with 3–8 exact lines copied from `read_file` for surgical changes.
 4. After each edit, use `syntax_check` in the tool result; call `validate_syntax` if unsure.
 5. If the user named specific `.html` paths, edit those paths — not only `styles.css`.
 

@@ -41,8 +41,11 @@ class ProjectTestRunnerTests(unittest.TestCase):
             self.assertEqual(spec.runner, "npm")
 
     def test_run_tests_structured_result(self) -> None:
+        from tests.helpers.pytest_venv import ensure_pytest_venv
+
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
+            ensure_pytest_venv(ws)
             (ws / "tests").mkdir()
             (ws / "tests" / "test_ok.py").write_text(
                 "def test_x():\n    assert 1 + 1 == 2\n",

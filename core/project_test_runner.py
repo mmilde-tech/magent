@@ -7,12 +7,16 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 OUTPUT_TAIL = 4000
 _PYTEST_FAILED = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
-_PYTEST_PASSED_LINE = re.compile(r"^(\S+::\S+)\s+PASSED", re.MULTILINE)
+_PYTEST_PASSED_LINE = re.compile(
+    r"^(?:PASSED\s+(\S+::\S+)|(\S+::\S+)\s+PASSED)",
+    re.MULTILINE,
+)
 
 
 @dataclass
@@ -45,7 +49,7 @@ def resolve_project_python(workspace: Path) -> list[str]:
         for sub in ("Scripts/python.exe", "Scripts/python", "bin/python3", "bin/python"):
             exe = base / sub
             if exe.is_file():
-                return [str(exe.resolve())]
+                return [str(exe)]
     if shutil.which("python"):
         return ["python"]
     if shutil.which("python3"):
@@ -98,7 +102,7 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
         return TestRunnerSpec(runner="cargo", argv=["cargo", "test"], cwd=ws)
     if _has_pytest_project(ws):
         py = resolve_project_python(ws)
-        argv = py + ["-m", "pytest", rel, "-ra", "--tb=short", "-q"]
+        argv = py + ["-m", "pytest", rel, "-rA", "--tb=short", "-q"]
         return TestRunnerSpec(runner="pytest", argv=argv, cwd=ws)
     tests_dir = ws / rel / "tests" if rel != "." else ws / "tests"
     if not tests_dir.is_dir() and (ws / "tests").is_dir():
@@ -134,9 +138,15 @@ def _apply_pytest_filter(argv: list[str], test_filter: str | None) -> list[str]:
     return out
 
 
+_GO_TEST_FAIL = re.compile(r"^--- FAIL:\s+(\S+)", re.MULTILINE)
+_CARGO_FAIL = re.compile(r"^test\s+(\S+)\s+\.\.\.\s+FAILED", re.MULTILINE)
+
+
 def _parse_pytest_output(combined: str) -> tuple[list[str], list[str], list[str]]:
     failed = list(dict.fromkeys(_PYTEST_FAILED.findall(combined)))
-    passed = list(dict.fromkeys(_PYTEST_PASSED_LINE.findall(combined)))
+    passed = list(
+        dict.fromkeys(m.group(1) or m.group(2) for m in _PYTEST_PASSED_LINE.finditer(combined))
+    )
     errors: list[str] = []
     for line in combined.splitlines():
         if line.startswith("ERROR ") or " ERROR at " in line:
@@ -147,6 +157,16 @@ def _parse_pytest_output(combined: str) -> tuple[list[str], list[str], list[str]
             if tid not in failed:
                 failed.append(tid)
     return passed, failed, errors[:20]
+
+
+def _parse_go_test_output(combined: str) -> tuple[list[str], list[str]]:
+    failed = list(dict.fromkeys(_GO_TEST_FAIL.findall(combined)))
+    return [], failed
+
+
+def _parse_cargo_test_output(combined: str) -> tuple[list[str], list[str]]:
+    failed = list(dict.fromkeys(_CARGO_FAIL.findall(combined)))
+    return [], failed
 
 
 def run_detected_tests(
@@ -170,7 +190,7 @@ def run_detected_tests(
     if spec.runner == "pytest":
         py = resolve_project_python(workspace)
         target = path if path and path != "." else "."
-        argv = py + ["-m", "pytest", target, "-ra", "--tb=short", "-q"]
+        argv = py + ["-m", "pytest", target, "-rA", "--tb=short", "-q"]
         argv = _apply_pytest_filter(argv, test_filter)
     cmd_display = " ".join(argv)
     timeout = max(30, min(int(timeout_sec), 600))
@@ -203,6 +223,10 @@ def run_detected_tests(
     errors: list[str] = []
     if spec.runner == "pytest":
         passed, failed, errors = _parse_pytest_output(combined)
+    elif spec.runner == "go":
+        passed, failed = _parse_go_test_output(combined)
+    elif spec.runner == "cargo":
+        passed, failed = _parse_cargo_test_output(combined)
     ok = completed.returncode == 0
     if not ok and not failed and spec.runner != "pytest":
         errors.append(f"exit {completed.returncode}")
@@ -216,6 +240,13 @@ def run_detected_tests(
         errors=errors,
         output_tail=tail,
     )
+
+
+def detected_test_command(workspace: Path) -> str:
+    spec = detect_test_runner(workspace)
+    if spec is None:
+        return ""
+    return " ".join(spec.argv)
 
 
 def test_baseline_cache_key(workspace: Path) -> str:
@@ -239,11 +270,23 @@ def test_baseline_cache_key(workspace: Path) -> str:
     return "|".join(parts) or str(ws)
 
 
+def _local_bin(workspace: Path, name: str) -> Path | None:
+    base = workspace / "node_modules" / ".bin"
+    if sys.platform == "win32":
+        for candidate in (base / f"{name}.cmd", base / f"{name}.exe", base / name):
+            if candidate.is_file():
+                return candidate
+        return None
+    path = base / name
+    return path if path.is_file() else None
+
+
 def build_tsc_command(workspace: Path) -> list[str] | None:
     if not (workspace / "tsconfig.json").is_file():
         return None
-    if shutil.which("npx"):
-        return ["npx", "--yes", "tsc", "--noEmit"]
+    local = _local_bin(workspace, "tsc")
+    if local is not None:
+        return [str(local), "--noEmit"]
     if shutil.which("tsc"):
         return ["tsc", "--noEmit"]
     return None
@@ -281,8 +324,9 @@ def build_edit_check_command(
     if k == "eslint":
         if not path.strip():
             return None
-        if shutil.which("npx"):
-            return (["npx", "--yes", "eslint", path.strip()], "eslint")
+        local = _local_bin(ws, "eslint")
+        if local is not None:
+            return ([str(local), path.strip()], "eslint")
         if shutil.which("eslint"):
             return (["eslint", path.strip()], "eslint")
     return None

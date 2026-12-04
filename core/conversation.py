@@ -94,9 +94,9 @@ def augment_user_text_for_vision_fix(user_text: str) -> str:
 
 COMPACT_CORE_RULES = """Rules:
 - Keep calling tools until the task is done or blocked; end with a clear done summary.
-- Disk changes only via apply_patch, edit_file, or write_file — not chat-only diffs.
-- read_file (or read_block) before editing that path in the same turn.
-- On edit failure, re-read and use replace_block / apply_patch; trust syntax_check on tool results.
+- Disk changes only via edit_file or write_file — not chat-only diffs.
+- read_file before editing that path in the same turn.
+- On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
 - validate_syntax on touched files before claiming done; stay inside the workspace.
 - Smallest change that satisfies the user; use correct file extensions for each language.
 - run_tests / run_check reproduce fixes; run_terminal needs FULL permission; git_commit only when asked.
@@ -118,8 +118,8 @@ BUG_FIX_PROCEDURE = """When something is broken:
 ACT_MODE_ADDON = "Bug-fix method (ACT turns):\n" + BUG_FIX_PROCEDURE
 
 WEB_PROJECT_RULES = """
-- Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file → apply_patch/edit_file only — never guess contents.
-- Extending an existing app: read full scripts.js/styles.css before multi-hunk edits; one concern per patch batch; validate_syntax after each file.
+- Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file then edit_file only — never guess contents.
+- Extending an existing app: read the full files you will change before multi-hunk edits; one concern per batch; validate_syntax after each file.
 - Revert/rollback (user said revert, undo, rollback): list_file_backups + restore_file or /undo — not for generic "broken/fix" tasks (patch instead).
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
 - Static pages (HTML/CSS/JS): matching open/close tags; exactly one </body> and one main script bundle. After HTML edits, validate_syntax on index.html and linked css/js.

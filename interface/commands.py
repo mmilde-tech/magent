@@ -371,6 +371,10 @@ def handle_slash_command(
 
         for line in doctor_kit_lines():
             ui.status(line)
+        from core.llama_profile_doctor import doctor_llama_context_lines
+
+        for line in doctor_llama_context_lines():
+            ui.status(line)
         ui.status(f"{MODEL_SERVER_NAME}: {'online' if online else 'offline'} ({LM_STUDIO_HOST})")
         ui.status(f"Workspace: {ws}")
         ui.status(f"Writable: {os.access(ws, os.W_OK)}")
@@ -554,6 +558,13 @@ def handle_slash_command(
         ui.status(
             f"Context estimate: ~{chars_to_token_estimate(estimate_message_chars(session.messages))} tokens"
         )
+        ctx_tok = lmstudio.model_context_tokens(session.model_id)
+        if ctx_tok:
+            ui.status(f"Server n_ctx (effective): {ctx_tok}")
+        from core.llama_profile_doctor import doctor_llama_context_lines
+
+        for line in doctor_llama_context_lines():
+            ui.status(line)
         ui.status(project_rules_line(session.workspace))
         ui.status(f"Global memory file: {GLOBAL_FILE}")
         ui.status("Trust gates:")
