@@ -62,26 +62,20 @@ from core.turn_completion import (
 from core.turn_mode import TurnModeReport
 from core.turn_setup import setup_turn
 from core.turn_gates import (
+    ActReportGateCounters,
     DeliveryGateCounters,
     ReadBeforeEditGateCounters,
     RuntimeVerifyGateCounters,
     SyntaxGateCounters,
     TargetFileGateCounters,
+    TestRegressionGateCounters,
     TypecheckGateCounters,
     VerifyGateCounters,
     WebSmokeGateCounters,
     WorkClaimGateCounters,
-    emit_gate_retry,
-    run_delivery_gate,
-    run_read_before_edit_gate,
-    run_runtime_verify_gate,
-    run_syntax_gate,
-    run_target_file_gate,
-    run_typecheck_gate,
-    run_verify_gate,
     run_web_smoke_gate,
-    run_work_claim_gate,
 )
+from core.turn_end_gates import TurnEndGateContext, run_turn_end_gates
 from core.turn_guidance import push_guidance
 from core.syntax_remediation import (
     apply_syntax_autofixes,
@@ -480,6 +474,7 @@ class AgentSession:
         turn_trust: TurnTrustReport,
         iteration: int,
         fix_plan_state: object | None = None,
+        run_check_passed: bool = False,
     ) -> AgentRunResult:
         from core.edit_evals_autocheck import post_turn_auto_plumbing
         from core.fix_plan import resolve_open_issues_on_turn_success
@@ -489,6 +484,9 @@ class AgentSession:
             syntax_gate=turn_trust.syntax,
             runtime_verify=turn_trust.runtime_verify,
             touched_paths=touched_paths,
+            project_tests=turn_trust.project_tests,
+            verify_hooks=turn_trust.verify,
+            run_check_passed=run_check_passed,
         )
         auto_failed, auto_note = post_turn_auto_plumbing(
             self.workspace, touched_paths, ui, self.permission
@@ -744,6 +742,8 @@ class AgentSession:
         web_smoke_gate_ct = WebSmokeGateCounters()
         runtime_verify_gate_ct = RuntimeVerifyGateCounters()
         verify_gate_ct = VerifyGateCounters()
+        test_regression_gate_ct = TestRegressionGateCounters()
+        act_report_gate_ct = ActReportGateCounters()
         paths_read_this_turn: set[str] = set()
         self._turn_paths_read = paths_read_this_turn
         if (
@@ -789,7 +789,6 @@ class AgentSession:
         last_tool_signature = ""
         repeat_streak = 0
         repeat_nudge_sent = False
-        minimal_edit_nudge_sent = False
         read_path_counts: dict[str, int] = {}
         read_repeat_nudge: set[str] = set()
         no_progress_by_path: dict[str, int] = {}
@@ -822,6 +821,20 @@ class AgentSession:
             include_page_console=_include_console,
         )
         ctx.turn_baseline = turn_baseline
+        test_regression_baseline = None
+        if not read_only_turn and not tool_free_turn:
+            from core.test_regression_gate import capture_test_regression_baseline
+
+            test_regression_baseline = capture_test_regression_baseline(self.workspace)
+            if (
+                test_regression_baseline
+                and test_regression_baseline.ran
+                and hasattr(ui, "activity_note")
+            ):
+                ui.activity_note(
+                    f"Project test baseline: {len(test_regression_baseline.passed_ids)} "
+                    f"passing ({test_regression_baseline.runner})."
+                )
         pre_existing_gate_issues: list[dict] = []
         batch_guidance = ToolBatchGuidance(
             self.messages,
@@ -965,6 +978,7 @@ class AgentSession:
                             turn_trust=turn_trust,
                             iteration=iteration,
                             fix_plan_state=fix_plan_state,
+                            run_check_passed=ctx.run_check_passed_this_turn,
                         )
                     break
                 iteration += 1
@@ -1189,6 +1203,7 @@ class AgentSession:
                                 turn_trust=turn_trust,
                                 iteration=iteration + extra,
                                 fix_plan_state=fix_plan_state,
+                                run_check_passed=ctx.run_check_passed_this_turn,
                             )
                     if assistant_content:
                         ui.assistant_message(assistant_content)
@@ -1207,6 +1222,7 @@ class AgentSession:
                             tr.tool_invocation(name, path=path, ok=ok)
 
                     for i, tc in enumerate(tool_calls):
+                        loop_hint_for_result: str | None = None
                         name = tc.function.name
                         args = repaired_args[i]
                         arg_dict, arg_err = parse_tool_arguments(args)
@@ -1239,7 +1255,9 @@ class AgentSession:
                             )
                             if _rec is not None:
                                 _rec.loop_detected(name, repeat_streak)
-                            batch_guidance.queue(loop_reflection_message(name, repeat_streak))
+                            loop_hint_for_result = loop_reflection_message(
+                                name, repeat_streak
+                            )
                         if identical_tool_call_should_stop(repeat_streak, name):
                             if name == "validate_syntax" and syntax_valid_since_edit:
                                 result = {**REDUNDANT_VALIDATE_RESULT}
@@ -1320,6 +1338,16 @@ class AgentSession:
 
                                     if not shell_exfil_never_allowlist(cmd_ok):
                                         self.allowed_shell_commands.add(cmd_ok)
+                            if allowed and name == "run_check":
+                                from tools.run_check import run_check_command_label
+
+                                cmd_ok = run_check_command_label(
+                                    self.workspace,
+                                    str(arg_dict.get("kind", "")),
+                                    str(arg_dict.get("path", "")),
+                                )
+                                if cmd_ok:
+                                    self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":
                                 from tools.write_file_guard import write_file_arguments_unsafe
 
@@ -1580,18 +1608,18 @@ class AgentSession:
                             if name == "update_plan":
                                 act = str(arg_dict.get("action", "read") or "read").lower()
                                 if result.get("success") and act in ("set", "append", "clear"):
-                                    batch_guidance.queue(
-                                        "Plan updated. Next step: read_file the files you will "
-                                        "change, then edit_file or apply_patch — do not call "
-                                        "update_plan again with the same checklist."
+                                    batch_guidance.attach_hint(
+                                        result,
+                                        "Plan updated. Next: read_file files you will change, "
+                                        "then edit — do not call update_plan again with the same list.",
                                     )
                                 elif not result.get("success"):
                                     err = str(result.get("error", ""))
                                     if "ACT" in err or "PLAN mode" in err:
-                                        batch_guidance.queue(
+                                        batch_guidance.attach_hint(
+                                            result,
                                             "update_plan write blocked by mode. User should send "
-                                            "/act (or sidebar Agent → ACT). You: explain that, "
-                                            "then stop calling update_plan — use read_file when ACT."
+                                            "/act. Explain that, then use read_file when ACT.",
                                         )
                             if (
                                 name in EDIT_TOUCH_TOOLS
@@ -1622,7 +1650,7 @@ class AgentSession:
                                 if fix_plan_state:
                                     hint = fix_plan_state.focus_nudge()
                                     if hint:
-                                        batch_guidance.queue(hint)
+                                        batch_guidance.attach_hint(result, hint)
                                     if config.HARNESS_SIMPLE_MODES:
                                         from core.harness_mode import (
                                             max_iterations_with_fix_plan,
@@ -1637,6 +1665,16 @@ class AgentSession:
                                                 f"Fix plan: step budget → {iter_limit} "
                                                 f"({len(fix_plan_state.open_issues())} open issue(s))."
                                             )
+                                    if hasattr(ui, "fix_plan_update"):
+                                        ui.fix_plan_update(fix_plan_state)
+                            if name == "run_tests" and result.get("success"):
+                                from core.harness_progress import maybe_extend_step_budget
+
+                                iter_limit = maybe_extend_step_budget(
+                                    iter_limit=iter_limit,
+                                    ui=ui,
+                                    reason="tests passed",
+                                )
                             if name in ("read_file", "read_block") and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
                                 from core.context_pins import register_pin, tool_result_path
@@ -1683,36 +1721,7 @@ class AgentSession:
                                     ):
                                         read_repeat_nudge.add(slice_key)
                                         ui.activity_note(
-                                            f"Re-read {tool_path} ({n}×) — apply_patch/edit_file next."
-                                        )
-                                        batch_guidance.queue(
-                                            f"You read {tool_path!r} {n} times. "
-                                            "Edit with apply_patch or edit_file now, or finish."
-                                        )
-                                if (
-                                    ui_feature_turn
-                                    and name == "read_file"
-                                    and result.get("success")
-                                    and norm.endswith("styles.css")
-                                ):
-                                    sl_r = arg_dict.get("start_line")
-                                    el_r = arg_dict.get("end_line")
-                                    top_slice = (
-                                        isinstance(sl_r, int)
-                                        and sl_r < 120
-                                        and (
-                                            not isinstance(el_r, int)
-                                            or el_r < 200
-                                        )
-                                    )
-                                    if top_slice and re.search(
-                                        r"(?iu)\bsidebar\b|collapse|expand",
-                                        user_text,
-                                    ):
-                                        batch_guidance.queue(
-                                            "Sidebar UI: you read the top of styles.css. "
-                                            "read_file styles.css near the `.sidebar` rule "
-                                            "(line_numbers true, ~line 240+) before apply_patch."
+                                            f"Re-read {tool_path} ({n}×)."
                                         )
                             if (
                                 name == "run_terminal"
@@ -1785,15 +1794,23 @@ class AgentSession:
                                         )
                                         from core.edit_no_progress import no_progress_guidance
 
-                                        batch_guidance.queue(
+                                        batch_guidance.attach_hint(
+                                            result,
                                             no_progress_guidance(
                                                 path=rel_norm,
                                                 tool_name=name,
                                                 streak=no_progress_by_path[rel_norm],
-                                            )
+                                            ),
                                         )
                                     else:
                                         successful_edits += 1
+                                        from core.harness_progress import maybe_extend_step_budget
+
+                                        iter_limit = maybe_extend_step_budget(
+                                            iter_limit=iter_limit,
+                                            ui=ui,
+                                            reason="file edited",
+                                        )
                                     smoke_passed_since_edit = False
                                     syntax_valid_since_edit = False
                                     last_syntax_valid_path = ""
@@ -1815,40 +1832,18 @@ class AgentSession:
                                             ".scss",
                                         ):
                                             if syntax_still_bad:
-                                                batch_guidance.queue(
+                                                batch_guidance.attach_hint(
+                                                    result,
                                                     f"Edit on {rel_path.strip()} left syntax "
-                                                    "errors — read_file with line_numbers, "
-                                                    "fix with edit_file/replace_lines, then "
-                                                    "validate_syntax before more edits."
+                                                    "errors — read_file with line_numbers, fix with "
+                                                    "edit_file, then validate_syntax.",
                                                 )
                                             else:
-                                                batch_guidance.queue(
-                                                    f"Web repair: call validate_syntax on "
-                                                    f"{rel_path.strip()} before more edits or "
-                                                    "claiming done."
+                                                batch_guidance.attach_hint(
+                                                    result,
+                                                    f"Call validate_syntax on {rel_path.strip()} "
+                                                    "before more edits or claiming done.",
                                                 )
-                                    if not minimal_edit_nudge_sent:
-                                        from core.edit_completion_nudge import (
-                                            completion_nudge_message,
-                                            should_offer_completion_nudge,
-                                        )
-
-                                        if should_offer_completion_nudge(
-                                            minimal_edit_turn=minimal_edit_turn,
-                                            layout_edit_turn=layout_edit_turn,
-                                            ui_feature_turn=ui_feature_turn,
-                                            web_repair_turn=web_repair_turn,
-                                            fix_plan_state=fix_plan_state,
-                                            syntax_valid=sc.get("valid") is True,
-                                            successful_edits=successful_edits,
-                                            touched_path_count=len(touched_paths),
-                                        ):
-                                            minimal_edit_nudge_sent = True
-                                            batch_guidance.queue(completion_nudge_message())
-                                    if fix_plan_state:
-                                        hint = fix_plan_state.focus_nudge()
-                                        if hint:
-                                            batch_guidance.queue(hint)
                                 else:
                                     failed_edits.append(
                                         {
@@ -1873,17 +1868,18 @@ class AgentSession:
                                                     "named in run_web_smoke output. Then run_web_smoke."
                                                 )
                                             )
-                                            batch_guidance.queue(
+                                            batch_guidance.attach_hint(
+                                                result,
                                                 f"edit_file no_op on {rel}: that block is already on disk. "
                                                 "Do not repeat the same old_string/new_string."
-                                                f"{extra}"
+                                                f"{extra}",
                                             )
                                         elif "old_string not found" in err:
-                                            batch_guidance.queue(
+                                            batch_guidance.attach_hint(
+                                                result,
                                                 f"edit_file on {rel}: old_string did not match the file. "
-                                                "Call read_file on that path with line_numbers true, copy "
-                                                "4–10 contiguous lines into old_string (no literal \\n in "
-                                                "JSON). Earlier reads may have been trimmed from context."
+                                                "Call read_file with line_numbers true, copy 4–10 contiguous "
+                                                "lines into old_string (no literal \\n in JSON).",
                                             )
                                     if rel_path and name in EDIT_TOUCH_TOOLS:
                                         from core.edit_failure_ladder import (
@@ -1903,25 +1899,27 @@ class AgentSession:
                                                 result.get("attempted_excerpt")
                                                 or result.get("closest_excerpt")
                                             ),
+                                            result=result,
                                         )
                                         if ladder:
-                                            batch_guidance.queue(ladder)
+                                            batch_guidance.attach_hint(result, ladder)
                                     if name == "apply_patch":
                                         err = str(result.get("error") or "")
                                         rel = rel_path.strip() if rel_path else tool_path
                                         if "context mismatch" in err or "did not match" in err:
                                             extra = patch_failure_extra_hint(err)
-                                            batch_guidance.queue(
+                                            batch_guidance.attach_hint(
+                                                result,
                                                 f"apply_patch on {rel} failed: hunk context must match "
                                                 "the file exactly (spaces, comments, blank lines)."
                                                 f"{extra} "
-                                                "read_file with line_numbers true, then edit_file or "
-                                                "replace_lines (one contiguous block per call)."
+                                                "read_file with line_numbers true, then edit_file.",
                                             )
                                         elif result.get("no_op"):
-                                            batch_guidance.queue(
+                                            batch_guidance.attach_hint(
+                                                result,
                                                 f"apply_patch on {rel}: patch matched file but changed "
-                                                "nothing — read_file and try a different hunk or edit_file."
+                                                "nothing — read_file and try a different hunk or edit_file.",
                                             )
                         if (
                             name == "validate_syntax"
@@ -1931,7 +1929,9 @@ class AgentSession:
                             rel = str(arg_dict.get("path", "")).strip()
                             errs = result.get("errors") or []
                             for hint in remediation_hints(rel, errs):
-                                batch_guidance.queue(f"validate_syntax on {rel}: {hint}")
+                                batch_guidance.attach_hint(
+                                    result, f"validate_syntax on {rel}: {hint}"
+                                )
                         if name in ("run_web_smoke", "validate_syntax", "verify_file"):
                             verify_tool_results.append(result)
                         if (
@@ -1967,21 +1967,23 @@ class AgentSession:
                                 if user_wants_smoke_driven_fixes(user_text) and "contrast" in err_blob:
                                     from core.smoke_guidance import smoke_midturn_guidance
 
-                                    batch_guidance.queue(
+                                    batch_guidance.attach_hint(
+                                        result,
                                         smoke_midturn_guidance(
                                             user_text, contrast_in_report=True
-                                        )
+                                        ),
                                     )
                             else:
                                 ui.status(
                                     "Browser smoke noted issues — out of scope for this task."
                                 )
-                                batch_guidance.queue(
-                                    "[mAgent] Smoke/contrast is not part of this prompt "
-                                    "(screenshot fix or scoped edit). Ignore contrast/theme "
-                                    "failures and finish what the user asked. Run /smoke "
-                                    "later if they want QA."
+                                batch_guidance.attach_hint(
+                                    result,
+                                    "Smoke/contrast is not part of this prompt. Ignore "
+                                    "contrast/theme failures and finish what the user asked.",
                                 )
+                        if loop_hint_for_result:
+                            batch_guidance.attach_hint(result, loop_hint_for_result)
                         if result.get("edit_line_budget"):
                             ui.activity_note(
                                 f"Edit line budget: blocked {name} → "
@@ -2059,183 +2061,54 @@ class AgentSession:
                 if _rec is not None and not tool_calls:
                     _rec.step_finished(iteration, tool_count=0)
 
-                syn_step = run_syntax_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    counters=syntax_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                    backups=self.backups,
-                    turn_baseline=turn_baseline,
-                    pre_existing_issues=pre_existing_gate_issues,
+                gates_out = run_turn_end_gates(
+                    TurnEndGateContext(
+                        workspace=self.workspace,
+                        user_text=user_text,
+                        assistant_text=final_text,
+                        touched_paths=touched_paths,
+                        tool_free_turn=tool_free_turn,
+                        effective_perm=effective_perm,
+                        client=self.client,
+                        model_id=self.model_id,
+                        messages=self.messages,
+                        ui=ui,
+                        trim_messages=self.trim_messages,
+                        turn_trust=turn_trust,
+                        turn_baseline=turn_baseline,
+                        test_regression_baseline=test_regression_baseline,
+                        pre_existing_gate_issues=pre_existing_gate_issues,
+                        paths_read_this_turn=paths_read_this_turn,
+                        successful_edits=successful_edits,
+                        failed_edits=failed_edits,
+                        file_digests_before=file_digests_before,
+                        syntax_gate_ct=syntax_gate_ct,
+                        typecheck_gate_ct=typecheck_gate_ct,
+                        web_smoke_gate_ct=web_smoke_gate_ct,
+                        runtime_verify_gate_ct=runtime_verify_gate_ct,
+                        test_regression_gate_ct=test_regression_gate_ct,
+                        verify_gate_ct=verify_gate_ct,
+                        read_before_edit_gate_ct=read_before_edit_gate_ct,
+                        delivery_gate_ct=delivery_gate_ct,
+                        work_claim_gate_ct=work_claim_gate_ct,
+                        target_file_gate_ct=target_file_gate_ct,
+                        act_report_gate_ct=act_report_gate_ct,
+                        done_hint_re=_DONE_HINT,
+                        set_permission=lambda mode: setattr(self, "permission", mode),
+                        refresh_system_prompt=self.refresh_system_prompt,
+                        tests_passed_this_turn=ctx.tests_passed_this_turn,
+                        backups=self.backups,
+                    )
                 )
-                if syn_step.action == "fail":
+                if gates_out.fail_error:
                     self.persist(last_user_preview=user_text)
                     return AgentRunResult(
                         False,
                         assistant_text=final_text,
                         iterations=iteration,
-                        error=syn_step.error or "Syntax gate failed.",
+                        error=gates_out.fail_error,
                     )
-                if emit_gate_retry(syn_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                tc_step = run_typecheck_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    counters=typecheck_gate_ct,
-                    ui=ui,
-                )
-                if tc_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=tc_step.error or "Typecheck gate failed.",
-                    )
-                if emit_gate_retry(tc_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                ws_step = run_web_smoke_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    user_text=user_text,
-                    client=self.client,
-                    model_id=self.model_id,
-                    permission=effective_perm,
-                    counters=web_smoke_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                    turn_baseline=turn_baseline,
-                    pre_existing_issues=pre_existing_gate_issues,
-                )
-                if emit_gate_retry(ws_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                rv_step = run_runtime_verify_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    user_text=user_text,
-                    counters=runtime_verify_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                )
-                if rv_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=rv_step.error or "Runtime verify gate failed.",
-                    )
-                if emit_gate_retry(rv_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                verify_step = run_verify_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    permission=self.permission,
-                    set_permission=lambda mode: setattr(self, "permission", mode),
-                    refresh_system_prompt=self.refresh_system_prompt,
-                    counters=verify_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                )
-                if verify_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=verify_step.error or "Verify gate failed.",
-                    )
-                if emit_gate_retry(verify_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                rb_step = run_read_before_edit_gate(
-                    workspace=self.workspace,
-                    touched_paths=touched_paths,
-                    paths_read_this_turn=paths_read_this_turn,
-                    successful_edits=successful_edits,
-                    ask_mode=tool_free_turn,
-                    counters=read_before_edit_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                )
-                if rb_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=rb_step.error or "Read-before-edit gate failed.",
-                    )
-                if emit_gate_retry(rb_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                del_step = run_delivery_gate(
-                    user_text=user_text,
-                    assistant_text=final_text,
-                    touched_paths=touched_paths,
-                    workspace=self.workspace,
-                    file_digests_before=file_digests_before,
-                    successful_edits=successful_edits,
-                    ask_mode=tool_free_turn,
-                    counters=delivery_gate_ct,
-                    turn_trust=turn_trust,
-                    ui=ui,
-                )
-                if del_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=del_step.error or "Delivery gate failed.",
-                    )
-                if emit_gate_retry(del_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                wc_step = run_work_claim_gate(
-                    user_text=user_text,
-                    assistant_text=final_text,
-                    successful_edits=successful_edits,
-                    failed_edits=failed_edits,
-                    ask_mode=tool_free_turn,
-                    counters=work_claim_gate_ct,
-                    ui=ui,
-                )
-                if wc_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=wc_step.error or "Work-claim gate failed.",
-                    )
-                if emit_gate_retry(wc_step, self.messages, ui, self.trim_messages):
-                    continue
-
-                tgt_step = run_target_file_gate(
-                    user_text=user_text,
-                    assistant_text=final_text,
-                    touched_paths=touched_paths,
-                    workspace=self.workspace,
-                    done_hint_re=_DONE_HINT,
-                    counters=target_file_gate_ct,
-                    ask_mode=tool_free_turn,
-                    ui=ui,
-                )
-                if tgt_step.action == "fail":
-                    self.persist(last_user_preview=user_text)
-                    return AgentRunResult(
-                        False,
-                        assistant_text=final_text,
-                        iterations=iteration,
-                        error=tgt_step.error or "Target-file gate failed.",
-                    )
-                if emit_gate_retry(tgt_step, self.messages, ui, self.trim_messages):
+                if gates_out.continue_loop:
                     continue
 
                 empty_no_tools = not tool_calls and not assistant_content.strip()
@@ -2321,6 +2194,8 @@ class AgentSession:
                         ),
                     )
 
+                if ctx.tests_passed_this_turn:
+                    turn_trust.project_tests = "passed"
                 return self.finish_successful_turn(
                     ui,
                     user_text=user_text,
@@ -2329,6 +2204,7 @@ class AgentSession:
                     turn_trust=turn_trust,
                     iteration=iteration,
                     fix_plan_state=fix_plan_state,
+                    run_check_passed=ctx.run_check_passed_this_turn,
                 )
 
             self.persist(last_user_preview=user_text)

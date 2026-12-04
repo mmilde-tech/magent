@@ -19,6 +19,7 @@ from evals.edit_repair.runner import (
     run_plumbing,
     summarize_live,
     write_baseline,
+    write_live_scores,
     write_plumbing_baseline,
 )
 
@@ -130,7 +131,14 @@ def main() -> int:
     summary = summarize_live(live_rows)
     if args.write_baseline:
         path = write_baseline(live_rows, summary)
+        scores = write_live_scores(
+            live_rows,
+            summary,
+            model=args.model,
+            runs_per_fixture=runs_n,
+        )
         print(f"Baseline written: {path}", file=sys.stderr)
+        print(f"Live scores written: {scores}", file=sys.stderr)
     if args.json:
         print(json.dumps({"summary": summary, "results": [r.__dict__ for r in live_rows]}, indent=2))
     else:

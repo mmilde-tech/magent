@@ -22,7 +22,9 @@ def test_find_edit_eval_repo_from_repo_root():
 def test_tool_plumbing_in_repo():
     r = tool_run_edit_evals(ROOT, mode="plumbing", permission=PermissionMode.EDIT)
     assert r["success"] is True
-    assert "missing_brace_js" in (r.get("output") or "")
+    out = r.get("output") or ""
+    assert "python_off_by_one_loop" in out
+    assert "web_shared_css_class" in out
 
 
 def test_harness_touched_prefixes():

@@ -1,5 +1,6 @@
 {
   "id": "theme_toggle_smoke",
+  "workspace": "static_web",
   "prompt": "fix theme toggle contrast in dark mode",
   "expect": {
     "primary_mode": "default",

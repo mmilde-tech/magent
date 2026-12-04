@@ -25,6 +25,14 @@ class ParseToolArgumentsTests(unittest.TestCase):
 
 
 class ToolBatchGuidanceTests(unittest.TestCase):
+    def test_attach_hint_on_tool_result(self) -> None:
+        batch = ToolBatchGuidance([], lambda: None)
+        result: dict = {"success": False, "error": "x"}
+        batch.attach_hint(result, "syntax failed on app.js")
+        batch.attach_hint(result, "edit_file failed — see closest_excerpt")
+        self.assertIn("syntax failed", result["hint"])
+        self.assertIn("edit_file failed", result["hint"])
+
     def test_flush_defers_until_end(self) -> None:
         messages: list[dict] = [
             {"role": "system", "content": "sys"},
@@ -38,6 +46,21 @@ class ToolBatchGuidanceTests(unittest.TestCase):
         self.assertTrue(flags["trimmed"])
         self.assertGreater(len(messages), 2)
         self.assertIn(GUIDANCE_MARKER, messages[-1]["content"])
+
+    def test_flush_combines_multiple_nudges(self) -> None:
+        messages: list[dict] = [
+            {"role": "system", "content": "sys"},
+            {"role": "assistant", "content": "", "tool_calls": [{"id": "t1"}, {"id": "t2"}]},
+        ]
+        batch = ToolBatchGuidance(messages, lambda: None)
+        batch.queue("fix plan: try replace_lines next")
+        batch.queue("validate_syntax on app.js: unexpected token")
+        batch.queue("edit_file failed — see closest_excerpt")
+        batch.flush()
+        body = messages[-1]["content"]
+        self.assertIn("validate_syntax on app.js", body)
+        self.assertIn("edit_file failed", body)
+        self.assertLess(body.find("validate_syntax"), body.find("edit_file"))
 
 
 class ContextPinTests(unittest.TestCase):

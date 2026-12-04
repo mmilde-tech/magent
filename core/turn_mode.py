@@ -140,9 +140,12 @@ def compute_turn_mode_state(
         and not vision_qa_turn
         and user_has_edit_intent(user_text, workspace)
     )
-    read_only_turn = (
-        ask_mode or user_read_only_intent(user_text, workspace)
-    ) and not vision_qa_turn
+    if config.HARNESS_SIMPLE_MODES:
+        read_only_turn = ask_mode and not vision_qa_turn
+    else:
+        read_only_turn = (
+            ask_mode or user_read_only_intent(user_text, workspace)
+        ) and not vision_qa_turn
     tool_free_turn = ask_mode or read_only_turn or vision_qa_turn
     smoke_fixup_turn = user_smoke_fixup_turn(user_text)
     ui_feature_turn = user_ui_feature_turn(user_text, workspace)
@@ -206,11 +209,16 @@ def turn_activity_note(
 def include_web_smoke_tools(
     user_text: str,
     state: TurnModeState,
+    workspace: Path | None = None,
 ) -> bool:
+    if state.vision_fix_turn or state.file_scope_turn:
+        return False
+    if config.HARNESS_SIMPLE_MODES and workspace is not None:
+        from core.project_profile import get_project_profile
+
+        return get_project_profile(workspace).static_http_smoke
     return (
         user_wants_smoke_driven_fixes(user_text)
-        and not state.vision_fix_turn
-        and not state.file_scope_turn
         and not state.contrast_edit_turn
     )
 
@@ -270,6 +278,7 @@ def build_turn_mode_report(
     *,
     ask_mode: bool,
     file_scope_summary: str = "",
+    workspace: Path | None = None,
 ) -> TurnModeReport:
     max_it = max_iterations_for_mode(state, ask_mode=ask_mode)
     from core.harness_mode import derive_harness_mode
@@ -282,7 +291,9 @@ def build_turn_mode_report(
             file_scope_summary=file_scope_summary,
             max_iterations=max_it,
         ),
-        include_web_smoke_tools=include_web_smoke_tools(user_text, state),
+        include_web_smoke_tools=include_web_smoke_tools(
+            user_text, state, workspace=workspace
+        ),
         smoke_driven_fixes=user_wants_smoke_driven_fixes(user_text),
         max_iterations=max_it,
         flags=state.as_dict(),

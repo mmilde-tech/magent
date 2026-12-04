@@ -1,0 +1,1 @@
+The profile header crashes with “cannot read property of null” when no avatar image is set.

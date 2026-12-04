@@ -41,6 +41,7 @@ class LiveResult:
     tool_calls: int = 0
     edit_tool_errors: int = 0
     reverted_edits: int = 0
+    elapsed_sec: float = 0.0
     check_output: str = ""
     guard_output: str = ""
 
@@ -142,7 +143,10 @@ def run_live_fixture(
     if progress_label:
         tag = f"{progress_label} {tag}"
 
+    import time as _time
+
     for run_idx in range(runs):
+        turn_started = _time.perf_counter()
         print(
             f"[edit-eval] {tag} run {run_idx + 1}/{runs} — bootstrapping session…",
             file=sys.stderr,
@@ -211,6 +215,7 @@ def run_live_fixture(
                 1 for row in ui.tool_log if row["result"].get("reverted")
             )
 
+            elapsed = _time.perf_counter() - turn_started
             results.append(
                 LiveResult(
                     fixture=fixture_dir.name,
@@ -223,6 +228,7 @@ def run_live_fixture(
                     tool_calls=len(ui.tool_log),
                     edit_tool_errors=edit_errors,
                     reverted_edits=reverted,
+                    elapsed_sec=round(elapsed, 2),
                     check_output=check_out[:300],
                     guard_output=guard_out[:300],
                 )
@@ -242,15 +248,56 @@ def summarize_live(rows: list[LiveResult]) -> dict:
     live = [r for r in rows if not r.skipped]
     fixed = sum(1 for r in live if r.fixed)
     regressed = sum(1 for r in live if r.regressed)
+    iters = [r.iterations for r in live if r.iterations]
+    times = [r.elapsed_sec for r in live if r.elapsed_sec]
     return {
         "runs": len(rows),
         "live_runs": len(live),
         "skipped": len(rows) - len(live),
         "fix_rate": round(fixed / len(live), 3) if live else None,
         "regression_rate": round(regressed / len(live), 3) if live else None,
+        "regression_count": regressed,
+        "mean_iterations": round(sum(iters) / len(iters), 2) if iters else None,
+        "mean_elapsed_sec": round(sum(times) / len(times), 2) if times else None,
         "total_reverted_edits": sum(r.reverted_edits for r in live),
         "total_edit_errors": sum(r.edit_tool_errors for r in live),
     }
+
+
+def _llm_run_metadata(model: str | None) -> dict:
+    import config
+    from core import lmstudio
+
+    meta: dict = {
+        "model": model or getattr(config, "MODEL_ID", ""),
+        "llm_context_tokens": getattr(config, "LLM_CONTEXT_TOKENS", None),
+        "llm_temperature_edit": getattr(config, "LLM_TEMPERATURE_EDIT", None),
+    }
+    try:
+        meta["llama_reachable"] = lmstudio.is_reachable()
+    except Exception:
+        meta["llama_reachable"] = False
+    return meta
+
+
+def write_live_scores(
+    rows: list[LiveResult],
+    summary: dict,
+    *,
+    model: str | None = None,
+    runs_per_fixture: int = 1,
+) -> Path:
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    path = BASELINES_DIR / "live_scores.json"
+    payload = {
+        "recorded_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
+        "runs_per_fixture": runs_per_fixture,
+        "llm": _llm_run_metadata(model),
+        "summary": summary,
+        "results": [r.__dict__ for r in rows],
+    }
+    path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
 
 
 def write_plumbing_baseline(rows: list[PlumbingResult], *, label: str = "plumbing") -> Path:

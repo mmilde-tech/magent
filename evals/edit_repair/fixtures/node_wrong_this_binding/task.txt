@@ -1,0 +1,1 @@
+Click handlers always report count 0 even after incrementing — something wrong with how callbacks are built.

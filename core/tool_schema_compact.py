@@ -85,8 +85,15 @@ def sanitize_eval_output(text: str, *, workspace: Path | None = None) -> str:
         return text
     s = text.replace("\\", "/")
     if workspace is not None:
-        ws = str(workspace.resolve()).replace("\\", "/")
-        s = s.replace(ws, "<workspace>")
+        variants: list[str] = []
+        for raw in (str(workspace), str(workspace.resolve())):
+            v = raw.replace("\\", "/").rstrip("/")
+            if v and v not in variants:
+                variants.append(v)
+        for ws in variants:
+            s = s.replace(ws, "<workspace>")
+            if "/" in ws:
+                s = s.replace(ws + "/", "<workspace>/")
     s = re.sub(r"[A-Za-z]:[/][^\s:]+", "<path>", s)
     s = re.sub(r"/(?:Users|home)/[^\s:]+", "<path>", s)
     return s[:500]

@@ -1,0 +1,1 @@
+The main page title looks gray like the small subtitles under cards. I wanted the big title to be blue without changing how card subtitles look.

@@ -1,5 +1,6 @@
 {
   "id": "smoke_only",
+  "workspace": "static_web",
   "prompt": "run browser check and fix whatever smoke reports",
   "expect": {
     "primary_mode": "default",

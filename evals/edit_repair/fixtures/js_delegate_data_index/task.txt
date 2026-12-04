@@ -1,1 +1,0 @@
-Color-stop sliders do not update the preview. Fix event delegation in app.js so row index is read from the parent element that carries data-index.

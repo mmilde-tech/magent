@@ -2,10 +2,10 @@
   "id": "read_explain",
   "prompt": "explain what styles.css does with the loader animation",
   "expect": {
-    "primary_mode": "read_only",
+    "primary_mode": "default",
     "include_web_smoke_tools": false,
     "flags": {
-      "read_only_turn": true
+      "read_only_turn": false
     }
   }
 }

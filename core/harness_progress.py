@@ -1,0 +1,27 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+"""Extend step budget while a turn makes verifiable progress."""
+
+from __future__ import annotations
+
+import config
+from interface.terminal_ui import AgentUI
+
+
+def maybe_extend_step_budget(
+    *,
+    iter_limit: int,
+    ui: AgentUI,
+    reason: str,
+) -> int:
+    if not config.HARNESS_SIMPLE_MODES:
+        return iter_limit
+    bonus = config.HARNESS_PROGRESS_STEP_BONUS
+    if bonus <= 0:
+        return iter_limit
+    cap = config.MAX_AGENT_ITERATIONS
+    if iter_limit >= cap:
+        return iter_limit
+    new_limit = min(cap, iter_limit + bonus)
+    if new_limit > iter_limit and hasattr(ui, "activity_note"):
+        ui.activity_note(f"Progress ({reason}) — step budget → {new_limit}.")
+    return new_limit

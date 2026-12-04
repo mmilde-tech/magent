@@ -46,6 +46,26 @@ class IntentSignalsI18nTests(unittest.TestCase):
     def test_bulgarian_fix_intent(self) -> None:
         self.assertTrue(user_fix_intent("поправи грешката в js/app.js"))
 
+    def test_symptom_only_bug_report_is_fix_intent(self) -> None:
+        self.assertTrue(
+            user_fix_intent("The counter doesn't reset when I click reset.")
+        )
+
+    def test_review_probe_symptom_reports(self) -> None:
+        self.assertTrue(
+            user_fix_intent(
+                "When I submit the form the page reloads and the data is lost"
+            )
+        )
+        self.assertTrue(
+            user_fix_intent("users say the dropdown menu closes immediately on mobile")
+        )
+        self.assertTrue(
+            user_fix_intent(
+                "Why does the total in the cart show NaN after removing an item? Please fix it."
+            )
+        )
+
     def test_bulgarian_visual_qa(self) -> None:
         self.assertTrue(user_visual_qa_intent("провери контраста на .card"))
 

@@ -265,6 +265,24 @@ def user_fix_intent(user_text: str) -> bool:
         return False
     if _I18N_FIX.search(user_text):
         return True
+    if _WEB_BROKEN_CUE.search(user_text) or _FUNCTIONAL_WEB_BREAK.search(user_text):
+        return True
+    if re.search(
+        r"(?iu)\b(?:doesn'?t|don'?t|won'?t|does\s+not|isn'?t|aren'?t)\s+\w+",
+        user_text,
+    ) and re.search(r"(?iu)\bwhen\b", user_text):
+        return True
+    if re.search(
+        r"(?iu)\b(?:reloads?|refresh(?:es)?)\b.*\b(?:data|lost|form|submitted)\b",
+        user_text,
+    ) or re.search(r"(?iu)\b(?:data|submitted)\b.*\b(?:lost|disappear)", user_text):
+        return True
+    if re.search(r"(?iu)\b(?:closes?\s+immediately|right\s+away)\b", user_text):
+        return True
+    if re.search(r"(?iu)\busers\s+say\b", user_text):
+        return True
+    if re.search(r"(?iu)\bshows?\s+nan\b|\bnan\b.*\b(?:total|cart|price)\b", user_text):
+        return True
     if paths_in_message(user_text) and re.search(
         r"(?i)(error|exception|fail|broken|invalid|syntax|\d{3,4})",
         user_text,
@@ -706,13 +724,12 @@ def turn_ui_feature_suffix(user_text: str, workspace: Path | None = None) -> str
     return (
         "\n\n---\n"
         "[mAgent UI feature] Wire interactive behavior in markup + CSS + JS.\n"
-        "Workflow: read_file index.html around the target component (line_numbers) → "
-        "apply_patch or edit_file → read_file styles.css near the matching rule "
-        "(e.g. `.sidebar`, not `:root` at line 1) → patch → read_file scripts.js → "
-        "add listener → validate_syntax on touched files once → reply done.\n"
-        "• Prefer apply_patch for 8–25 line hunks when edit_file repeats or stalls.\n"
-        "• Re-use existing CSS variables (e.g. `--sidebar-width`) and toggle a class on "
-        "`.sidebar` / `body`; sync `.main-content` margin.\n"
+        "Workflow: read_file the entry page around the target (line_numbers) → "
+        "apply_patch or edit_file → read_file the stylesheet rule for that selector "
+        "(not only :root) → read_file the script that attaches listeners → "
+        "validate_syntax on touched files → run_tests/run_check if available.\n"
+        "• Prefer apply_patch for medium hunks when edit_file repeats or stalls.\n"
+        "• Re-use existing CSS variables and toggle classes on containers the markup already uses.\n"
         "• Do not change theme-toggle logic, contrast, or run_web_smoke unless asked."
     )
 
@@ -723,14 +740,10 @@ def turn_layout_edit_suffix(user_text: str, workspace: Path | None = None) -> st
     return (
         "\n\n---\n"
         "[mAgent layout edit] Header/footer/alignment only — finish in a few tool steps.\n"
-        "Workflow: read_file index.html + styles.css (line_numbers) → edit_file/apply_patch "
-        "(small CSS/markup hunks) → validate_syntax on touched paths once → reply done.\n"
-        "• Prefer flexbox: main column `display:flex; flex-direction:column; min-height:100vh`, "
-        "footer inside the main column with `margin-top:auto` (not overlapping a fixed sidebar).\n"
-        "• Do NOT use `position:fixed; left:0; right:0` for a page footer when a fixed sidebar "
-        "exists — keep the footer in the main markup or offset it by the sidebar width.\n"
-        "• Header row: one flex line with `align-items:center` and gap; title, nav, and "
-        "`.header-actions` together.\n"
+        "Workflow: read_file entry HTML + linked CSS (line_numbers) → edit_file/apply_patch "
+        "(small hunks) → validate_syntax on touched paths once → reply done.\n"
+        "• Prefer flexbox for column layout; keep footers in the main content column unless "
+        "the page already uses a fixed nav pattern.\n"
         "• Do not change theme-toggle JS, run_web_smoke, contrast, or unrelated components."
     )
 

@@ -31,12 +31,28 @@ LLAMA_SERVER_EXE = os.environ.get("MAGENT_LLAMA_SERVER", "").strip().strip('"')
 LLAMA_MODEL_PATH = os.environ.get("MAGENT_LLAMA_MODEL", "").strip().strip('"')
 # MAGENT_POWER_PROFILE=1 → larger context + step budget when env vars are unset (32 GB RAM class).
 _POWER_PROFILE = os.environ.get("MAGENT_POWER_PROFILE", "").lower() in ("1", "true", "yes", "high", "max")
-_DEFAULT_LLAMA_CTX = "32768" if _POWER_PROFILE else "24576"
+_LOW_MEMORY_PROFILE = os.environ.get("MAGENT_LOW_MEMORY", "").lower() in (
+    "1",
+    "true",
+    "yes",
+    "low",
+)
+if _POWER_PROFILE:
+    _DEFAULT_LLAMA_CTX = "65536"
+elif _LOW_MEMORY_PROFILE:
+    _DEFAULT_LLAMA_CTX = "24576"
+else:
+    _DEFAULT_LLAMA_CTX = "49152"
+_DEFAULT_LLAMA_SAMPLING = (
+    f"--top-p {os.environ.get('MAGENT_LLM_TOP_P', '0.8')} "
+    f"--top-k {os.environ.get('MAGENT_LLM_TOP_K', '20')} "
+    f"--repeat-penalty {os.environ.get('MAGENT_LLM_REPEAT_PENALTY', '1.05')}"
+)
 LLAMA_SERVER_ARGS = os.environ.get(
     "MAGENT_LLAMA_ARGS",
     # --load-mode none: with mmap + CPU-offloaded experts the weights end up in RAM twice.
     f"--jinja --load-mode none -c {_DEFAULT_LLAMA_CTX} -ngl 99 --n-cpu-moe 48 "
-    "--top-p 0.8 --top-k 20 --repeat-penalty 1.05",
+    f"-fa on -ctk q8_0 -ctv q8_0 {_DEFAULT_LLAMA_SAMPLING}",
 )
 LLAMA_START_TIMEOUT_SEC = int(os.environ.get("MAGENT_LLAMA_START_TIMEOUT_SEC", "300"))
 LLAMA_SERVER_ENABLED = bool(LLAMA_SERVER_EXE and LLAMA_MODEL_PATH)
@@ -245,7 +261,18 @@ TOOL_READ_FILE_MAX_CHARS = int(os.environ.get("MAGENT_READ_FILE_MAX_CHARS", "120
 # Keep newest N backup timestamp folders per workspace; older dirs are pruned on write.
 BACKUP_RETENTION_DIRS = int(os.environ.get("MAGENT_BACKUP_RETENTION", "120"))
 LLM_MAX_TOKENS = int(os.environ.get("MAGENT_LLM_MAX_TOKENS", "8192"))
-LLM_TEMPERATURE = 0.3
+LLM_TEMPERATURE = float(os.environ.get("MAGENT_LLM_TEMPERATURE", "0.3"))
+LLM_TOP_P: float | None = (
+    float(os.environ["MAGENT_LLM_TOP_P"]) if os.environ.get("MAGENT_LLM_TOP_P") else None
+)
+LLM_TOP_K: int | None = (
+    int(os.environ["MAGENT_LLM_TOP_K"]) if os.environ.get("MAGENT_LLM_TOP_K") else None
+)
+LLM_REPEAT_PENALTY: float | None = (
+    float(os.environ["MAGENT_LLM_REPEAT_PENALTY"])
+    if os.environ.get("MAGENT_LLM_REPEAT_PENALTY")
+    else None
+)
 # Transient HTTP retries for chat.completions (connection reset, timeouts, 5xx).
 LLM_HTTP_RETRY_COUNT = int(os.environ.get("MAGENT_LLM_HTTP_RETRIES", "3"))
 LLM_HTTP_RETRY_BASE_SEC = float(os.environ.get("MAGENT_LLM_HTTP_RETRY_BASE_SEC", "1.5"))
@@ -281,7 +308,7 @@ TOOL_SCHEMA_COMPACT = os.environ.get("MAGENT_TOOL_SCHEMA_COMPACT", "1").lower() 
 )
 TOOL_SCHEMA_MAX_DESC = int(os.environ.get("MAGENT_TOOL_SCHEMA_MAX_DESC", "120"))
 # Warn in doctor/log when estimated tool-schema tokens exceed this (rough chars/4).
-TOOL_SCHEMA_TOKEN_BUDGET_WARN = int(os.environ.get("MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN", "2900"))
+TOOL_SCHEMA_TOKEN_BUDGET_WARN = int(os.environ.get("MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN", "3050"))
 # Auto-apply edit when one block scores >= 0.9 (guarded for Python/YAML).
 EDIT_FUZZY_AUTO = os.environ.get("MAGENT_EDIT_FUZZY_AUTO", "0").lower() not in (
     "0",
@@ -485,6 +512,16 @@ GATE_BASELINE_ENABLED = os.environ.get("MAGENT_GATE_BASELINE", "1").lower() not 
     "false",
     "no",
 )
+# Run project tests at ACT turn start; block done if a passing test regressed (by test id).
+TEST_REGRESSION_GATE_ENABLED = os.environ.get("MAGENT_TEST_REGRESSION_GATE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+TEST_REGRESSION_TIMEOUT_SEC = int(os.environ.get("MAGENT_TEST_REGRESSION_TIMEOUT", "180"))
+TEST_REGRESSION_GATE_MAX_RETRIES = int(
+    os.environ.get("MAGENT_TEST_REGRESSION_GATE_MAX_RETRIES", "2")
+)
 # Pin latest read_file/read_block per path during context trim (edit reliability).
 CONTEXT_PIN_READS_ENABLED = os.environ.get("MAGENT_CONTEXT_PIN_READS", "1").lower() not in (
     "0",
@@ -602,9 +639,38 @@ SYSTEM_PROMPT_WEB_INLINE = os.environ.get("MAGENT_SYSTEM_PROMPT_WEB_INLINE", "0"
     "yes",
 )
 MAX_HARNESS_EDIT_ITERATIONS = int(
-    os.environ.get("MAGENT_MAX_HARNESS_EDIT_ITERATIONS", str(MAX_WEB_REPAIR_ITERATIONS))
+    os.environ.get("MAGENT_MAX_HARNESS_EDIT_ITERATIONS", str(MAX_AGENT_ITERATIONS))
 )
 HARNESS_EDIT_STEPS_PER_ISSUE = int(os.environ.get("MAGENT_HARNESS_EDIT_STEPS_PER_ISSUE", "6"))
+HARNESS_PROGRESS_STEP_BONUS = int(os.environ.get("MAGENT_HARNESS_PROGRESS_STEP_BONUS", "10"))
+# Slim default tool surface (~15 tools); set MAGENT_TOOL_TIER=full to disable filtering.
+TOOL_TIER = os.environ.get("MAGENT_TOOL_TIER", "").strip()
+LEGACY_PATCH_TOOLS = os.environ.get("MAGENT_LEGACY_PATCH_TOOLS", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+TOOL_SKILLS_ENABLED = os.environ.get("MAGENT_TOOL_SKILLS", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+TOOL_BACKUPS_ENABLED = os.environ.get("MAGENT_TOOL_BACKUPS", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+TOOL_REPO_MAP_ENABLED = os.environ.get("MAGENT_TOOL_REPO_MAP", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
+ACT_REPORT_GATE_ENABLED = os.environ.get("MAGENT_ACT_REPORT_GATE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+ACT_REPORT_GATE_MAX_RETRIES = int(os.environ.get("MAGENT_ACT_REPORT_GATE_MAX_RETRIES", "1"))
 HARNESS_QUIET_NUDGES = os.environ.get("MAGENT_HARNESS_QUIET_NUDGES", "1").lower() not in (
     "0",
     "false",
@@ -625,7 +691,7 @@ SYNTAX_STEP_BONUS_ITERATIONS = int(
     os.environ.get("MAGENT_SYNTAX_STEP_BONUS_ITERATIONS", "12")
 )
 # Finish the turn when the model says done but keeps calling run_web_smoke / validate_syntax.
-VERIFY_DONE_SHORT_CIRCUIT = os.environ.get("MAGENT_VERIFY_DONE_SHORT_CIRCUIT", "1").lower() in (
+VERIFY_DONE_SHORT_CIRCUIT = os.environ.get("MAGENT_VERIFY_DONE_SHORT_CIRCUIT", "0").lower() in (
     "1",
     "true",
     "yes",

@@ -41,6 +41,7 @@ class TurnTrustReport:
     web_smoke: str = _GATE_SKIPPED
     runtime_verify: str = _GATE_SKIPPED
     verify: str = _GATE_SKIPPED
+    project_tests: str = _GATE_SKIPPED
 
     def as_completion_lines(self) -> list[str]:
         return [
@@ -50,6 +51,7 @@ class TurnTrustReport:
             f"Web smoke: {self.web_smoke}",
             f"Runtime verify: {self.runtime_verify}",
             f"Verify hooks: {self.verify}",
+            f"Project tests: {self.project_tests}",
         ]
 
 

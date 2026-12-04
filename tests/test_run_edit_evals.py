@@ -13,12 +13,23 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_edit_repair_fixtures_listed():
-    names = [p.name for p in list_fixtures()]
-    assert "missing_brace_js" in names
-    assert "wrong_id_html_js" in names
-    assert "unclosed_html_tag" in names
-    assert "js_delegate_data_index" in names
-    assert "css_wrong_rule_target" in names
+    names = {p.name for p in list_fixtures()}
+    expected = {
+        "python_off_by_one_loop",
+        "python_keyerror_empty_cart",
+        "python_mutable_default_arg",
+        "python_rename_missed_caller",
+        "node_missing_await",
+        "node_wrong_this_binding",
+        "node_util_breaks_caller",
+        "ts_interface_field_rename",
+        "ts_missing_null_check",
+        "web_shared_css_class",
+        "web_event_delegation",
+        "web_form_submit_reload",
+    }
+    assert expected <= names
+    assert len(names) == 12
 
 
 def test_plumbing_all_fixtures():

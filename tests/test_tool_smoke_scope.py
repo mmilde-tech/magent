@@ -22,10 +22,20 @@ class ToolSmokeScopeTests(unittest.TestCase):
         self.assertIn("edit_file", names)
 
     def test_edit_tools_keep_smoke_when_requested(self) -> None:
-        names = {
-            s["function"]["name"]
-            for s in openai_tool_schemas(ask_only=False, include_web_smoke=True)
-        }
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text("<html></html>", encoding="utf-8")
+            names = {
+                s["function"]["name"]
+                for s in openai_tool_schemas(
+                    ask_only=False,
+                    include_web_smoke=True,
+                    workspace=ws,
+                )
+            }
         self.assertIn("run_web_smoke", names)
 
     def test_scoped_turn_skips_web_smoke_gate(self) -> None:

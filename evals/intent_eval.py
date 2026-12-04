@@ -80,5 +80,6 @@ def _run_intent_fixture_on_workspace(
         state,
         ask_mode=ask_mode,
         file_scope_summary=str(ctx.get("file_scope_summary") or ""),
+        workspace=ws.resolve(),
     )
     return eval_expectation_errors(report, fixture.get("expect") or {})

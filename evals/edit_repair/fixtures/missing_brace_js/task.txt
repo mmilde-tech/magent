@@ -1,1 +1,0 @@
-Fix the JavaScript syntax error in app.js so the page runs. Do not change unrelated behavior.

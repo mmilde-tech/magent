@@ -1,5 +1,6 @@
 {
   "id": "smoke_fixup",
+  "workspace": "static_web",
   "prompt": "/smokefix contrast on footer links",
   "expect": {
     "primary_mode": "smoke_fixup",

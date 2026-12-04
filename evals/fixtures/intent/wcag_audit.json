@@ -1,5 +1,6 @@
 {
   "id": "wcag_audit",
+  "workspace": "static_web",
   "prompt": "run wcag accessibility audit on the login form",
   "expect": {
     "primary_mode": "default",

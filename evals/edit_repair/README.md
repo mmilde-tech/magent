@@ -4,7 +4,15 @@ Works for **any workspace** via `run_edit_evals`, `/edit-evals`, or plain langua
 
 Project fixtures: `evals/edit_repair/fixtures/` or `.local-agent/edit_repair/fixtures/`.
 
-Bundled examples under `fixtures/<name>/`:
+Bundled **12** bug-fix tasks (4 Python, 3 Node, 2 TypeScript, 3 web) under `fixtures/<name>/`. Record live scores with:
+
+```bash
+python scripts/run_edit_evals.py --live --runs 3 --write-baseline
+```
+
+That writes `baselines/live_scores.json` (commit this JSON only; not `live_run_*.txt`).
+
+Each fixture:
 
 - `project/` — broken workspace copied to a temp dir for live runs
 - `task.txt` — user prompt

@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from core.vision import attachments_dir
 from core.image_ref_paths import extract_image_path_strings, resolve_user_image_paths
 
 
@@ -44,7 +45,11 @@ class ImageRefPathsTests(unittest.TestCase):
             self.assertEqual(len(paths), 1)
             self.assertTrue(paths[0].is_file())
             self.assertEqual(paths[0].parent.name, "attachments")
-            self.assertTrue(str(paths[0]).startswith(str(workspace)))
+            att = attachments_dir(workspace).resolve()
+            imported = paths[0].resolve()
+            self.assertTrue(imported.is_file())
+            self.assertEqual(imported.parent, att)
+            self.assertTrue(str(imported).startswith(str(workspace.resolve())))
 
     def test_screenshot_marker_uses_attachment_not_workspace_root(self) -> None:
         with tempfile.TemporaryDirectory() as ws:

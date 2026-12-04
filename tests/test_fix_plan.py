@@ -79,6 +79,54 @@ class FixPlanTests(unittest.TestCase):
         )
         self.assertEqual(state.issues[0].status, "done")
 
+    def test_syntax_alone_does_not_close_issues(self) -> None:
+        state = FixPlanState(
+            issues=[
+                FixIssue(id="1", file="b.js", symbol_or_lines="", problem="x", fix="y"),
+            ]
+        )
+        resolve_open_issues_on_turn_success(
+            state,
+            syntax_gate="passed",
+            runtime_verify="skipped",
+            touched_paths={"b.js"},
+            project_tests="skipped",
+        )
+        self.assertEqual(state.issues[0].status, "open")
+
+    def test_issue_without_file_never_auto_closed(self) -> None:
+        state = FixPlanState(
+            issues=[
+                FixIssue(id="1", file="", symbol_or_lines="", problem="x", fix="y"),
+            ]
+        )
+        resolve_open_issues_on_turn_success(
+            state,
+            syntax_gate="passed",
+            runtime_verify="passed",
+            touched_paths={"b.js"},
+            project_tests="passed",
+        )
+        self.assertEqual(state.issues[0].status, "open")
+
+    def test_parse_root_cause_and_refs(self) -> None:
+        plan, err = parse_report_issues(
+            [
+                {
+                    "id": "1",
+                    "file": "a.js",
+                    "problem": "p",
+                    "fix": "f",
+                    "root_cause": "missing await",
+                    "references_checked": ["b.js", "c.js"],
+                }
+            ]
+        )
+        self.assertIsNone(err)
+        assert plan is not None
+        self.assertEqual(plan.issues[0].root_cause, "missing await")
+        self.assertEqual(plan.issues[0].references_checked, ["b.js", "c.js"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,7 +13,7 @@ from core import intent_signals
 from core.project_profile import delivery_requires_index_html
 from tools.verification import syntax_check_path
 
-_WEB_SURFACE_SUFFIX = frozenset({".html", ".htm", ".css", ".scss"})
+_WEB_SURFACE_SUFFIX = frozenset({".html", ".htm", ".css", ".scss", ".js", ".mjs", ".cjs"})
 
 _PATH_RE = re.compile(
     r"(?:^|[\s`\"'(\[])"

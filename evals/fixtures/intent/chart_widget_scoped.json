@@ -4,7 +4,7 @@
   "workspace": "static_web",
   "expect": {
     "primary_mode": "web_repair",
-    "include_web_smoke_tools": false,
+    "include_web_smoke_tools": true,
     "flags": {
       "web_repair_turn": true
     }

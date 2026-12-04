@@ -23,21 +23,9 @@ Status: **P0–P1 + items 9–10 implemented** (tool schema compaction, eval plu
 
 ---
 
-### 4. Gate baseline treats moved line numbers as new failures
+### 4. Gate baseline treats moved line numbers as new failures — **DONE** ✓
 
-**Symptom:** Pre-existing syntax error on line 4 → after edit, same error on line 6 → baseline calls it “new” and nudges the model.
-
-**Root cause:** `turn_baseline.py` compares error strings literally (`before_errs` set). Validators embed line numbers in messages.
-
-**Plan:**
-
-1. Add `normalize_syntax_error_message(msg: str) -> str` — strip `line N`, `Ln N`, `:N:` patterns, collapse whitespace (per language family if needed).
-2. Use normalized keys in `filter_syntax_gate_with_baseline` and `split_syntax_failures`.
-3. Optional: store stable `error_code` from validators where available.
-4. Tests: baseline `{line 4: unexpected token}` vs `{line 6: unexpected token}` → pre-existing, not blocking.
-5. Flag: keep `MAGENT_GATE_BASELINE=1`; no new flag unless bisect needed.
-
-**Files:** `core/turn_baseline.py`, `tools/verification.py` (if centralizing), `tests/test_turn_baseline.py` (new or extend).
+**Implementation:** `core/syntax_error_norm.py` + normalized keys in gate baseline / syntax split. Tests in `tests/test_turn_baseline.py`.
 
 ---
 

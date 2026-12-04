@@ -327,6 +327,14 @@ class TextualAgentUI:
     def step_timeline_event(self, event: str, label: str) -> None:
         self._call_ui(self.app.append_step_timeline, event, label)
 
+    def fix_plan_update(self, state: object | None) -> None:
+        from core.fix_plan import fix_plan_sidebar_markup
+
+        self._call_ui(
+            self.app.update_fix_plan_sidebar,
+            fix_plan_sidebar_markup(state),  # type: ignore[arg-type]
+        )
+
     def _activity_line(self, message: str) -> None:
         self._enter_log_section("activity")
         ts = datetime.now().strftime("%H:%M:%S")

@@ -176,6 +176,14 @@ class AgentUI:
         ts = datetime.now().strftime("%H:%M:%S")
         self.status(f"{ts} │ {label}")
 
+    def fix_plan_update(self, state: object | None) -> None:
+        from core.fix_plan import FixPlanState, fix_plan_sidebar_markup
+
+        if not isinstance(state, FixPlanState) or not state.issues:
+            return
+        for line in state.sidebar_lines():
+            self.status(f"Fix plan · {line}")
+
     def verify_gate_summary(self, report) -> None:
         if not hasattr(report, "activity_lines"):
             return
@@ -424,7 +432,7 @@ class AgentUI:
 | `/attach <path>` | Image with next message (vision bridge) |
 | `/attach clipboard` | Windows screenshot from clipboard |
 | `/attach clear` | Drop pending images |
-| *(in task text)* | `"C:\path\file.png" describe the image` — quoted path + intent (see QUICKSTART) |
+| *(in task text)* | `"C:\\path\\file.png" describe the image` — quoted path + intent (see QUICKSTART) |
 | `/workspace [path]` | Show or change workspace |
 | `/permissions` | Cycle read-only → edit → full (shell needs **full**) |
 | `/clear` | Clear conversation |

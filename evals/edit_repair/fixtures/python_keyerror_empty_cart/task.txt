@@ -1,0 +1,1 @@
+src/cart.py raises KeyError when the cart is empty — removing the last item should not crash.

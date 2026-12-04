@@ -28,7 +28,9 @@ class UiFeatureIntentTests(unittest.TestCase):
                 config.HARNESS_SIMPLE_MODES = prev
             self.assertEqual(report.primary_mode, "ui_feature")
             self.assertEqual(report.max_iterations, 18)
-            self.assertIn("scripts.js", turn_ui_feature_suffix(msg, ws))
+            suffix = turn_ui_feature_suffix(msg, ws)
+            self.assertIn("stylesheet", suffix)
+            self.assertNotIn("styles.css", suffix)
 
 
 if __name__ == "__main__":

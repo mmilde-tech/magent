@@ -2,10 +2,10 @@
   "id": "pure_qa",
   "prompt": "what is WCAG contrast for body text?",
   "expect": {
-    "primary_mode": "read_only",
+    "primary_mode": "default",
     "smoke_driven_fixes": true,
     "flags": {
-      "read_only_turn": true,
+      "read_only_turn": false,
       "contrast_edit_turn": false
     }
   }

@@ -1,42 +1,22 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
-
-"""Run project tests safely (pytest / unittest discovery only)."""
+"""Run project tests using the project's native runner and interpreter."""
 
 from __future__ import annotations
 
-import subprocess
-import sys
 from pathlib import Path
 
 from config import PermissionMode
+from core.project_test_runner import detect_test_runner, outcome_to_tool_dict, run_detected_tests
 from security.permissions import can_write
 from security.workspace_guard import resolve_in_workspace
-
-MAX_TEST_OUTPUT = 24_000
-DEFAULT_TIMEOUT = 180
-
-
-def _has_pytest_project(workspace: Path) -> bool:
-    if (workspace / "pytest.ini").is_file():
-        return True
-    if (workspace / "pyproject.toml").is_file():
-        try:
-            text = (workspace / "pyproject.toml").read_text(encoding="utf-8")
-        except OSError:
-            text = ""
-        if "[tool.pytest" in text:
-            return True
-    return (workspace / "tests").is_dir() or (workspace / "test").is_dir()
 
 
 def tool_run_tests(
     workspace: Path,
     path: str = ".",
     permission: PermissionMode = PermissionMode.EDIT,
-    timeout_sec: int = DEFAULT_TIMEOUT,
+    timeout_sec: int = 180,
+    filter: str | None = None,
 ) -> dict:
     if not can_write(permission):
         return {
@@ -47,41 +27,21 @@ def tool_run_tests(
         root = resolve_in_workspace(workspace, path)
     except PermissionError as e:
         return {"success": False, "error": str(e)}
-    if not root.is_dir():
-        return {"success": False, "error": "path must be a directory under the workspace."}
-    timeout = max(30, min(int(timeout_sec), 600))
-    rel = str(root.relative_to(workspace.resolve())).replace("\\", "/")
-    if _has_pytest_project(workspace):
-        cmd = [sys.executable, "-m", "pytest", rel, "-q", "--tb=short", "-x"]
-        runner = "pytest"
-    else:
-        cmd = [sys.executable, "-m", "unittest", "discover", "-s", rel, "-p", "test_*.py", "-q"]
-        runner = "unittest"
-    try:
-        completed = subprocess.run(
-            cmd,
-            cwd=workspace,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-        )
-    except subprocess.TimeoutExpired:
+    if path.strip() and path.strip() != "." and not root.is_dir() and not root.is_file():
+        return {"success": False, "error": "path must exist under the workspace."}
+    if detect_test_runner(workspace) is None:
         return {
             "success": False,
-            "error": f"Tests timed out after {timeout}s",
-            "runner": runner,
+            "skipped": True,
+            "error": "No test runner detected (pytest, npm test, go test, or cargo test).",
         }
-    stdout = (completed.stdout or "")[:MAX_TEST_OUTPUT]
-    stderr = (completed.stderr or "")[:MAX_TEST_OUTPUT]
-    ok = completed.returncode == 0
-    return {
-        "success": ok,
-        "runner": runner,
-        "command": " ".join(cmd),
-        "exit_code": completed.returncode,
-        "stdout": stdout,
-        "stderr": stderr,
-        "error": None if ok else f"Tests failed (exit {completed.returncode}).",
-    }
+    rel = str(root.relative_to(workspace.resolve())).replace("\\", "/")
+    if root.is_file():
+        rel = str(root.relative_to(workspace.resolve())).replace("\\", "/")
+    out = run_detected_tests(
+        workspace,
+        path=rel if path.strip() and path.strip() != "." else ".",
+        test_filter=filter,
+        timeout_sec=timeout_sec,
+    )
+    return outcome_to_tool_dict(out)

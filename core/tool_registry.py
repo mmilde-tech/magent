@@ -38,6 +38,8 @@ class ToolContext:
     fix_plan: Any = None
     turn_baseline: Any = None
     js_probe_count: int = 0
+    tests_passed_this_turn: bool = False
+    run_check_passed_this_turn: bool = False
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -46,6 +48,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "project_tree",
         "read_file",
         "search_in_files",
+        "find_references",
         "verify_file",
         "validate_syntax",
         "run_web_smoke",
@@ -85,6 +88,7 @@ def openai_tool_schemas(
     ask_only: bool = False,
     include_web_smoke: bool = True,
     workspace: Path | None = None,
+    permission: PermissionMode | None = None,
 ) -> list[dict]:
     global _ALL_TOOL_SCHEMAS
     if _ALL_TOOL_SCHEMAS is None:
@@ -115,6 +119,16 @@ def openai_tool_schemas(
     )
 
     base = filter_schemas_for_workspace(base, workspace)
+    from core.tool_tiers import filter_schemas_by_tier
+
+    perm = permission if permission is not None else PermissionMode.EDIT
+    base = filter_schemas_by_tier(
+        base,
+        workspace=workspace,
+        ask_only=ask_only,
+        include_web_smoke=include_web_smoke,
+        permission=perm,
+    )
     return compact_tool_schemas(base)
 
 
@@ -243,6 +257,11 @@ def _build_tool_schemas() -> list[dict]:
                                     "symbol_or_lines": {"type": "string"},
                                     "problem": {"type": "string"},
                                     "fix": {"type": "string"},
+                                    "root_cause": {"type": "string"},
+                                    "references_checked": {
+                                        "type": "array",
+                                        "items": {"type": "string"},
+                                    },
                                 },
                                 "required": ["id", "problem", "fix"],
                             },
@@ -410,6 +429,22 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "find_references",
+                "description": "Symbol/usages lookup (code, CSS class, HTML id); grouped file:line hits.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "symbol": {"type": "string"},
+                        "path": {"type": "string", "default": "."},
+                        "max_matches": {"type": "integer", "default": 60},
+                    },
+                    "required": ["symbol"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "replace_lines",
                 "description": (
                     "Replace an inclusive 1-based line range with new content. "
@@ -468,17 +503,37 @@ def _build_tool_schemas() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "run_tests",
-                "description": (
-                    "Run pytest (or unittest discover) under the workspace. "
-                    "Use after edits to confirm tests pass; path defaults to project root."
-                ),
+                "description": "Project test suite (pytest/npm/go/cargo) via project venv, not mAgent Python.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "path": {"type": "string", "default": "."},
+                        "filter": {
+                            "type": "string",
+                            "description": "Pytest file path or -k expression to run a subset",
+                        },
                         "timeout_sec": {"type": "integer", "default": 180},
                     },
                     "required": [],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_check",
+                "description": "EDIT-only: project_tests, tsc, python_file, node_file, or eslint.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "kind": {
+                            "type": "string",
+                            "description": "project_tests|tsc|python_file|node_file|eslint",
+                        },
+                        "path": {"type": "string", "default": ""},
+                        "timeout_sec": {"type": "integer", "default": 180},
+                    },
+                    "required": ["kind"],
                 },
             },
         },
@@ -1104,6 +1159,16 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 regex=bool(args.get("regex", False)),
                 ignore_case=bool(args.get("ignore_case", False)),
             )
+        if name == "find_references":
+            from tools.find_references import tool_find_references
+
+            return tool_find_references(
+                ws,
+                args.get("symbol", ""),
+                args.get("path", "."),
+                permission=perm,
+                max_matches=int(args.get("max_matches", 60)),
+            )
         if name == "replace_lines":
             result = _record_budget_on_ok(
                 fs_tools.tool_replace_lines(
@@ -1141,12 +1206,29 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "run_tests":
             from tools.run_tests import tool_run_tests
 
-            return tool_run_tests(
+            result = tool_run_tests(
                 ws,
                 args.get("path", "."),
                 perm,
                 timeout_sec=int(args.get("timeout_sec", 180)),
+                filter=args.get("filter"),
             )
+            if result.get("success"):
+                ctx.tests_passed_this_turn = True
+            return result
+        if name == "run_check":
+            from tools.run_check import tool_run_check
+
+            result = tool_run_check(
+                ws,
+                str(args.get("kind", "")),
+                path=str(args.get("path", "")),
+                permission=perm,
+                timeout_sec=int(args.get("timeout_sec", 180)),
+            )
+            if result.get("success"):
+                ctx.run_check_passed_this_turn = True
+            return result
         if name == "verify_file":
             return verify_tools.tool_verify_file(ws, args["path"])
         if name == "validate_syntax":

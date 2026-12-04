@@ -1,0 +1,1 @@
+Checkout screen shows ImportError — pricing.py was refactored but something still imports the old symbol name.

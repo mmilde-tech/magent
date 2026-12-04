@@ -1,5 +1,6 @@
 {
   "id": "browser_check",
+  "workspace": "static_web",
   "prompt": "browser check after you fix the nav underline",
   "expect": {
     "primary_mode": "default",

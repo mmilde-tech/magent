@@ -117,6 +117,16 @@ class VerifyGateCounters:
     retries: int = 0
 
 
+@dataclass
+class TestRegressionGateCounters:
+    retries: int = 0
+
+
+@dataclass
+class ActReportGateCounters:
+    retries: int = 0
+
+
 def run_syntax_gate(
     *,
     workspace: Path,
@@ -161,8 +171,8 @@ def run_syntax_gate(
         return GateStepResult(
             "retry",
             nudge=syntax_gate_nudge_message(gate_report),
-            status_line="Syntax gate blocked completion — asking model to fix errors…",
-            activity_line=f"Syntax gate retry {counters.retries}/{config.SYNTAX_GATE_MAX_RETRIES}",
+            status_line="Edited files still have syntax errors — fixing those before done.",
+            activity_line=f"Syntax retry {counters.retries}/{config.SYNTAX_GATE_MAX_RETRIES}",
         )
     return GateStepResult(
         "fail",
@@ -194,7 +204,7 @@ def run_typecheck_gate(
             return GateStepResult(
                 "retry",
                 nudge=tc_report.nudge_message(),
-                status_line="Typecheck gate blocked completion — fix TypeScript errors…",
+                status_line="TypeScript check failed on this project — fix errors before done.",
                 activity_line=(
                     f"Typecheck retry {counters.retries}/{config.TYPECHECK_GATE_MAX_RETRIES}"
                 ),
@@ -237,7 +247,7 @@ def run_read_before_edit_gate(
         return GateStepResult(
             "retry",
             nudge=read_before_edit_nudge(rb_issues),
-            status_line="Read-before-edit gate — read_file then edit again…",
+            status_line="Read each file with read_file before editing it again.",
         )
     return GateStepResult(
         "fail",
@@ -278,7 +288,7 @@ def run_delivery_gate(
         return GateStepResult(
             "retry",
             nudge=delivery_gate_nudge(delivery_issues),
-            status_line="Delivery gate: live page file does not match the task — continuing…",
+            status_line="The page on disk does not match what you described — adjusting…",
             activity_line=f"Delivery gate retry {counters.retries}/{MAX_WORK_CLAIM_RETRIES}",
         )
     return GateStepResult(
@@ -311,7 +321,7 @@ def run_work_claim_gate(
         return GateStepResult(
             "retry",
             nudge=work_claim_nudge(user_text=user_text, failed_edits=failed_edits),
-            status_line="Work-claim gate: chat described a fix but disk was not updated — continuing…",
+            status_line="You described a fix but no file changed — use edit_file or write_file.",
             activity_line=f"Work-claim retry {counters.retries}/{MAX_WORK_CLAIM_RETRIES}",
         )
     return GateStepResult(
@@ -348,7 +358,7 @@ def run_target_file_gate(
         return GateStepResult(
             "retry",
             nudge=target_file_nudge(target_failures),
-            status_line="Target-file gate: named files still invalid on disk — continuing…",
+            status_line="Files you named still fail checks — fix them before done.",
             activity_line=f"Target-file gate retry {counters.retries}/{MAX_WORK_CLAIM_RETRIES}",
         )
     return GateStepResult(
@@ -685,6 +695,89 @@ def run_verify_gate(
     elif not verify_report.passed:
         turn_trust.verify = "failed"
     return GateStepResult("proceed")
+
+
+def run_test_regression_gate(
+    *,
+    workspace: Path,
+    touched_paths: set[str],
+    baseline: object | None,
+    counters: TestRegressionGateCounters,
+    ui: AgentUI,
+    turn_trust: TurnTrustReport | None = None,
+) -> GateStepResult:
+    if not config.TEST_REGRESSION_GATE_ENABLED or not touched_paths:
+        return GateStepResult("proceed")
+    from core.project_test_runner import run_detected_tests
+    from core.test_regression_gate import (
+        ProjectTestBaseline,
+        find_regressed_test_ids,
+        regression_gate_user_message,
+    )
+
+    if not isinstance(baseline, ProjectTestBaseline) or not baseline.ran:
+        return GateStepResult("proceed")
+    after = run_detected_tests(
+        workspace,
+        timeout_sec=config.TEST_REGRESSION_TIMEOUT_SEC,
+    )
+    regressed = find_regressed_test_ids(baseline, after)
+    if not regressed:
+        ui.activity_note("Project tests: no regressions since turn start.")
+        if turn_trust is not None:
+            turn_trust.project_tests = "passed"
+        return GateStepResult("proceed")
+    plain = (
+        f"{len(regressed)} test(s) that passed before now fail: "
+        + ", ".join(regressed[:8])
+    )
+    ui.activity_note(plain)
+    if counters.retries < config.TEST_REGRESSION_GATE_MAX_RETRIES:
+        counters.retries += 1
+        return GateStepResult(
+            "retry",
+            nudge=regression_gate_user_message(regressed, after),
+            status_line=plain,
+            activity_line=(
+                f"Test regression retry {counters.retries}/"
+                f"{config.TEST_REGRESSION_GATE_MAX_RETRIES}"
+            ),
+        )
+    return GateStepResult(
+        "fail",
+        error=plain + ". Fix regressions before finishing.",
+    )
+
+
+def run_act_report_gate(
+    *,
+    missing_sections: list[str],
+    counters: ActReportGateCounters,
+    ui: AgentUI,
+) -> GateStepResult:
+    if not missing_sections:
+        return GateStepResult("proceed")
+    from core.act_report_gate import act_report_nudge
+
+    plain = (
+        "Final reply needs Root cause · What changed · How verified · Not verified."
+    )
+    ui.activity_note(plain)
+    if counters.retries < config.ACT_REPORT_GATE_MAX_RETRIES:
+        counters.retries += 1
+        return GateStepResult(
+            "retry",
+            nudge=act_report_nudge(missing_sections),
+            status_line=plain,
+            activity_line=(
+                f"Reply template retry {counters.retries}/"
+                f"{config.ACT_REPORT_GATE_MAX_RETRIES}"
+            ),
+        )
+    return GateStepResult(
+        "fail",
+        error=plain,
+    )
 
 
 def emit_gate_retry(

@@ -256,11 +256,14 @@ def setup_turn(
         modes,
         ask_mode=ask_mode,
         file_scope_summary=edit_file_scope.summary if edit_file_scope.active else "",
+        workspace=workspace,
     )
     user_content = build_user_message_content(
         user_text, image_paths, modes, edit_file_scope, workspace, ask_mode=ask_mode
     )
-    smoke_tools = include_web_smoke_tools(user_text, modes)
+    smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
+    # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
+    effective_perm = permission
     tools = (
         None
         if modes.vision_qa_turn
@@ -268,10 +271,9 @@ def setup_turn(
             ask_only=modes.read_only_turn,
             include_web_smoke=smoke_tools,
             workspace=workspace,
+            permission=effective_perm,
         )
     )
-    # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
-    effective_perm = permission
     tool_context = ToolContext(
         workspace=workspace,
         permission=effective_perm,

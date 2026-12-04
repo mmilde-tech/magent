@@ -4,7 +4,7 @@
   "workspace": "static_web",
   "expect": {
     "primary_mode": "layout_edit",
-    "include_web_smoke_tools": false,
+    "include_web_smoke_tools": true,
     "flags": {
       "layout_edit_turn": true,
       "scoped_edit_turn": true

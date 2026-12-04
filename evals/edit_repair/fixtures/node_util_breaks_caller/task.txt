@@ -1,0 +1,1 @@
+The invoice total is wrong after util.js started joining strings instead of summing an array — but the shipping label formatter still needs the old behavior.

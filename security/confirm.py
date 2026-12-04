@@ -103,6 +103,26 @@ def tool_needs_confirmation(
             return True, f"Run shell command in workspace?\n{cmd}\n(Allow once — same command skips confirm this session.)", None
         return False, "", None
 
+    if name == "run_check":
+        kind = str(args.get("kind", "") or "")
+        path = str(args.get("path", "") or "")
+        if workspace is None:
+            return True, f"Run project check {kind}?", None
+        from tools.run_check import run_check_command_label
+
+        cmd = run_check_command_label(workspace, kind, path)
+        if (
+            config.SHELL_CONFIRM_EVERY
+            and cmd
+            and (allowed_shell_commands is None or cmd not in allowed_shell_commands)
+        ):
+            return (
+                True,
+                f"Run project check?\n{cmd}\n(Allow once — same check skips confirm this session.)",
+                None,
+            )
+        return False, "", None
+
     if name == "git_commit":
         return True, f"Git commit: {args.get('message', '')[:120]}", None
 

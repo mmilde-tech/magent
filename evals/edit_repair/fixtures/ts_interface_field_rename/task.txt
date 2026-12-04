@@ -1,0 +1,1 @@
+TypeScript build fails after User.id was renamed to userId — something still uses the old field.

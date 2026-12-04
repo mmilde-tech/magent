@@ -19,8 +19,11 @@ from openai.types.chat.chat_completion_message_tool_call import (
 
 from config import (
     LLAMA_SERVER_ENABLED,
+    LLM_REPEAT_PENALTY,
     LLM_STREAM_INCLUDE_USAGE,
     LLM_TEMPERATURE,
+    LLM_TOP_K,
+    LLM_TOP_P,
     WRITE_FILE_STREAM_WARN_CHARS,
 )
 from core.llm_limits import effective_llm_max_tokens
@@ -146,6 +149,13 @@ def complete_chat(
         temp_override = profile_temperature(model)
         if temp_override is not None:
             kwargs["temperature"] = temp_override
+    if LLAMA_SERVER_ENABLED:
+        if LLM_TOP_P is not None:
+            kwargs["top_p"] = LLM_TOP_P
+        if LLM_TOP_K is not None:
+            kwargs["top_k"] = LLM_TOP_K
+        if LLM_REPEAT_PENALTY is not None:
+            kwargs["repeat_penalty"] = LLM_REPEAT_PENALTY
 
     def _emit(hint: str) -> None:
         if on_live:

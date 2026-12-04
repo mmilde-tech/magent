@@ -1,0 +1,19 @@
+{
+  "recorded_at": null,
+  "runs_per_fixture": 3,
+  "note": "Run: python scripts/run_edit_evals.py --live --runs 3 --write-baseline (requires local llama-server). This file is overwritten when live eval runs.",
+  "llm": {},
+  "summary": {
+    "runs": 0,
+    "live_runs": 0,
+    "skipped": 0,
+    "fix_rate": null,
+    "regression_rate": null,
+    "regression_count": 0,
+    "mean_iterations": null,
+    "mean_elapsed_sec": null,
+    "total_reverted_edits": 0,
+    "total_edit_errors": 0
+  },
+  "results": []
+}

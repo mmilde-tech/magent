@@ -1,0 +1,1 @@
+When I submit the form the page reloads and the data I entered is lost.

@@ -40,8 +40,10 @@ def effective_llm_max_tokens(model_id: str | None) -> int:
     ctx = loaded_context_tokens(model_id)
     if not ctx:
         return LLM_MAX_TOKENS
-    # Leave most of n_ctx for prompt + tool history on 16k local servers.
-    cap = max(512, min(LLM_MAX_TOKENS, ctx // 8))
+    if ctx >= 40960:
+        cap = min(LLM_MAX_TOKENS, max(8192, ctx // 6))
+    else:
+        cap = min(LLM_MAX_TOKENS, max(512, ctx // 8))
     return cap
 
 

@@ -559,6 +559,7 @@ class MAgentApp(App[None]):
         self._step_timeline_lines: list[str] = []
         self._stream_preview_log_lines = 0
         self._stream_preview_plain_len = 0
+        self._fix_plan_sidebar = ""
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="app-root"):
@@ -743,6 +744,8 @@ class MAgentApp(App[None]):
         if config.LLM_SHOW_STREAM_TOKENS:
             body += f"[bold]Tokens (session)[/]\n{self.session.token_totals.sidebar_markup()}\n\n"
         body += f"[bold]Session[/]\n{sid}\n"
+        if self._fix_plan_sidebar:
+            body += f"\n\n{self._fix_plan_sidebar}\n"
         self.query_one("#status-sidebar", Static).update(body)
 
     def write_log(self, markup: str) -> None:
@@ -754,6 +757,7 @@ class MAgentApp(App[None]):
 
     def begin_turn_status(self) -> None:
         self.clear_step_timeline()
+        self._fix_plan_sidebar = ""
         self._agent_busy = True
         q = len(self._prompt_queue)
         hint = f" · {q} queued" if q else ""
@@ -813,6 +817,10 @@ class MAgentApp(App[None]):
             self.query_one("#step-timeline", Static).update("")
         except Exception:
             pass
+
+    def update_fix_plan_sidebar(self, markup: str) -> None:
+        self._fix_plan_sidebar = markup or ""
+        self._refresh_sidebar()
 
     def finish_activity_log(self) -> None:
         self._agent_busy = False

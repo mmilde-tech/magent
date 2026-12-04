@@ -1,0 +1,348 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+"""Detect and run project-native test / check commands (not mAgent's interpreter)."""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+
+OUTPUT_TAIL = 4000
+_PYTEST_FAILED = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
+_PYTEST_PASSED_LINE = re.compile(r"^(\S+::\S+)\s+PASSED", re.MULTILINE)
+
+
+@dataclass
+class TestRunnerSpec:
+    runner: str
+    argv: list[str]
+    cwd: Path | None = None
+
+
+@dataclass
+class TestRunOutcome:
+    success: bool
+    runner: str
+    command: str
+    exit_code: int
+    passed_ids: list[str] = field(default_factory=list)
+    failed_ids: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
+    output_tail: str = ""
+    skipped: bool = False
+    skip_reason: str = ""
+
+
+def resolve_project_python(workspace: Path) -> list[str]:
+    ws = workspace.resolve()
+    for rel in (".venv", "venv", ".virtualenv"):
+        base = ws / rel
+        if not base.is_dir():
+            continue
+        for sub in ("Scripts/python.exe", "Scripts/python", "bin/python3", "bin/python"):
+            exe = base / sub
+            if exe.is_file():
+                return [str(exe.resolve())]
+    if shutil.which("python"):
+        return ["python"]
+    if shutil.which("python3"):
+        return ["python3"]
+    return ["python"]
+
+
+def _npm_runner(workspace: Path) -> tuple[list[str], str] | None:
+    pkg = workspace / "package.json"
+    if not pkg.is_file():
+        return None
+    try:
+        data = json.loads(pkg.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    scripts = data.get("scripts") or {}
+    if not scripts.get("test"):
+        return None
+    if (workspace / "pnpm-lock.yaml").is_file() and shutil.which("pnpm"):
+        return (["pnpm", "test"], "npm")
+    if (workspace / "yarn.lock").is_file() and shutil.which("yarn"):
+        return (["yarn", "test"], "npm")
+    if shutil.which("npm"):
+        return (["npm", "test"], "npm")
+    return None
+
+
+def _has_pytest_project(workspace: Path) -> bool:
+    if (workspace / "pytest.ini").is_file():
+        return True
+    if (workspace / "pyproject.toml").is_file():
+        try:
+            text = (workspace / "pyproject.toml").read_text(encoding="utf-8")
+        except OSError:
+            text = ""
+        if "[tool.pytest" in text:
+            return True
+    return (workspace / "tests").is_dir() or (workspace / "test").is_dir()
+
+
+def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None:
+    ws = workspace.resolve()
+    npm = _npm_runner(ws)
+    if npm:
+        argv, name = npm
+        return TestRunnerSpec(runner=name, argv=argv, cwd=ws)
+    if (ws / "go.mod").is_file() and shutil.which("go"):
+        return TestRunnerSpec(runner="go", argv=["go", "test", "./..."], cwd=ws)
+    if (ws / "Cargo.toml").is_file() and shutil.which("cargo"):
+        return TestRunnerSpec(runner="cargo", argv=["cargo", "test"], cwd=ws)
+    if _has_pytest_project(ws):
+        py = resolve_project_python(ws)
+        argv = py + ["-m", "pytest", rel, "-ra", "--tb=short", "-q"]
+        return TestRunnerSpec(runner="pytest", argv=argv, cwd=ws)
+    tests_dir = ws / rel / "tests" if rel != "." else ws / "tests"
+    if not tests_dir.is_dir() and (ws / "tests").is_dir():
+        tests_dir = ws / "tests"
+    if tests_dir.is_dir() or any(ws.rglob("test_*.py")):
+        py = resolve_project_python(ws)
+        discover = rel if rel != "." else "tests"
+        argv = py + [
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            discover,
+            "-p",
+            "test_*.py",
+            "-q",
+        ]
+        return TestRunnerSpec(runner="unittest", argv=argv, cwd=ws)
+    return None
+
+
+def _apply_pytest_filter(argv: list[str], test_filter: str | None) -> list[str]:
+    if not test_filter:
+        return argv
+    f = test_filter.strip()
+    if not f:
+        return argv
+    out = list(argv)
+    if "/" in f or f.endswith(".py"):
+        out.append(f)
+    else:
+        out.extend(["-k", f])
+    return out
+
+
+def _parse_pytest_output(combined: str) -> tuple[list[str], list[str], list[str]]:
+    failed = list(dict.fromkeys(_PYTEST_FAILED.findall(combined)))
+    passed = list(dict.fromkeys(_PYTEST_PASSED_LINE.findall(combined)))
+    errors: list[str] = []
+    for line in combined.splitlines():
+        if line.startswith("ERROR ") or " ERROR at " in line:
+            errors.append(line.strip()[:240])
+    if not failed and " failed" in combined.lower():
+        for m in re.finditer(r"^([^\s]+\.py::\S+)\s", combined, re.MULTILINE):
+            tid = m.group(1)
+            if tid not in failed:
+                failed.append(tid)
+    return passed, failed, errors[:20]
+
+
+def run_detected_tests(
+    workspace: Path,
+    *,
+    path: str = ".",
+    test_filter: str | None = None,
+    timeout_sec: int = 180,
+) -> TestRunOutcome:
+    spec = detect_test_runner(workspace, rel=path if path != "." else ".")
+    if spec is None:
+        return TestRunOutcome(
+            success=False,
+            runner="none",
+            command="",
+            exit_code=-1,
+            skipped=True,
+            skip_reason="No test runner detected for this project.",
+        )
+    argv = list(spec.argv)
+    if spec.runner == "pytest":
+        py = resolve_project_python(workspace)
+        target = path if path and path != "." else "."
+        argv = py + ["-m", "pytest", target, "-ra", "--tb=short", "-q"]
+        argv = _apply_pytest_filter(argv, test_filter)
+    cmd_display = " ".join(argv)
+    timeout = max(30, min(int(timeout_sec), 600))
+    cwd = spec.cwd or workspace.resolve()
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return TestRunOutcome(
+            success=False,
+            runner=spec.runner,
+            command=cmd_display,
+            exit_code=-1,
+            errors=[f"Tests timed out after {timeout}s"],
+            output_tail="",
+        )
+    stdout = completed.stdout or ""
+    stderr = completed.stderr or ""
+    combined = stdout + "\n" + stderr
+    tail = combined[-OUTPUT_TAIL:] if len(combined) > OUTPUT_TAIL else combined
+    passed: list[str] = []
+    failed: list[str] = []
+    errors: list[str] = []
+    if spec.runner == "pytest":
+        passed, failed, errors = _parse_pytest_output(combined)
+    ok = completed.returncode == 0
+    if not ok and not failed and spec.runner != "pytest":
+        errors.append(f"exit {completed.returncode}")
+    return TestRunOutcome(
+        success=ok,
+        runner=spec.runner,
+        command=cmd_display,
+        exit_code=completed.returncode,
+        passed_ids=passed,
+        failed_ids=failed,
+        errors=errors,
+        output_tail=tail,
+    )
+
+
+def test_baseline_cache_key(workspace: Path) -> str:
+    ws = workspace.resolve()
+    parts: list[str] = []
+    for name in (
+        "pyproject.toml",
+        "pytest.ini",
+        "package.json",
+        "go.mod",
+        "Cargo.toml",
+        "package-lock.json",
+    ):
+        p = ws / name
+        if p.is_file():
+            try:
+                st = p.stat()
+                parts.append(f"{name}:{st.st_mtime_ns}:{st.st_size}")
+            except OSError:
+                parts.append(name)
+    return "|".join(parts) or str(ws)
+
+
+def build_tsc_command(workspace: Path) -> list[str] | None:
+    if not (workspace / "tsconfig.json").is_file():
+        return None
+    if shutil.which("npx"):
+        return ["npx", "--yes", "tsc", "--noEmit"]
+    if shutil.which("tsc"):
+        return ["tsc", "--noEmit"]
+    return None
+
+
+def build_edit_check_command(
+    workspace: Path,
+    *,
+    kind: str,
+    path: str = "",
+) -> tuple[list[str], str] | None:
+    """Return argv for an EDIT-permission check (predetermined, not freeform shell)."""
+    ws = workspace.resolve()
+    k = (kind or "").strip().lower()
+    if k in ("test", "tests", "project_tests"):
+        spec = detect_test_runner(ws)
+        if not spec:
+            return None
+        return (spec.argv, spec.runner)
+    if k == "tsc":
+        cmd = build_tsc_command(ws)
+        return (cmd, "tsc") if cmd else None
+    if k == "python_file":
+        rel = path.strip()
+        if not rel.endswith(".py"):
+            return None
+        py = resolve_project_python(ws)
+        return (py + [rel], "python")
+    if k == "node_file":
+        rel = path.strip()
+        if not rel.endswith((".js", ".mjs", ".cjs")):
+            return None
+        node = shutil.which("node") or "node"
+        return ([node, rel], "node")
+    if k == "eslint":
+        if not path.strip():
+            return None
+        if shutil.which("npx"):
+            return (["npx", "--yes", "eslint", path.strip()], "eslint")
+        if shutil.which("eslint"):
+            return (["eslint", path.strip()], "eslint")
+    return None
+
+
+def run_argv_command(
+    workspace: Path,
+    argv: list[str],
+    *,
+    runner: str,
+    timeout_sec: int = 180,
+) -> TestRunOutcome:
+    timeout = max(30, min(int(timeout_sec), 600))
+    cmd_display = " ".join(argv)
+    try:
+        completed = subprocess.run(
+            argv,
+            cwd=workspace.resolve(),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        return TestRunOutcome(
+            success=False,
+            runner=runner,
+            command=cmd_display,
+            exit_code=-1,
+            errors=[f"Command timed out after {timeout}s"],
+        )
+    combined = (completed.stdout or "") + "\n" + (completed.stderr or "")
+    tail = combined[-OUTPUT_TAIL:] if len(combined) > OUTPUT_TAIL else combined
+    return TestRunOutcome(
+        success=completed.returncode == 0,
+        runner=runner,
+        command=cmd_display,
+        exit_code=completed.returncode,
+        output_tail=tail,
+        errors=[] if completed.returncode == 0 else [f"exit {completed.returncode}"],
+    )
+
+
+def outcome_to_tool_dict(out: TestRunOutcome) -> dict:
+    return {
+        "success": out.success,
+        "runner": out.runner,
+        "command": out.command,
+        "exit_code": out.exit_code,
+        "passed": out.passed_ids,
+        "failed": out.failed_ids,
+        "errors": out.errors,
+        "output_tail": out.output_tail,
+        "skipped": out.skipped,
+        "skip_reason": out.skip_reason,
+        "error": None
+        if out.success
+        else (
+            out.skip_reason
+            or (out.errors[0] if out.errors else f"Command failed (exit {out.exit_code})")
+        ),
+    }

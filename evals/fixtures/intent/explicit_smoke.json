@@ -1,5 +1,6 @@
 {
   "id": "explicit_smoke",
+  "workspace": "static_web",
   "prompt": "run smoke test and fix contrast",
   "expect": {
     "primary_mode": "default",

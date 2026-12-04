@@ -1,0 +1,87 @@
+# Copyright (c) 2026 M.Milde
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from core.project_test_runner import build_edit_check_command, detect_test_runner
+from core.test_regression_gate import ProjectTestBaseline, find_regressed_test_ids
+from tools.run_tests import tool_run_tests
+from config import PermissionMode
+
+
+class ProjectTestRunnerTests(unittest.TestCase):
+    def test_detect_pytest_without_magent_interpreter(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "tests").mkdir()
+            (ws / "tests" / "test_x.py").write_text(
+                "def test_ok():\n    assert True\n",
+                encoding="utf-8",
+            )
+            spec = detect_test_runner(ws)
+            self.assertIsNotNone(spec)
+            assert spec is not None
+            self.assertEqual(spec.runner, "pytest")
+            self.assertNotIn("-m", spec.argv[:1])
+
+    def test_detect_npm_when_test_script(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "package.json").write_text(
+                json.dumps({"scripts": {"test": "node test.js"}}),
+                encoding="utf-8",
+            )
+            spec = detect_test_runner(ws)
+            self.assertIsNotNone(spec)
+            assert spec is not None
+            self.assertEqual(spec.runner, "npm")
+
+    def test_run_tests_structured_result(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "tests").mkdir()
+            (ws / "tests" / "test_ok.py").write_text(
+                "def test_x():\n    assert 1 + 1 == 2\n",
+                encoding="utf-8",
+            )
+            r = tool_run_tests(ws, permission=PermissionMode.EDIT)
+            self.assertIn("passed", r)
+            self.assertIn("failed", r)
+            self.assertIn("output_tail", r)
+            self.assertTrue(r["success"])
+
+    def test_build_tsc_check(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "tsconfig.json").write_text("{}", encoding="utf-8")
+            built = build_edit_check_command(ws, kind="tsc")
+            self.assertIsNotNone(built)
+
+    def test_regression_ids_by_test_id(self) -> None:
+        before = ProjectTestBaseline(
+            cache_key="x",
+            runner="pytest",
+            command="pytest",
+            passed_ids=frozenset({"tests/a.py::test_one", "tests/a.py::test_two"}),
+            ran=True,
+        )
+        from core.project_test_runner import TestRunOutcome
+
+        after = TestRunOutcome(
+            success=False,
+            runner="pytest",
+            command="pytest",
+            exit_code=1,
+            passed_ids=["tests/a.py::test_two"],
+            failed_ids=["tests/a.py::test_one"],
+        )
+        reg = find_regressed_test_ids(before, after)
+        self.assertIn("tests/a.py::test_one", reg)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,1 @@
+Color-stop sliders do not update the gradient preview when I drag them.

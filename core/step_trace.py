@@ -41,10 +41,10 @@ def _write_event(payload: dict[str, Any]) -> None:
         f.write(line + "\n")
 
 
-def on_guidance(preview: str) -> None:
+def on_guidance(text: str, *, trigger: str = "") -> None:
     rec = _active.get()
     if rec:
-        rec.guidance(preview)
+        rec.guidance(text, trigger=trigger)
 
 
 def loop_reflection_message(tool_name: str, streak: int) -> str:
@@ -121,10 +121,12 @@ class StepRecorder:
             label=" · ".join(bits),
         )
 
-    def guidance(self, preview: str) -> None:
+    def guidance(self, text: str, *, trigger: str = "") -> None:
         self._emit(
             "guidance_injected",
-            preview=preview[:280],
+            text=text[:4000],
+            preview=text[:280],
+            trigger=trigger or None,
             label="Guidance",
         )
 

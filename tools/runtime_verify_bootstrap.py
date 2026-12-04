@@ -277,25 +277,17 @@ def behavioral_verify_wanted(
     workspace: Path,
     touched_paths: set[str] | list[str],
 ) -> bool:
-    """Whether this turn should get auto runtime-verify (repair + static web edits)."""
+    """Static web workspace + touched HTML/JS/CSS surfaces (not regex intent routing)."""
+    _ = user_text
     if not config.RUNTIME_VERIFY_AUTO_BOOTSTRAP:
         return False
-    from core.intent_signals import user_form_control_repair_turn, user_web_repair_turn
+    from core.project_profile import ProjectKind, get_project_profile
     from core.turn_integrity import touched_includes_web_surface
 
-    if config.RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR_ONLY:
-        if user_text and (
-            user_form_control_repair_turn(user_text, workspace)
-            or user_web_repair_turn(user_text, workspace)
-        ):
-            return True
-        return False
-    if user_text and (
-        user_form_control_repair_turn(user_text, workspace)
-        or user_web_repair_turn(user_text, workspace)
-    ):
+    prof = get_project_profile(workspace)
+    if prof.kind == ProjectKind.STATIC_WEB and touched_includes_web_surface(touched_paths):
         return True
-    return touched_includes_web_surface(touched_paths)
+    return False
 
 
 def _should_refresh_managed(
