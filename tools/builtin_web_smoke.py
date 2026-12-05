@@ -181,13 +181,9 @@ def _run_checks(
     from core.project_profile import ProjectKind, get_project_profile
 
     if run_contrast is None:
-        prof = get_project_profile(workspace)
-        run_contrast = bool(
-            config.BUILTIN_WEB_SMOKE_CONTRAST
-            and prof.kind == ProjectKind.STATIC_WEB
-        )
+        run_contrast = False
     else:
-        run_contrast = bool(run_contrast and config.BUILTIN_WEB_SMOKE_CONTRAST)
+        run_contrast = bool(run_contrast)
     prof = get_project_profile(workspace)
     run_theme_toggle = (
         run_theme_toggle
@@ -273,6 +269,8 @@ def _run_checks_all_pages(
     port: int,
     pages: list[str],
     primary_rel: str,
+    *,
+    run_contrast: bool = False,
 ) -> tuple[list[str], list[str], list[dict[str, Any]]]:
     failures: list[str] = []
     artifacts: list[str] = []
@@ -286,6 +284,7 @@ def _run_checks_all_pages(
             capture_screenshots=config.BUILTIN_WEB_SMOKE_SCREENSHOTS and is_primary,
             dom_layout_check=config.BUILTIN_WEB_SMOKE_DOM_LAYOUT,
             run_theme_toggle=is_primary,
+            run_contrast=run_contrast,
         )
         for item in page_failures:
             failures.append(f"{page_rel}: {item}"[:800])
@@ -327,6 +326,7 @@ def _execute_web_smoke(
     *,
     skip_if_unavailable: bool,
     touched_paths: list[str] | None = None,
+    run_contrast: bool = False,
 ) -> VerifyGateReport:
     report = VerifyGateReport(config_path=None, title=GATE_TITLE)
     pages = collect_smoke_html_pages(ws, touched_paths, primary_entry=primary_rel)
@@ -373,7 +373,7 @@ def _execute_web_smoke(
     thread.start()
     try:
         failures, artifacts, contrast_skipped = _run_checks_all_pages(
-            ws, port, pages, primary_rel
+            ws, port, pages, primary_rel, run_contrast=run_contrast
         )
         report.artifacts = artifacts
         if contrast_skipped:
@@ -411,6 +411,7 @@ def run_builtin_web_smoke_now(
     workspace: Path,
     *,
     skip_if_unavailable: bool,
+    user_text: str = "",
 ) -> VerifyGateReport:
     """Headless smoke on demand (slash command / run_web_smoke tool)."""
     ws = workspace.resolve()
@@ -423,11 +424,28 @@ def run_builtin_web_smoke_now(
         report.passed = False
         return report
     entry_rel = entry.relative_to(ws).as_posix()
-    return _execute_web_smoke(ws, entry_rel, skip_if_unavailable=skip_if_unavailable)
+    from core.intent_signals import user_requested_smoke_contrast_audit
+
+    run_contrast = user_requested_smoke_contrast_audit(user_text, workspace)
+    return _execute_web_smoke(
+        ws,
+        entry_rel,
+        skip_if_unavailable=skip_if_unavailable,
+        run_contrast=run_contrast,
+    )
 
 
-def tool_run_web_smoke(workspace: Path, *, skip_if_unavailable: bool) -> dict[str, Any]:
-    report = run_builtin_web_smoke_now(workspace, skip_if_unavailable=skip_if_unavailable)
+def tool_run_web_smoke(
+    workspace: Path,
+    *,
+    skip_if_unavailable: bool,
+    user_text: str = "",
+) -> dict[str, Any]:
+    report = run_builtin_web_smoke_now(
+        workspace,
+        skip_if_unavailable=skip_if_unavailable,
+        user_text=user_text,
+    )
     out: dict[str, Any] = {
         "success": True,
         "passed": report.passed,
@@ -476,6 +494,7 @@ def evaluate_builtin_web_smoke(
     *,
     skip_if_unavailable: bool,
     permission=None,
+    user_text: str = "",
 ) -> VerifyGateReport:
     from config import PermissionMode
     from tools.web_smoke_dev import execute_dev_server_smoke, should_run_dev_server_smoke
@@ -497,11 +516,14 @@ def evaluate_builtin_web_smoke(
         )
         report.passed = False
         return report
+    from core.intent_signals import user_requested_smoke_contrast_audit
+
     return _execute_web_smoke(
         ws,
         primary,
         skip_if_unavailable=skip_if_unavailable,
         touched_paths=[p.replace("\\", "/") for p in touched_paths],
+        run_contrast=user_requested_smoke_contrast_audit(user_text, ws),
     )
 
 

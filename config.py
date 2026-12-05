@@ -742,7 +742,12 @@ BUILTIN_WEB_SMOKE_VISION_TIMEOUT_SEC = 120
 # Longest side of smoke PNGs sent to the vision model (reduces VRAM/time on small GPUs).
 BUILTIN_WEB_SMOKE_VISION_MAX_EDGE = 960
 # Programmatic contrast checks (getComputedStyle) in light + dark after toggle.
-BUILTIN_WEB_SMOKE_CONTRAST = True
+# Default off — only when the user asks (/smokefix, contrast/WCAG in prompt, or MAGENT_WEB_SMOKE_CONTRAST=1).
+BUILTIN_WEB_SMOKE_CONTRAST = os.environ.get("MAGENT_WEB_SMOKE_CONTRAST", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 # Click #theme-toggle and run dark-mode contrast (static sites). Off = light-only smoke.
 BUILTIN_WEB_SMOKE_THEME_TOGGLE = os.environ.get(
     "MAGENT_SMOKE_THEME_TOGGLE", "1"

@@ -40,6 +40,7 @@ class ToolContext:
     js_probe_count: int = 0
     tests_passed_this_turn: bool = False
     run_check_passed_this_turn: bool = False
+    user_text: str = ""
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -1242,7 +1243,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
             from tools.builtin_web_smoke import tool_run_web_smoke
 
-            return tool_run_web_smoke(ws, skip_if_unavailable=BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE)
+            return tool_run_web_smoke(
+                ws,
+                skip_if_unavailable=BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
+                user_text=ctx.user_text,
+            )
         if name == "ensure_runtime_verify":
             from tools.runtime_verify_bootstrap import tool_ensure_runtime_verify
 

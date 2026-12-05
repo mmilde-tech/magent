@@ -439,7 +439,7 @@ class MAgentApp(App[None]):
         width: 100%;
         border: none;
         background: #18181b;
-        padding: 0 2 0 2;
+        padding: 0 2 1 2;
         align: left bottom;
     }
     #prompt-input {

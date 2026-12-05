@@ -401,6 +401,7 @@ def run_web_smoke_gate(
         touched_paths,
         skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
         permission=permission,
+        user_text=user_text,
     )
     if not web_smoke.passed and config.BUILTIN_WEB_SMOKE_AUTOFIX:
         from core.smoke_autofix import apply_autofix_for_smoke_report
@@ -413,6 +414,7 @@ def run_web_smoke_gate(
                 touched_paths,
                 skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
                 permission=permission,
+                user_text=user_text,
             )
     if turn_baseline is not None and config.GATE_BASELINE_ENABLED:
         from core.turn_baseline import filter_web_smoke_failures

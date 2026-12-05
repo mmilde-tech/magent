@@ -281,6 +281,7 @@ def setup_turn(
         ask_only=modes.read_only_turn,
         agent_ask_mode=ask_mode,
         planning_mode=planning_mode,
+        user_text=user_text,
     )
     note = mode_report.activity_note
     if note:

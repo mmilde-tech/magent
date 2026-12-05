@@ -10,13 +10,23 @@ import unittest
 from pathlib import Path
 
 from core.context_manager import _collapse_stale_web_smoke_tools
-from core.intent_signals import user_smoke_fixup_turn
+from core.intent_signals import user_requested_smoke_contrast_audit, user_smoke_fixup_turn
 from core.smoke_autofix import patch_css_for_smoke_hints
+
+
 class SmokeAutofixTests(unittest.TestCase):
     def test_user_smoke_fixup_turn(self) -> None:
         self.assertTrue(user_smoke_fixup_turn("/smokefix"))
         self.assertTrue(user_smoke_fixup_turn("[mAgent smoke fix pass] fix h1"))
         self.assertFalse(user_smoke_fixup_turn("add a chart"))
+
+    def test_smoke_contrast_only_when_requested(self) -> None:
+        self.assertFalse(user_requested_smoke_contrast_audit("fix the gradient button"))
+        self.assertFalse(user_requested_smoke_contrast_audit("run a smoke test on index"))
+        self.assertTrue(user_requested_smoke_contrast_audit("/smokefix"))
+        self.assertTrue(
+            user_requested_smoke_contrast_audit("/smoke and fix contrast on the header")
+        )
 
     def test_h1_black_patch(self) -> None:
         with tempfile.TemporaryDirectory() as td:

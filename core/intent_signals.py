@@ -412,6 +412,29 @@ def user_contrast_edit_task(user_text: str, workspace: Path | None = None) -> bo
 user_surgical_visual_edit_task = user_contrast_edit_task
 
 
+def user_requested_smoke_contrast_audit(user_text: str, workspace: Path | None = None) -> bool:
+    """WCAG contrast during built-in smoke — only when the user asked for contrast/QA, not on every smoke run."""
+    import config
+
+    if config.BUILTIN_WEB_SMOKE_CONTRAST:
+        return True
+    if not (user_text or "").strip():
+        return False
+    if user_smoke_fixup_turn(user_text):
+        return True
+    part = user_message_part(user_text)
+    if _SMOKE_QA_EXPLICIT.search(part) and re.search(
+        r"(?iu)\b(contrast|wcag|readability|legibility)\b",
+        part,
+    ):
+        return True
+    if _THEME_SMOKE_CUE.search(part) and _SMOKE_QA_EXPLICIT.search(part):
+        return True
+    if user_contrast_edit_task(user_text, workspace):
+        return True
+    return False
+
+
 def user_wants_smoke_driven_fixes(user_text: str) -> bool:
     """True when the user asked for browser QA — not a surgical contrast edit."""
     if not user_text:

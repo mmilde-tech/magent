@@ -130,13 +130,18 @@ def build_smoke_fixup_user_message(
     *,
     extra_note: str = "",
 ) -> str:
+    smoke_user = f"{SMOKE_FIX_PASS_PREFIX}\n/smokefix"
     report = run_builtin_web_smoke_now(
-        workspace, skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
+        workspace,
+        skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
+        user_text=smoke_user,
     )
     patched = apply_autofix_for_smoke_report(workspace, report)
     if patched:
         report = run_builtin_web_smoke_now(
-            workspace, skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
+            workspace,
+            skip_if_unavailable=config.BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE,
+            user_text=smoke_user,
         )
     lines = [
         SMOKE_FIX_PASS_PREFIX,
