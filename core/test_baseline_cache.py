@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from pathlib import Path
 
@@ -14,13 +13,26 @@ _STORE = config.STATE_DIR / "test_regression_baselines"
 
 
 def _workspace_slug(workspace: Path) -> str:
+    import hashlib
+
     key = str(workspace.resolve())
-    return str(abs(hash(key)))
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
 
 
-def _path(workspace: Path, cache_key: str) -> Path:
-    digest = hashlib.sha256(cache_key.encode("utf-8")).hexdigest()[:32]
-    return _STORE / f"{_workspace_slug(workspace)}_{digest}.json"
+def _path(workspace: Path) -> Path:
+    return _STORE / f"{_workspace_slug(workspace)}.json"
+
+
+def _prune_legacy_files(workspace: Path) -> None:
+    slug = _workspace_slug(workspace)
+    if not _STORE.is_dir():
+        return
+    keep = _path(workspace).name
+    for entry in _STORE.iterdir():
+        if not entry.is_file():
+            continue
+        if entry.name.startswith(slug) and entry.name != keep:
+            entry.unlink(missing_ok=True)
 
 
 def load_cached_baseline(
@@ -31,7 +43,7 @@ def load_cached_baseline(
 ) -> ProjectTestBaseline | None:
     if not config.TEST_REGRESSION_BASELINE_CACHE:
         return None
-    path = _path(workspace, cache_key)
+    path = _path(workspace)
     if not path.is_file():
         return None
     try:
@@ -59,7 +71,8 @@ def save_cached_baseline(baseline: ProjectTestBaseline, workspace: Path) -> None
     if not config.TEST_REGRESSION_BASELINE_CACHE or not baseline.ran:
         return
     _STORE.mkdir(parents=True, exist_ok=True)
-    path = _path(workspace, baseline.cache_key)
+    _prune_legacy_files(workspace)
+    path = _path(workspace)
     payload = {
         "cache_key": baseline.cache_key,
         "command": baseline.command,

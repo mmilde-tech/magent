@@ -723,7 +723,34 @@ def run_test_regression_gate(
         workspace,
         timeout_sec=config.TEST_REGRESSION_TIMEOUT_SEC,
     )
-    if baseline.ran:
+    from core.test_regression_gate import format_regression_plain
+
+    regressed = find_regressed_test_ids(baseline, after)
+    if (
+        regressed
+        and baseline.from_disk_cache
+        and touched_paths
+    ):
+        from core.test_regression_attribution import regressions_attributable_to_touched
+
+        if not regressions_attributable_to_touched(workspace, regressed, touched_paths):
+            from core.project_test_runner import test_baseline_cache_key
+            from core.test_regression_gate import baseline_from_test_outcome
+
+            refreshed = baseline_from_test_outcome(
+                workspace,
+                after,
+                cache_key=test_baseline_cache_key(workspace),
+            )
+            save_cached_baseline(refreshed, workspace)
+            ui.activity_note(
+                "Project tests: refreshed baseline (cached turn-start snapshot was "
+                "stale; failures were not linked to files you edited this turn)."
+            )
+            if turn_trust is not None:
+                turn_trust.project_tests = "passed" if after.success else "failed"
+            return GateStepResult("proceed")
+    if not regressed and baseline.ran:
         from core.project_test_runner import test_baseline_cache_key
 
         updated = replace(
@@ -735,9 +762,6 @@ def run_test_regression_gate(
             success=after.success,
         )
         save_cached_baseline(updated, workspace)
-    from core.test_regression_gate import format_regression_plain
-
-    regressed = find_regressed_test_ids(baseline, after)
     if not regressed:
         ui.activity_note("Project tests: no new regressions since turn start.")
         if turn_trust is not None:

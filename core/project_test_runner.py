@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -133,7 +134,6 @@ def _pytest_argv(py: list[str], target: str) -> list[str]:
         "-rA",
         "--tb=short",
         "-q",
-        "--import-mode=importlib",
     ]
 
 
@@ -261,62 +261,32 @@ def detected_test_command(workspace: Path) -> str:
     return " ".join(spec.argv)
 
 
-def _source_digests_for_cache(ws: Path, *, limit: int = 160) -> list[str]:
-    from core.file_digest import file_content_digest
-
-    skip = {
-        ".venv",
-        "venv",
-        "node_modules",
-        ".git",
-        "__pycache__",
-        ".local-agent",
-        "dist",
-        "build",
-    }
-    suffixes = {".py", ".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"}
-    found: list[str] = []
-    for path in sorted(ws.rglob("*")):
-        if len(found) >= limit:
-            break
-        if not path.is_file():
-            continue
-        if any(part in skip for part in path.parts):
-            continue
-        if path.suffix.lower() not in suffixes:
-            continue
-        rel = path.relative_to(ws).as_posix()
-        digest = file_content_digest(path)
-        if digest:
-            found.append(f"{rel}:{digest}")
-    return found
+def test_run_consent_signature(workspace: Path) -> str:
+    """Fingerprint of what the detected test run actually executes (not argv alone)."""
+    ws = workspace.resolve()
+    parts: list[str] = []
+    pkg = ws / "package.json"
+    if pkg.is_file():
+        try:
+            data = json.loads(pkg.read_text(encoding="utf-8"))
+            script = (data.get("scripts") or {}).get("test")
+            if isinstance(script, str) and script.strip():
+                parts.append(f"npm_scripts_test:{script.strip()}")
+        except (OSError, json.JSONDecodeError):
+            pass
+    spec = detect_test_runner(ws)
+    if spec is not None:
+        parts.append("runner:" + spec.runner)
+        parts.append("argv:" + " ".join(spec.argv))
+    parts.append("py:" + "|".join(resolve_project_python(ws)))
+    body = "\n".join(parts)
+    return hashlib.sha256(body.encode("utf-8")).hexdigest()[:32]
 
 
 def test_baseline_cache_key(workspace: Path) -> str:
-    ws = workspace.resolve()
-    parts: list[str] = []
-    for name in (
-        "pyproject.toml",
-        "pytest.ini",
-        "package.json",
-        "go.mod",
-        "Cargo.toml",
-        "package-lock.json",
-    ):
-        p = ws / name
-        if p.is_file():
-            from core.file_digest import file_content_digest
+    from core.test_baseline_cache_key import test_baseline_cache_key as _key
 
-            digest = file_content_digest(p)
-            if digest:
-                parts.append(f"{name}:{digest}")
-            else:
-                parts.append(name)
-    parts.extend(_source_digests_for_cache(ws))
-    cmd = detected_test_command(ws)
-    if cmd:
-        parts.append(f"cmd:{cmd}")
-    return "|".join(parts) or str(ws)
+    return _key(workspace)
 
 
 def _local_bin(workspace: Path, name: str) -> Path | None:

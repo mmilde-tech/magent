@@ -48,7 +48,7 @@ class RegressionIntegrationTests(unittest.TestCase):
             )
 
     def test_same_size_one_char_edit_still_regresses(self) -> None:
-        """+ vs - keeps file size; -B/--import-mode=importlib avoids stale .pyc."""
+        """+ vs - keeps file size; -B avoids stale .pyc between back-to-back runs."""
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
             ensure_pytest_venv(ws)

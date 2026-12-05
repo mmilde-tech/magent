@@ -112,6 +112,26 @@ def regression_gate_user_message(regressed: list[str], after: TestRunOutcome) ->
     )
 
 
+def baseline_from_test_outcome(
+    workspace: Path,
+    out: TestRunOutcome,
+    *,
+    cache_key: str | None = None,
+) -> ProjectTestBaseline:
+    key = cache_key if cache_key is not None else test_baseline_cache_key(workspace)
+    return ProjectTestBaseline(
+        cache_key=key,
+        runner=out.runner,
+        command=out.command,
+        passed_ids=frozenset(out.passed_ids),
+        failed_ids=frozenset(out.failed_ids),
+        exit_code=out.exit_code,
+        success=out.success,
+        ran=True,
+        from_disk_cache=False,
+    )
+
+
 def format_regression_plain(regressed: list[str]) -> str:
     display = [r for r in regressed if r != _EXIT_CODE_REGRESSION]
     if display:

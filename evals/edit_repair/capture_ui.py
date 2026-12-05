@@ -39,6 +39,9 @@ class EvalCaptureUI(AgentUI):
     def confirm_action(self, reason: str) -> bool:
         return True
 
+    def confirm_project_test_run(self, reason: str, command: str) -> str:
+        return "once"
+
     def confirm_full_shell(self, reason: str) -> bool:
         return True
 

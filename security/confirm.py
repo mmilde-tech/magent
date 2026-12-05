@@ -116,7 +116,7 @@ def tool_needs_confirmation(
         ):
             return (
                 True,
-                f"Run project tests?\n{cmd}\n(Allow once — same command skips confirm this session.)",
+                f"Run project tests?\n{cmd}\n(Allow this session — same command skips confirm until you quit mAgent.)",
                 None,
             )
         return False, "", None

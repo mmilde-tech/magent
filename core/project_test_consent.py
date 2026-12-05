@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Literal
 
 import config
-from core.project_test_runner import detected_test_command
+from core.project_test_runner import detected_test_command, test_run_consent_signature
 
 ConsentChoice = Literal["once", "always", "never", "cancel"]
 
@@ -42,13 +42,18 @@ def _entry(data: dict, workspace: Path) -> dict | None:
     return row if isinstance(row, dict) else None
 
 
+def _signature_matches(row: dict, workspace: Path) -> bool:
+    want = test_run_consent_signature(workspace)
+    return row.get("signature") == want
+
+
 def is_test_command_denied(workspace: Path, command: str) -> bool:
     if not command.strip():
         return True
     row = _entry(_load_all(), workspace)
     if not row:
         return False
-    return row.get("choice") == "never" and row.get("command") == command
+    return row.get("choice") == "never" and _signature_matches(row, workspace)
 
 
 def is_test_command_always_allowed(workspace: Path, command: str) -> bool:
@@ -57,7 +62,7 @@ def is_test_command_always_allowed(workspace: Path, command: str) -> bool:
     row = _entry(_load_all(), workspace)
     if not row:
         return False
-    return row.get("choice") == "always" and row.get("command") == command
+    return row.get("choice") == "always" and _signature_matches(row, workspace)
 
 
 def record_test_consent(
@@ -69,10 +74,12 @@ def record_test_consent(
         return
     data = _load_all()
     block = data.setdefault("workspaces", {})
-    if choice == "never":
-        block[_workspace_key(workspace)] = {"choice": "never", "command": command}
-    elif choice == "always":
-        block[_workspace_key(workspace)] = {"choice": "always", "command": command}
+    row = {
+        "choice": choice,
+        "command": command,
+        "signature": test_run_consent_signature(workspace),
+    }
+    block[_workspace_key(workspace)] = row
     _save_all(data)
 
 
@@ -95,13 +102,13 @@ def ensure_project_test_consent(
     prompt = (
         f"Allow mAgent to run the project's tests in this workspace?\n"
         f"{cmd}\n"
-        "(y) once · (a) always · (n) never · other = cancel"
+        "(y) this session · (a) always · (n) never · other = cancel"
     )
     choice: ConsentChoice = "cancel"
     if hasattr(ui, "confirm_project_test_run"):
         choice = ui.confirm_project_test_run(prompt, cmd)  # type: ignore[attr-defined]
     elif hasattr(ui, "confirm_action"):
-        if ui.confirm_action(prompt + "\n\nAllow once?"):  # type: ignore[attr-defined]
+        if ui.confirm_action(prompt + "\n\nAllow this session?"):  # type: ignore[attr-defined]
             choice = "once"
     if choice == "cancel" or choice == "never":
         if choice == "never":

@@ -345,7 +345,7 @@ class AgentUI:
         )
         try:
             answer = console.input(
-                "[muted][y] once · [a] always · [n] never · other = cancel: [/]"
+                "[muted][y] this session · [a] always · [n] never · other = cancel: [/]"
             ).strip().lower()
         except (EOFError, KeyboardInterrupt):
             return "cancel"

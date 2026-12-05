@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from core.project_test_runner import build_edit_check_command, detect_test_runner
 from core.test_regression_gate import ProjectTestBaseline, find_regressed_test_ids
@@ -57,6 +59,22 @@ class ProjectTestRunnerTests(unittest.TestCase):
             self.assertIn("output_tail", r)
             self.assertTrue(r["success"])
 
+    def test_pytest_collects_tests_helpers_module(self) -> None:
+        from core.project_test_runner import run_detected_tests
+        from tests.helpers.pytest_venv import ensure_pytest_venv
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ensure_pytest_venv(ws)
+            (ws / "tests").mkdir()
+            (ws / "tests" / "helpers.py").write_text("def x():\n    return 1\n", encoding="utf-8")
+            (ws / "tests" / "test_h.py").write_text(
+                "from helpers import x\n\ndef test_h():\n    assert x() == 1\n",
+                encoding="utf-8",
+            )
+            out = run_detected_tests(ws)
+            self.assertTrue(out.success, out.output_tail)
+
     def test_build_tsc_check(self) -> None:
         import sys
 
@@ -76,6 +94,14 @@ class ProjectTestRunnerTests(unittest.TestCase):
             assert built is not None
             argv, _runner = built
             self.assertTrue(any("tsc" in part for part in argv))
+
+    def test_build_tsc_none_without_local_or_global(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "tsconfig.json").write_text("{}", encoding="utf-8")
+            with patch.object(shutil, "which", return_value=None):
+                built = build_edit_check_command(ws, kind="tsc")
+            self.assertIsNone(built)
 
     def test_regression_ids_by_test_id(self) -> None:
         before = ProjectTestBaseline(
