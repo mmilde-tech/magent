@@ -82,7 +82,7 @@ def _set_system_clipboard(text: str) -> None:
 
 
 class ActivityStatus(Static):
-    """Step / LM Studio status — not the copyable transcript (see output log)."""
+    """Step / model status under the prompt — not the copyable transcript (see output log)."""
 
     @property
     def allow_select(self) -> bool:
@@ -410,17 +410,10 @@ class MAgentApp(App[None]):
         border: none;
         background: #09090b;
     }
-    #main-header {
-        height: auto;
-        min-height: 1;
-        padding: 1 2 0 2;
-        background: #18181b;
-        color: #71717a;
-        border: none;
-        width: 100%;
-    }
     #activity-status {
         width: 100%;
+        height: auto;
+        min-height: 1;
         padding: 0 2 1 2;
         color: #a1a1aa;
         background: #18181b;
@@ -446,7 +439,7 @@ class MAgentApp(App[None]):
         width: 100%;
         border: none;
         background: #18181b;
-        padding: 0 2 1 2;
+        padding: 0 2 0 2;
         align: left bottom;
     }
     #prompt-input {
@@ -570,8 +563,6 @@ class MAgentApp(App[None]):
                 yield Static("", id="step-timeline", markup=True)
             yield SidebarRail(id="sidebar-rail")
             with Vertical(id="main-pane"):
-                yield Static(id="main-header")
-                yield ActivityStatus("[dim]Idle[/]", id="activity-status", markup=True)
                 with Vertical(id="chat-stack"):
                     yield CopyableRichLog(
                         id="chat_log_rich",
@@ -611,6 +602,7 @@ class MAgentApp(App[None]):
                         allow_blank=False,
                         prompt=False,
                     )
+                yield ActivityStatus("[dim]Idle[/]", id="activity-status", markup=True)
 
     def on_mount(self) -> None:
         self._refresh_chrome()
@@ -705,15 +697,6 @@ class MAgentApp(App[None]):
     def _refresh_chrome(self) -> None:
         self._sync_mode_select()
         self._refresh_sidebar()
-        sid = self.session.session_record.id if self.session.session_record else "—"
-        ws = str(self.workspace)
-        if len(ws) > 52:
-            ws = "…" + ws[-49:]
-        header = (
-            f"[bold]{mode_label(self.permission)}[/]  ·  "
-            f"{ws}  ·  session {sid[:8]}"
-        )
-        self.query_one("#main-header", Static).update(header)
 
     def refresh_context_memory(self) -> None:
         try:

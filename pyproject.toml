@@ -13,7 +13,7 @@ dependencies = [
     "openai>=1.40.0,<2",
     "rich>=13.7.0,<14",
     "prompt_toolkit>=3.0.43,<4",
-    "textual>=0.80.0,<1",
+    "textual>=8.0.0,<9",
     "pyyaml>=6.0,<7",
 ]
 

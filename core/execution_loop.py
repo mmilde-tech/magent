@@ -124,10 +124,12 @@ from tools.verification import EDIT_TOUCH_TOOLS
 
 from core.text_sanitize import is_reasoning_only_reply, strip_think_blocks  # noqa: E402
 from core.verify_loop_guard import (
+    REDUNDANT_RUNTIME_VERIFY_RESULT,
     REDUNDANT_SMOKE_RESULT,
     REDUNDANT_VALIDATE_RESULT,
     is_verify_only_tool_batch,
     should_finish_after_verify_tools,
+    should_stop_redundant_verify_loop,
     verify_batch_all_ok,
 )
 
@@ -793,6 +795,7 @@ class AgentSession:
         read_repeat_nudge: set[str] = set()
         no_progress_by_path: dict[str, int] = {}
         smoke_passed_since_edit = False
+        runtime_passed_since_edit = False
         syntax_valid_since_edit = False
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
@@ -1285,6 +1288,11 @@ class AgentSession:
                                 ui.activity_note(
                                     "Skipped redundant run_web_smoke (already passed this turn)."
                                 )
+                            elif name == "verify_runtime" and runtime_passed_since_edit:
+                                result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
+                                ui.activity_note(
+                                    "Skipped redundant verify_runtime (already passed this turn)."
+                                )
                             else:
                                 repeated_name = name
                                 if name == "update_plan":
@@ -1316,7 +1324,12 @@ class AgentSession:
                                 continue
                             ui.tool_result(name, result)
                             _note_tool(name, tool_path, result)
-                            if name in ("run_web_smoke", "validate_syntax", "verify_file"):
+                            if name in (
+                                "run_web_smoke",
+                                "validate_syntax",
+                                "verify_file",
+                                "verify_runtime",
+                            ):
                                 verify_tool_results.append(result)
                             self.messages.append(
                                 {
@@ -1618,6 +1631,12 @@ class AgentSession:
                                         result = cap_tool_result(
                                             name, execute_tool(name, args, ctx)
                                         )
+                                elif name == "verify_runtime" and runtime_passed_since_edit:
+                                    result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
+                                    ui.activity_note(
+                                        "Skipped redundant verify_runtime "
+                                        "(already passed this turn)."
+                                    )
                                 else:
                                     ctx.fix_plan = fix_plan_state
                                     ctx.turn_tool_step += 1
@@ -1831,6 +1850,7 @@ class AgentSession:
                                             reason="file edited",
                                         )
                                     smoke_passed_since_edit = False
+                                    runtime_passed_since_edit = False
                                     syntax_valid_since_edit = False
                                     last_syntax_valid_path = ""
                                     verify_only_steps_since_edit = 0
@@ -1951,7 +1971,12 @@ class AgentSession:
                                 batch_guidance.attach_hint(
                                     result, f"validate_syntax on {rel}: {hint}"
                                 )
-                        if name in ("run_web_smoke", "validate_syntax", "verify_file"):
+                        if name in (
+                            "run_web_smoke",
+                            "validate_syntax",
+                            "verify_file",
+                            "verify_runtime",
+                        ):
                             verify_tool_results.append(result)
                         if (
                             name == "validate_syntax"
@@ -1968,6 +1993,20 @@ class AgentSession:
                             and result.get("passed") is True
                         ):
                             smoke_passed_since_edit = True
+                        if (
+                            name == "verify_runtime"
+                            and result.get("success")
+                            and result.get("passed") is True
+                        ):
+                            runtime_passed_since_edit = True
+                            if web_repair_turn:
+                                from core.edit_turn_guidance import (
+                                    runtime_verify_passed_guidance,
+                                )
+
+                                batch_guidance.attach_hint(
+                                    result, runtime_verify_passed_guidance()
+                                )
                         if (
                             name == "run_web_smoke"
                             and result.get("success")
@@ -2050,16 +2089,26 @@ class AgentSession:
                                 "That loop was burning steps without new work."
                             ),
                         )
-                    if should_finish_after_verify_tools(
+                    verify_results_batch = (
+                        verify_tool_results
+                        if is_verify_only_tool_batch(batch_names)
+                        else []
+                    )
+                    if should_stop_redundant_verify_loop(batch_names, verify_results_batch):
+                        final_text = assistant_content or final_text
+                        ui.activity_note(
+                            "Verification already passed — ending tool loop (reply done, "
+                            "no more smoke/validate calls)."
+                        )
+                    elif should_finish_after_verify_tools(
                         enabled=config.VERIFY_DONE_SHORT_CIRCUIT,
                         assistant_text=assistant_content,
                         tool_names=batch_names,
-                        tool_results=verify_tool_results
-                        if is_verify_only_tool_batch(batch_names)
-                        else [],
+                        tool_results=verify_results_batch,
                         successful_edits=successful_edits,
                         smoke_passed_since_edit=smoke_passed_since_edit,
                         syntax_ok_since_edit=syntax_valid_since_edit,
+                        runtime_passed_since_edit=runtime_passed_since_edit,
                         verify_only_steps_since_edit=verify_only_steps_since_edit,
                         max_verify_only_steps=(
                             2

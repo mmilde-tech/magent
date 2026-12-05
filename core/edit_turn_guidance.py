@@ -30,7 +30,17 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• After a successful disk edit, call validate_syntax on touched paths before claiming done.\n"
         "• mAgent auto-writes .local-agent/runtime-verify.yaml when needed and runs Playwright checks "
         "at turn end — do not ask the user to create config files or run smoke/scripts.\n"
-        "• Call ensure_runtime_verify only if you changed preview/slider IDs and need to refresh the managed yaml."
+        "• Call ensure_runtime_verify only if you changed preview/slider IDs and need to refresh the managed yaml.\n"
+        "• When verify_runtime passes (or end-gate runtime verify passed), reply done — no inline test "
+        "harnesses, no chasing console.log (mAgent cannot read browser DevTools logs)."
+    )
+
+
+def runtime_verify_passed_guidance() -> str:
+    return (
+        "verify_runtime passed — the behavior mAgent can check (preview/sliders/button) looks correct. "
+        "Reply done with a short summary and no more tools. Do not add manual test code or keep digging "
+        "for console.log; the user may confirm in their own browser separately."
     )
 
 

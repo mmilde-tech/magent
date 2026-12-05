@@ -46,7 +46,10 @@ def main() -> None:
                 new_text = "".join([lines[0]] + [line + "\n" for line in EXTRA] + lines[1:])
                 inserted += 1
         if new_text != text:
-            path.write_text(new_text, encoding="utf-8", newline="\n")
+            if path.suffix.lower() in {".bat", ".cmd"}:
+                path.write_text(new_text, encoding="utf-8", newline="\r\n")
+            else:
+                path.write_text(new_text, encoding="utf-8", newline="\n")
             if OLD in text:
                 replaced += 1
     print(f"replaced_tagline_in={replaced} inserted_header_in={inserted}")

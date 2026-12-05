@@ -18,10 +18,13 @@ _DONE_HINT = re.compile(
     r"(?i)\b("
     r"(?:task |work )?(?:is )?(?:done|complete|finished)|"
     r"successfully completed|"
+    r"successfully fixed|"
+    r"(?:issue|problem) (?:is )?fixed|"
     r"all set|"
     r"no further (?:action|changes)|"
     r"let me know if"
-    r")\b"
+    r")\b|"
+    r"here(?:'s| is) my (?:complete )?solution"
 )
 
 
@@ -41,6 +44,8 @@ def verify_tool_result_ok(name: str, result: dict[str, Any]) -> bool:
         return result.get("passed") is True or bool(result.get("skipped_redundant"))
     if name == "validate_syntax":
         return result.get("valid") is not False
+    if name == "verify_runtime":
+        return result.get("passed") is True or bool(result.get("skipped_redundant"))
     return True
 
 
@@ -48,6 +53,12 @@ def verify_batch_all_ok(tool_names: list[str], results: list[dict[str, Any]]) ->
     if len(tool_names) != len(results):
         return False
     return all(verify_tool_result_ok(n, r) for n, r in zip(tool_names, results))
+
+
+def verify_batch_all_redundant(tool_results: list[dict[str, Any]]) -> bool:
+    return bool(tool_results) and all(
+        bool(r.get("skipped_redundant")) for r in tool_results
+    )
 
 
 def should_finish_after_verify_tools(
@@ -59,6 +70,7 @@ def should_finish_after_verify_tools(
     successful_edits: int,
     smoke_passed_since_edit: bool,
     syntax_ok_since_edit: bool,
+    runtime_passed_since_edit: bool,
     verify_only_steps_since_edit: int,
     max_verify_only_steps: int,
 ) -> bool:
@@ -68,13 +80,29 @@ def should_finish_after_verify_tools(
         return False
     if not verify_batch_all_ok(tool_names, tool_results):
         return False
-    if not smoke_passed_since_edit and not syntax_ok_since_edit:
+    if (
+        not smoke_passed_since_edit
+        and not syntax_ok_since_edit
+        and not runtime_passed_since_edit
+    ):
         return False
     if assistant_claims_done(assistant_text):
         return True
     if verify_only_steps_since_edit >= max_verify_only_steps:
         return True
+    if verify_batch_all_redundant(tool_results):
+        return True
     return False
+
+
+def should_stop_redundant_verify_loop(
+    tool_names: list[str],
+    tool_results: list[dict[str, Any]],
+) -> bool:
+    """End the tool loop when smoke/runtime was re-run after already passing."""
+    if not is_verify_only_tool_batch(tool_names):
+        return False
+    return verify_batch_all_redundant(tool_results)
 
 
 REDUNDANT_VALIDATE_RESULT: dict[str, Any] = {
@@ -95,5 +123,17 @@ REDUNDANT_SMOKE_RESULT: dict[str, Any] = {
     "message": (
         "Browser smoke already passed this turn since your last file edit. "
         "Do not call run_web_smoke again — reply with a short summary and no tools."
+    ),
+}
+
+
+REDUNDANT_RUNTIME_VERIFY_RESULT: dict[str, Any] = {
+    "success": True,
+    "passed": True,
+    "skipped_redundant": True,
+    "message": (
+        "verify_runtime already passed this turn since your last file edit. "
+        "Do not add ad-hoc tests or keep investigating console.log — reply done "
+        "with Root cause · What changed · How verified · Not verified."
     ),
 }

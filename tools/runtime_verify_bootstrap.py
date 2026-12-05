@@ -27,7 +27,10 @@ _PREVIEW_ID = re.compile(
     r"""(?i)\bid\s*=\s*["']([^"']*(?:preview|gradient|output)[^"']*)["']""",
 )
 _BTN_ID = re.compile(
-    r"""(?is)<button[^>]*\bid\s*=\s*["']([^"']*(?:generate|random|regen)[^"']*)["']""",
+    r"""(?is)<button[^>]*\bid\s*=\s*["']([^"']*(?:generate|random|regen|add[-_]?gradient|gradient[-_]?add|new[-_]?gradient|create[-_]?gradient)[^"']*)["']""",
+)
+_JS_BTN_ID = re.compile(
+    r"""(?i)getElementById\s*\(\s*["']([^"']*(?:generate|random|regen|add[-_]?gradient|gradient[-_]?add|new[-_]?gradient)[^"']*)["']\s*\)""",
 )
 _APP_ID = re.compile(r"""\bid\s*=\s*["'](app|root|main-app)["']""", re.I)
 _RANGE_ID = re.compile(
@@ -169,8 +172,13 @@ def discover_web_behaviors(workspace: Path) -> WebBehaviorDiscovery | None:
     if m := _APP_ID.search(html):
         disc.app_root = f"#{m.group(1)}"
     disc.preview = _pick_preview(html, scripts)
+    btn_id: str | None = None
     if m := _BTN_ID.search(html):
-        disc.generate_btn = f"#{m.group(1)}"
+        btn_id = m.group(1)
+    elif m := _JS_BTN_ID.search(scripts):
+        btn_id = m.group(1)
+    if btn_id:
+        disc.generate_btn = f"#{btn_id}"
     disc.range_sliders = _collect_range_selectors(html)
     if m := _CONTAINER_ID.search(html):
         disc.stops_container = f"#{m.group(1)}"

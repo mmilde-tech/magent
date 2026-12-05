@@ -694,7 +694,7 @@ SYNTAX_STEP_BONUS_ITERATIONS = int(
     os.environ.get("MAGENT_SYNTAX_STEP_BONUS_ITERATIONS", "12")
 )
 # Finish the turn when the model says done but keeps calling run_web_smoke / validate_syntax.
-VERIFY_DONE_SHORT_CIRCUIT = os.environ.get("MAGENT_VERIFY_DONE_SHORT_CIRCUIT", "0").lower() in (
+VERIFY_DONE_SHORT_CIRCUIT = os.environ.get("MAGENT_VERIFY_DONE_SHORT_CIRCUIT", "1").lower() in (
     "1",
     "true",
     "yes",
