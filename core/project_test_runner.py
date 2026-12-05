@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 """Detect and run project-native test / check commands (not mAgent's interpreter)."""
 
 from __future__ import annotations

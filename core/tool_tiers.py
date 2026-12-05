@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 """Default slim tool surface for ACT turns (Phase 4)."""
 
 from __future__ import annotations

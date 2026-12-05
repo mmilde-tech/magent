@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 """Compare project test results at turn start vs end (regression blocking)."""
 
 from __future__ import annotations
@@ -109,26 +112,6 @@ def regression_gate_user_message(regressed: list[str], after: TestRunOutcome) ->
     return (
         f"{len(regressed)} test regression(s) since turn start: {ids}.\n"
         f"Re-run run_tests and fix regressions before finishing.\n\n{tail}"
-    )
-
-
-def baseline_from_test_outcome(
-    workspace: Path,
-    out: TestRunOutcome,
-    *,
-    cache_key: str | None = None,
-) -> ProjectTestBaseline:
-    key = cache_key if cache_key is not None else test_baseline_cache_key(workspace)
-    return ProjectTestBaseline(
-        cache_key=key,
-        runner=out.runner,
-        command=out.command,
-        passed_ids=frozenset(out.passed_ids),
-        failed_ids=frozenset(out.failed_ids),
-        exit_code=out.exit_code,
-        success=out.success,
-        ran=True,
-        from_disk_cache=False,
     )
 
 

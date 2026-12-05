@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 # Headless one-shot mAgent turn for smoke / regression (static-site style tasks).
 # Usage: python scripts/agent_e2e_run.py -w "C:\projects\my-site" "add two more cards..."
 

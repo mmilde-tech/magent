@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 """Stable cache keys for project test baselines (git-aware, full tree walk)."""
 
 from __future__ import annotations
@@ -43,12 +46,34 @@ def _git_key(workspace: Path) -> str | None:
         if head.returncode != 0:
             return None
         status = subprocess.run(
-            ["git", "-C", str(ws), "status", "--porcelain"],
+            [
+                "git",
+                "-C",
+                str(ws),
+                "status",
+                "--porcelain=v1",
+                "-unormal",
+            ],
             capture_output=True,
             text=True,
             timeout=5,
         )
         if status.returncode != 0:
+            return None
+        others = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(ws),
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        if others.returncode != 0:
             return None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -64,6 +89,15 @@ def _git_key(workspace: Path) -> str | None:
             digest = file_content_digest(path)
             if digest:
                 parts.append(f"{rel}:{digest}")
+    for rel in sorted(set(others.stdout.splitlines())):
+        rel = rel.strip().replace("\\", "/")
+        if not rel:
+            continue
+        path = ws / rel
+        if path.is_file():
+            digest = file_content_digest(path)
+            if digest:
+                parts.append(f"untracked:{rel}:{digest}")
     from core.project_test_runner import test_run_consent_signature
 
     parts.append(f"sig:{test_run_consent_signature(ws)}")

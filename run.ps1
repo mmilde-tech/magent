@@ -1,5 +1,5 @@
 ﻿# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-# mAgent — local LM Studio coding agent — See LICENSE.
+# mAgent — local llama-server coding agent — See LICENSE.
 # Default Textual UI (sidebar + chat).
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

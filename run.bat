@@ -1,6 +1,6 @@
 @echo off
 rem Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-rem mAgent — local LM Studio coding agent — See LICENSE.
+rem mAgent — local llama-server coding agent — See LICENSE.
 if not defined MAGENT_START_DIR set "MAGENT_START_DIR=%CD%"
 cd /d "%~dp0"
 if not defined MAGENT_KIT_ROOT if exist "%~dp0..\magent-kit.json" set "MAGENT_KIT_ROOT=%~dp0.."

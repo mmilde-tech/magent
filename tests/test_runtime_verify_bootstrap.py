@@ -1,5 +1,5 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-# mAgent — local LM Studio coding agent (https://github.com/mmilde-tech/magent)
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
 
 from __future__ import annotations
 

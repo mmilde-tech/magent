@@ -1,4 +1,7 @@
 # Copyright (c) 2026 M.Milde
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
 
 from core.edit_no_progress import is_no_progress_edit, semantic_normalized
 from tools.verification import tool_validate_syntax
