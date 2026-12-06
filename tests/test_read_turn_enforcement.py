@@ -39,6 +39,26 @@ class ReadTurnEnforcementTests(unittest.TestCase):
             )
         )
 
+    def test_suggest_before_edit_is_read_only(self) -> None:
+        for msg in (
+            "read the project and suggest improvements before editing",
+            "go through the codebase and propose changes before you edit anything",
+            "read the project and suggest improvements",
+            "review the project — no edits yet, just recommendations",
+        ):
+            with self.subTest(msg=msg):
+                self.assertTrue(
+                    intent_signals.user_read_only_intent(msg),
+                    msg,
+                )
+
+    def test_immediate_edit_not_deferred_read_only(self) -> None:
+        self.assertFalse(
+            intent_signals.user_read_only_intent(
+                "read styles.css and improve the header layout now"
+            )
+        )
+
     def test_augment_appends_suffix_once(self) -> None:
         base = "read the project"
         once = augment_user_text_for_read_turn(base)

@@ -297,6 +297,13 @@ def complete_chat(
                                 "can take several minutes on 4GB GPUs; Esc to stop."
                             )
                             break
+            if tool_acc and on_live:
+                now = time.monotonic()
+                if now - last_live_at >= 0.5:
+                    last_live_at = now
+                    names = _tool_names_from_acc(tool_acc)
+                    if names:
+                        _emit(f"Preparing tool(s): {', '.join(names)}")
     except Exception as e:
         _close_stream()
         return None, str(e), progress

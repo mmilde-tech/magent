@@ -224,13 +224,56 @@ def user_vision_qa_intent(
     return False
 
 
+_DEFER_EDIT_UNTIL_APPROVED = re.compile(
+    r"(?ius)\b("
+    r"before\s+(you\s+)?(edit|editing|change|changing|modify|modifying|touch(?:ing)?|write|writing)\b|"
+    r"before\s+making\s+(any\s+)?(changes|edits)\b|"
+    r"(?:don'?t|do\s+not)\s+(edit|change|modify|touch)\b|"
+    r"no\s+(file\s+)?edits?\s+(yet|until|for\s+now)\b|"
+    r"without\s+(edit|editing|changing|making\s+changes)\b|"
+    r"wait\s+for\s+(my\s+)?(approval|go[-\s]?ahead|confirmation|ok)\b|"
+    r"until\s+i\s+(approve|confirm|say\s+so)\b|"
+    r"(suggest|propose|recommend)\b.{0,120}\b(before|first)\b|"
+    r"\b(before|first)\b.{0,80}\b(edit|change|changes|editing)\b"
+    r")"
+)
+
+_SUGGEST_IMPROVEMENTS = re.compile(
+    r"(?iu)\b(suggest|propose|recommend)\b.{0,96}\b("
+    r"improvement|improvements|ideas|feedback|options|changes"
+    r")\b"
+)
+
+
+def user_defer_edit_intent(user_text: str) -> bool:
+    """User wants review or suggestions in chat before any writes this turn."""
+    if not user_text:
+        return False
+    part = user_message_part(user_text)
+    if _DEFER_EDIT_UNTIL_APPROVED.search(part):
+        return True
+    if user_fix_intent(part):
+        return False
+    if _SUGGEST_IMPROVEMENTS.search(part) and not re.search(
+        r"(?iu)\b(now|immediately|right\s+away|go\s+ahead\s+and)\b",
+        part,
+    ):
+        return True
+    return False
+
+
 def user_read_only_intent(user_text: str, workspace: Path | None = None) -> bool:
     """Structural read/explain — works without English-only verbs."""
-    if not user_text or user_fix_intent(user_text):
+    if not user_text:
+        return False
+    part = user_message_part(user_text)
+    if user_defer_edit_intent(part):
+        return True
+    if user_fix_intent(user_text):
         return False
     if user_vision_qa_intent(user_text, workspace=workspace):
         return False
-    if _I18N_EDIT.search(user_text) or has_structural_markup_cue(user_text):
+    if _I18N_EDIT.search(part) or has_structural_markup_cue(user_text):
         return False
     if is_pure_question(user_text):
         return True

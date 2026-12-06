@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from config import PermissionMode
 from core.turn_integrity import assistant_cites_backup_snapshot, paths_mentioned
 
 _GATE_PASSED = "passed"
@@ -53,6 +54,45 @@ class TurnTrustReport:
             f"Verify hooks: {self.verify}",
             f"Project tests: {self.project_tests}",
         ]
+
+    def gate_rows(self) -> list[tuple[str, str]]:
+        return [
+            ("Syntax", self.syntax),
+            ("Delivery", self.delivery),
+            ("Read-before-edit", self.read_before_edit),
+            ("Web smoke", self.web_smoke),
+            ("Runtime verify", self.runtime_verify),
+            ("Verify hooks", self.verify),
+            ("Project tests", self.project_tests),
+        ]
+
+
+def mode_completion_footer(
+    *,
+    ask_mode: bool,
+    planning_mode: bool,
+    permission: PermissionMode,
+    edited_this_turn: bool,
+) -> str | None:
+    """Cursor-style hint when the user is in a non-editing mode (shown after the reply)."""
+    if edited_this_turn:
+        return None
+    if ask_mode:
+        return (
+            "_You're in **Ask** mode — I can read and explain, but I can't change files. "
+            "Switch the mode dropdown to **Agent** and set permission to **Edit** to apply changes._"
+        )
+    if planning_mode:
+        return (
+            "_You're in **Plan** mode — I can only outline next steps. "
+            "Switch to **Agent** (or send `/act`) to run tools and edit files._"
+        )
+    if permission == PermissionMode.READ_ONLY:
+        return (
+            "_**Read only** is enabled — nothing was written this turn. "
+            "Change permission to **Edit** (or `/permissions edit`) to implement suggestions._"
+        )
+    return None
 
 
 def assistant_disk_path_crosscheck(
@@ -134,18 +174,26 @@ def format_turn_completion_block(
     *,
     path_crosscheck: str | None = None,
     explore_read_turn: bool = False,
+    mode_footer: str | None = None,
 ) -> str:
-    lines = ["── Turn complete (verified on disk) ──"]
+    marker = {"passed": "✓", "failed": "✗", "skipped": "—"}
+
+    lines = ["#### Turn complete", ""]
     if modified_paths:
-        lines.append("Files updated: " + ", ".join(modified_paths))
+        paths_fmt = ", ".join(f"`{p}`" for p in modified_paths)
+        lines.append(f"**Files updated:** {paths_fmt}")
+    elif explore_read_turn:
+        lines.append("**Files updated:** _(none — read/explore turn)_")
     else:
-        if explore_read_turn:
-            lines.append("Files updated: (none — read/explore turn)")
-        else:
-            lines.append("Files updated: (none — read-only or no successful edits)")
-    lines.append("Trust gates:")
-    for gate_line in trust.as_completion_lines():
-        lines.append(f"  · {gate_line}")
+        lines.append(
+            "**Files updated:** _(none — read-only or no successful edits)_"
+        )
+    lines.extend(["", "**Trust gates**", ""])
+    for label, status in trust.gate_rows():
+        sym = marker.get(status, "·")
+        lines.append(f"- {sym} **{label}:** {status}")
     if path_crosscheck:
-        lines.append(path_crosscheck)
+        lines.extend(["", f"> {path_crosscheck}"])
+    if mode_footer:
+        lines.extend(["", "---", "", mode_footer])
     return "\n".join(lines)

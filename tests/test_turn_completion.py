@@ -9,11 +9,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from config import PermissionMode
 from core.turn_completion import (
     DeliveryGateReport,
     TurnTrustReport,
     assistant_disk_path_crosscheck,
     format_turn_completion_block,
+    mode_completion_footer,
 )
 
 
@@ -44,8 +46,8 @@ class TurnCompletionTests(unittest.TestCase):
         trust = TurnTrustReport(syntax="passed", delivery="passed", web_smoke="skipped")
         block = format_turn_completion_block(["index.html"], trust)
         self.assertIn("index.html", block)
-        self.assertIn("Syntax: passed", block)
-        self.assertIn("Delivery: passed", block)
+        self.assertIn("**Syntax:** passed", block)
+        self.assertIn("**Delivery:** passed", block)
 
     def test_crosscheck_suppressed_on_explore_read(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -62,6 +64,34 @@ class TurnCompletionTests(unittest.TestCase):
     def test_delivery_report_lines(self) -> None:
         rep = DeliveryGateReport(passed=False, issues=["index.html not edited"])
         self.assertTrue(any("FAIL" in ln for ln in rep.activity_lines()))
+
+    def test_mode_footer_ask_when_no_edits(self) -> None:
+        foot = mode_completion_footer(
+            ask_mode=True,
+            planning_mode=False,
+            permission=PermissionMode.READ_ONLY,
+            edited_this_turn=False,
+        )
+        self.assertIsNotNone(foot)
+        assert foot is not None
+        self.assertIn("Ask", foot)
+
+    def test_mode_footer_suppressed_after_edits(self) -> None:
+        self.assertIsNone(
+            mode_completion_footer(
+                ask_mode=True,
+                planning_mode=False,
+                permission=PermissionMode.READ_ONLY,
+                edited_this_turn=True,
+            )
+        )
+
+    def test_completion_block_markdown_gates(self) -> None:
+        trust = TurnTrustReport(syntax="passed", delivery="passed", web_smoke="skipped")
+        block = format_turn_completion_block(["index.html"], trust)
+        self.assertIn("#### Turn complete", block)
+        self.assertIn("`index.html`", block)
+        self.assertIn("**Syntax:** passed", block)
 
 
 if __name__ == "__main__":

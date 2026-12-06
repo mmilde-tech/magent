@@ -540,11 +540,26 @@ class AgentSession:
         if turn_trust.delivery == "passed":
             ui.delivery_gate_summary(DeliveryGateReport(passed=True))
         modified = sorted({p.replace("\\", "/") for p in touched_paths})
+        from core.turn_completion import mode_completion_footer
+
+        mode_footer = mode_completion_footer(
+            ask_mode=self.ask_mode,
+            planning_mode=self.planning_mode,
+            permission=self.permission,
+            edited_this_turn=bool(modified),
+        )
+        if mode_footer:
+            out_text = (
+                f"{out_text.rstrip()}\n\n---\n\n{mode_footer}"
+                if out_text.strip()
+                else mode_footer
+            )
         ui.turn_completion_summary(
             modified_paths=modified,
             trust=turn_trust,
             path_crosscheck=cross,
             explore_read_turn=explore,
+            mode_footer=mode_footer,
         )
         self.last_turn_trust = turn_trust
         self._trace_turn_ok = True

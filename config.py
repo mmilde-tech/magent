@@ -143,8 +143,51 @@ def _windows_user_env(name: str) -> str:
         return ""
 
 
+def refresh_llama_server_settings() -> None:
+    """Re-read MAGENT_LLAMA_* / LM host (process env + Windows user profile for GUI children)."""
+    global LLAMA_SERVER_EXE, LLAMA_MODEL_PATH, LLAMA_SERVER_ENABLED, MODEL_SERVER_NAME
+    global LM_STUDIO_HOST, LM_STUDIO_BASE_URL, LLAMA_SERVER_ARGS
+
+    exe = (
+        os.environ.get("MAGENT_LLAMA_SERVER", "").strip().strip('"')
+        or _windows_user_env("MAGENT_LLAMA_SERVER")
+    )
+    model = (
+        os.environ.get("MAGENT_LLAMA_MODEL", "").strip().strip('"')
+        or _windows_user_env("MAGENT_LLAMA_MODEL")
+    )
+    if exe:
+        os.environ.setdefault("MAGENT_LLAMA_SERVER", exe)
+    if model:
+        os.environ.setdefault("MAGENT_LLAMA_MODEL", model)
+
+    LLAMA_SERVER_EXE = exe
+    LLAMA_MODEL_PATH = model
+    LLAMA_SERVER_ENABLED = bool(LLAMA_SERVER_EXE and LLAMA_MODEL_PATH)
+    MODEL_SERVER_NAME = "llama-server" if LLAMA_SERVER_ENABLED else "LM Studio"
+
+    args = (
+        os.environ.get("MAGENT_LLAMA_ARGS", "").strip()
+        or _windows_user_env("MAGENT_LLAMA_ARGS")
+    )
+    if args:
+        LLAMA_SERVER_ARGS = args
+
+    host = (
+        os.environ.get("MAGENT_LLM_STUDIO_HOST", "").strip().rstrip("/")
+        or os.environ.get("MAGENT_LM_STUDIO_HOST", "").strip().rstrip("/")
+        or _windows_user_env("MAGENT_LM_STUDIO_HOST")
+        or _windows_user_env("MAGENT_LLM_STUDIO_HOST")
+    )
+    if not host:
+        host = "http://127.0.0.1:8080" if LLAMA_SERVER_ENABLED else "http://127.0.0.1:1234"
+    LM_STUDIO_HOST = host
+    LM_STUDIO_BASE_URL = f"{LM_STUDIO_HOST}/v1"
+
+
 def refresh_vision_settings() -> None:
     """Re-read MAGENT_VISION_* (process env + Windows user profile)."""
+    refresh_llama_server_settings()
     global VISION_LLAMA_MODEL_PATH, VISION_LLAMA_MMPROJ, VISION_LLAMA_ENABLED
     global VISION_MODEL_ID, VISION_LM_HOST, VISION_LM_BASE_URL
 

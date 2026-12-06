@@ -49,6 +49,7 @@ READ_TURN_USER_SUFFIX = """
 ---
 [mAgent read-only turn] The user asked to read or understand the project — not to change files.
 - Use list/read/search/outline only (no edits, patches, or shell).
+- If they asked for suggestions, improvements, or a plan before edits: put that in chat only; do not write_file/edit_file until they approve in a follow-up message.
 - Do not run browser smoke or chase contrast/theme issues unless the user explicitly asked for QA.
 - Ignore stale open issues in project memory; report what is on disk now, then stop.
 - After covering the main files, reply with a concise summary and end the turn — do not re-read the same paths in a loop."""

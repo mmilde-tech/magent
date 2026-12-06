@@ -108,6 +108,32 @@ class SessionRecord:
         return cls(**data)
 
 
+def delete_session_record(session_id: str) -> str | None:
+    """Remove a saved session file from disk. Returns an error message or None."""
+    if not re.fullmatch(r"[a-f0-9]{12}", session_id or ""):
+        return "Invalid session id"
+    fp = _sessions_dir() / f"{session_id}.json"
+    if not fp.is_file():
+        return "Session not found"
+    try:
+        fp.unlink()
+    except OSError as exc:
+        return str(exc)
+    return None
+
+
+def delete_all_session_records() -> tuple[int, str | None]:
+    """Remove every saved session file. Returns (count_deleted, error message or None)."""
+    deleted = 0
+    for fp in list(_sessions_dir().glob("*.json")):
+        try:
+            fp.unlink()
+            deleted += 1
+        except OSError as exc:
+            return deleted, str(exc)
+    return deleted, None
+
+
 def list_sessions(limit: int = 30) -> list[dict[str, str]]:
     rows: list[dict[str, str]] = []
     for fp in sorted(_sessions_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):

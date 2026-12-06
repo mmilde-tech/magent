@@ -430,6 +430,7 @@ class TextualAgentUI:
         trust,
         path_crosscheck: str | None = None,
         explore_read_turn: bool = False,
+        mode_footer: str | None = None,
     ) -> None:
         from core.turn_completion import format_turn_completion_block
 
@@ -438,6 +439,7 @@ class TextualAgentUI:
             trust,
             path_crosscheck=path_crosscheck,
             explore_read_turn=explore_read_turn,
+            mode_footer=mode_footer,
         )
         self._enter_log_section("completion")
         self._write(f"[bold {SUCCESS}]Completion[/]\n[{FG_MUTED}]{escape(block)}[/]\n")
