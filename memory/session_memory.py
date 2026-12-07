@@ -30,6 +30,16 @@ def _sessions_dir() -> Path:
     return d
 
 
+def workspace_path_key(path: str) -> str:
+    """Normalize workspace paths for session list/filter (Windows-safe)."""
+    if not path:
+        return ""
+    try:
+        return os.path.normcase(str(Path(path).expanduser().resolve()))
+    except OSError:
+        return os.path.normcase(os.path.normpath(path))
+
+
 @dataclass
 class SessionRecord:
     id: str
@@ -122,28 +132,39 @@ def delete_session_record(session_id: str) -> str | None:
     return None
 
 
-def delete_all_session_records() -> tuple[int, str | None]:
-    """Remove every saved session file. Returns (count_deleted, error message or None)."""
+def delete_all_session_records(*, workspace: str | None = None) -> tuple[int, str | None]:
+    """Remove saved session files. Optional workspace scope. Returns (count_deleted, error)."""
+    scope = workspace_path_key(workspace) if workspace else None
     deleted = 0
     for fp in list(_sessions_dir().glob("*.json")):
         try:
+            if scope:
+                data = json.loads(fp.read_text(encoding="utf-8"))
+                if workspace_path_key(str(data.get("workspace", ""))) != scope:
+                    continue
             fp.unlink()
             deleted += 1
+        except json.JSONDecodeError:
+            continue
         except OSError as exc:
             return deleted, str(exc)
     return deleted, None
 
 
-def list_sessions(limit: int = 30) -> list[dict[str, str]]:
+def list_sessions(limit: int = 30, *, workspace: str | None = None) -> list[dict[str, str]]:
+    scope = workspace_path_key(workspace) if workspace else None
     rows: list[dict[str, str]] = []
     for fp in sorted(_sessions_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
             data = json.loads(fp.read_text(encoding="utf-8"))
+            row_ws = str(data.get("workspace", ""))
+            if scope and workspace_path_key(row_ws) != scope:
+                continue
             rows.append(
                 {
                     "id": data.get("id", fp.stem),
                     "title": data.get("title") or "(untitled)",
-                    "workspace": data.get("workspace", ""),
+                    "workspace": row_ws,
                     "updated_at": data.get("updated_at", ""),
                 }
             )

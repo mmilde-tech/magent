@@ -49,6 +49,7 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 | **Docs + UI: llama-first** | README, SETUP_GUIDE, QUICKSTART, `/doctor`/`/model`/`/status` use `MODEL_SERVER_NAME`; LM Studio = optional fallback |
 | **mAgent Kit** | `magent-kit.json`, `core/kit_config.py`, `kit/setup-kit.ps1`, `bootstrap-llama.ps1`, `Launch-Magent.cmd` — [MAGENT_KIT.md](MAGENT_KIT.md) |
 | **SETUP_GUIDE docs** | `setup-guide-docs.js` + `scripts/embed_setup_guide_docs.py` — styled in-page render of key `docs/*.md` |
+| **mAgent Desktop** | Separate [magent-desktop](https://github.com/mmilde-tech/magent-desktop) Electron shell; [DESKTOP_EDITION.md](DESKTOP_EDITION.md) + Desktop `SETUP_GUIDE.html` |
 | **Stability batch (smoke)** | Contrast audit alpha fix, smoke autofix, `/smokefix`, stale smoke context collapse, step bonus at turn cap |
 | **Edit/fix stability** | Web repair turn, read-before-edit auto-peek, re-read loop guard, shell activity log, smoke deferred on fix turns |
 | **User file scope** | `core/edit_file_scope.py` — css/js/html only, named paths, forbid types; tool gate + prompts |

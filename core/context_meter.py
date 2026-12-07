@@ -39,6 +39,7 @@ class ContextMemorySnapshot:
     has_compact_summary: bool
     message_count: int
     model_ctx_tokens: int | None
+    last_prompt_token_est: int | None = None
 
     @property
     def percent(self) -> int:
@@ -60,12 +61,14 @@ def snapshot_context_memory(
     model_id: str | None,
     *,
     last_compact_at: float = 0.0,
+    prompt_token_est: int | None = None,
 ) -> ContextMemorySnapshot:
     limit = max(1, effective_context_char_limit(model_id))
     chars = estimate_message_chars(messages)
-    ratio = min(1.0, chars / limit)
     token_est = chars_to_token_estimate(chars)
     limit_token_est = chars_to_token_estimate(limit)
+    fill_tokens = prompt_token_est if prompt_token_est is not None else token_est
+    ratio = min(1.0, fill_tokens / max(1, limit_token_est))
     has_summary = any(
         is_context_compact_summary(str(m.get("content") or ""))
         for m in messages
@@ -84,7 +87,53 @@ def snapshot_context_memory(
         has_compact_summary=has_summary,
         message_count=len(messages),
         model_ctx_tokens=loaded_context_tokens(model_id),
+        last_prompt_token_est=prompt_token_est,
     )
+
+
+def context_memory_status_parts(snap: ContextMemorySnapshot) -> list[str]:
+    """Human-readable status fragments (CLI sidebar line 2)."""
+    parts: list[str] = [f"{snap.percent}%"]
+    if snap.compacted_recent:
+        parts.append("summarized")
+    elif snap.has_compact_summary:
+        parts.append("includes summary")
+    if snap.band == "high":
+        parts.append("near limit")
+    elif snap.band == "full":
+        parts.append("trim soon")
+    return parts
+
+
+def context_memory_status_note(snap: ContextMemorySnapshot) -> str:
+    return " · ".join(context_memory_status_parts(snap))
+
+
+def context_memory_head_plain(snap: ContextMemorySnapshot) -> str:
+    limit = format_token_count(snap.limit_token_est)
+    if (
+        snap.last_prompt_token_est is not None
+        and snap.last_prompt_token_est > snap.token_est + max(200, snap.token_est // 5)
+    ):
+        return (
+            f"~{format_token_count(snap.last_prompt_token_est)} last / ~{limit} window"
+        )
+    return f"~{format_token_count(snap.token_est)} / ~{limit} window"
+
+
+def _rich_status_tail(snap: ContextMemorySnapshot) -> list[str]:
+    bits: list[str] = [f"[#71717a]{snap.percent}%[/]"]
+    if snap.compacted_recent:
+        bits.append("[dim #71717a]summarized[/]")
+    elif snap.has_compact_summary:
+        bits.append("[dim #71717a]includes summary[/]")
+    if snap.band == "high":
+        bits.append("[dim #d4a574]near limit[/]")
+    elif snap.band == "full":
+        bits.append("[dim #e39494]trim soon[/]")
+    if snap.model_ctx_tokens:
+        bits.append(f"[dim #52525b]n_ctx {format_token_count(snap.model_ctx_tokens)}[/]")
+    return bits
 
 
 def context_memory_meter_markup(
@@ -107,16 +156,5 @@ def context_memory_meter_markup(
         f"[#d4d4d4]~{format_token_count(snap.token_est)}[/]"
         f"[#52525b] / ~{format_token_count(snap.limit_token_est)} tok[/]"
     )
-    tail_bits: list[str] = [f"[#71717a]{snap.percent}%[/]"]
-    if snap.compacted_recent:
-        tail_bits.append("[dim #71717a]summarized[/]")
-    elif snap.has_compact_summary:
-        tail_bits.append("[dim #71717a]includes summary[/]")
-    if snap.band == "high":
-        tail_bits.append("[dim #d4a574]near limit[/]")
-    elif snap.band == "full":
-        tail_bits.append("[dim #e39494]trim soon[/]")
-    if snap.model_ctx_tokens:
-        tail_bits.append(f"[dim #52525b]n_ctx {format_token_count(snap.model_ctx_tokens)}[/]")
-    line2 = f"{bar}  {' · '.join(tail_bits)}"
+    line2 = f"{bar}  {' · '.join(_rich_status_tail(snap))}"
     return f"{head}\n{line2}"

@@ -37,6 +37,8 @@ Open a **new** terminal in your **project folder** and run **`magent`** — that
 
 **Setup guide (HTML):** open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) — short install path; embedded docs include **MAGENT_KIT**, **MCP**, **EDIT_EVAL_LIVE**, trust gates, and more. Regenerate: `python scripts/embed_setup_guide_docs.py`. Promo site: [`magent-web/`](magent-web/) (mirror of standalone `magent-web` repo).
 
+**mAgent Desktop (window app):** separate repo [mmilde-tech/magent-desktop](https://github.com/mmilde-tech/magent-desktop) — same core via `MAGENT_CORE_PATH`, install via `mAgent-Desktop-Setup-*.exe`. Overview: [docs/DESKTOP_EDITION.md](docs/DESKTOP_EDITION.md) · Desktop guide: [magent-desktop SETUP_GUIDE.html](https://github.com/mmilde-tech/magent-desktop/blob/main/SETUP_GUIDE.html).
+
 ## Quick start
 
 Use a **path without spaces** (e.g. `C:\tools\magent`).

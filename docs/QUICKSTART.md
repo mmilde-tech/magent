@@ -6,6 +6,8 @@ Matches the repo **`run.bat`** / **`magent.cmd`** launcher and the Textual UI de
 
 **Easiest path:** [MAGENT_KIT.md](MAGENT_KIT.md) — `kit\setup-kit.ps1`, `bootstrap-llama.ps1`, drop GGUFs, **`install-cli.bat`** once, then **`magent`** from any project folder (no `setx`).
 
+**Prefer a window app?** [mAgent Desktop](https://github.com/mmilde-tech/magent-desktop) uses this same core and llama setup — see [DESKTOP_EDITION.md](DESKTOP_EDITION.md).
+
 ## Run
 
 From your **project folder** (recommended — that folder becomes the workspace):
@@ -151,6 +153,6 @@ Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verif
 | **Workspace profile** | Optional `.local-agent/magent.profile.yaml` (env `MAGENT_*` wins). |
 | **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
 
-Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [STABILIZATION.md](STABILIZATION.md).
+Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [DESKTOP_EDITION.md](DESKTOP_EDITION.md) · [STABILIZATION.md](STABILIZATION.md).
 
 **About:** mAgent was developed with substantial help from [Cursor AI](https://cursor.com) in the Cursor editor.

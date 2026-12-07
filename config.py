@@ -458,7 +458,18 @@ AUTO_ANALYZE_ON_START = os.environ.get("MAGENT_AUTO_ANALYZE", "0").lower() in (
 )
 
 # Warn in status bar when streaming write_file tool JSON exceeds this many chars (0 = off).
-WRITE_FILE_STREAM_WARN_CHARS = int(os.environ.get("MAGENT_WRITE_FILE_STREAM_WARN_CHARS", "12000"))
+WRITE_FILE_STREAM_WARN_CHARS = int(os.environ.get("MAGENT_WRITE_FILE_STREAM_WARN_CHARS", "6000"))
+# During streaming, warn once path is known if the target file on disk is at least this large.
+WRITE_FILE_EXISTING_STREAM_WARN_BYTES = int(
+    os.environ.get("MAGENT_WRITE_FILE_EXISTING_STREAM_WARN_BYTES", "8192")
+)
+# Reject whole-file write_file when the existing file is this large and content looks incomplete.
+WRITE_FILE_EXISTING_DISCOURAGE_BYTES = int(
+    os.environ.get("MAGENT_WRITE_FILE_EXISTING_DISCOURAGE_BYTES", "8192")
+)
+WRITE_FILE_EXISTING_MIN_CONTENT_RATIO = float(
+    os.environ.get("MAGENT_WRITE_FILE_EXISTING_MIN_CONTENT_RATIO", "0.9")
+)
 # Collapse giant tool-call arguments in session history after cancel/fail/interrupt.
 CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS = int(
     os.environ.get("MAGENT_CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS", "25000")

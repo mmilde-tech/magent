@@ -17,6 +17,7 @@ DOC_PATHS = [
     "docs/MAGENT_KIT.md",
     "docs/LLAMA_SERVER.md",
     "docs/QUICKSTART.md",
+    "docs/DESKTOP_EDITION.md",
     "README.md",
     "docs/MCP.md",
     "docs/TRUST_AND_VERIFICATION.md",

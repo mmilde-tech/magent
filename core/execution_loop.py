@@ -301,6 +301,7 @@ class AgentSession:
     last_turn_touched: set[str] = field(default_factory=set)
     _turn_undo_marks: list[int] = field(default_factory=list)
     _last_context_compact_at: float = 0.0
+    _last_prompt_token_est: int = 0
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.expanduser().resolve()
@@ -421,6 +422,7 @@ class AgentSession:
         self.trim_messages(ui)
         ui.activity_note("Writing read-turn summary (no more tools)…")
         ctx_est = chars_to_token_estimate(estimate_message_chars(self.messages))
+        self._last_prompt_token_est = ctx_est
         ui.llm_wait_start(step, self.model_id, context_tokens_est=ctx_est)
         summary = ""
         extra_iters = 0
@@ -1032,6 +1034,7 @@ class AgentSession:
                         f"Turn budget {iteration}/{max_iters} — {budget}."
                     )
                 ctx_est = chars_to_token_estimate(estimate_message_chars(self.messages))
+                self._last_prompt_token_est = ctx_est
                 ui.llm_wait_start(iteration, self.model_id, context_tokens_est=ctx_est)
                 stop_heartbeat = threading.Event()
 
@@ -1063,6 +1066,7 @@ class AgentSession:
                         on_live=_on_live,
                         should_cancel=self.cancel_event.is_set,
                         temperature=edit_turn_temp,
+                        workspace=self.workspace,
                     )
                     if self.cancel_event.is_set():
                         self.messages = sanitize_tool_history(self.messages)
@@ -1074,10 +1078,19 @@ class AgentSession:
                             error="Turn cancelled.",
                         )
                     if llm_err and use_stream:
+                        if self.cancel_event.is_set():
+                            self.messages = sanitize_tool_history(self.messages)
+                            self.messages = repair_orphan_tool_calls(self.messages)
+                            return AgentRunResult(
+                                False,
+                                assistant_text=final_text,
+                                iterations=iteration,
+                                error="Turn cancelled.",
+                            )
                         ui.activity_note(
                             f"Streaming unavailable ({llm_err[:120]}) — using single response"
                         )
-                        if is_transient_llm_error(llm_err):
+                        if is_transient_llm_error(llm_err) and not self.cancel_event.is_set():
                             time.sleep(2.0)
                         message, llm_err, llm_progress = complete_chat(
                             self.client,
@@ -1088,6 +1101,7 @@ class AgentSession:
                             on_live=_on_live,
                             should_cancel=self.cancel_event.is_set,
                             temperature=edit_turn_temp,
+                            workspace=self.workspace,
                         )
                     if (
                         llm_err
@@ -1095,14 +1109,33 @@ class AgentSession:
                         and "connection" in llm_err.lower()
                         and not lmstudio.is_reachable()
                     ):
+                        if self.cancel_event.is_set():
+                            self.messages = sanitize_tool_history(self.messages)
+                            self.messages = repair_orphan_tool_calls(self.messages)
+                            return AgentRunResult(
+                                False,
+                                assistant_text=final_text,
+                                iterations=iteration,
+                                error="Turn cancelled.",
+                            )
                         from core import llama_server
 
                         ui.activity_note(
                             "Coder server offline — auto-recovering once (/server)…"
                         )
                         rec_err = llama_server.recover_all_running(
-                            lambda m: ui.activity_note(m)
+                            lambda m: ui.activity_note(m),
+                            should_cancel=self.cancel_event.is_set,
                         )
+                        if self.cancel_event.is_set():
+                            self.messages = sanitize_tool_history(self.messages)
+                            self.messages = repair_orphan_tool_calls(self.messages)
+                            return AgentRunResult(
+                                False,
+                                assistant_text=final_text,
+                                iterations=iteration,
+                                error="Turn cancelled.",
+                            )
                         if rec_err and not lmstudio.is_reachable():
                             ui.activity_note(rec_err[:280])
                         if lmstudio.is_reachable():
@@ -1115,6 +1148,7 @@ class AgentSession:
                                 on_live=_on_live,
                                 should_cancel=self.cancel_event.is_set,
                                 temperature=edit_turn_temp,
+                                workspace=self.workspace,
                             )
                     if not llm_err and message is not None:
                         self._note_llm_usage(ui, llm_progress)
@@ -1396,13 +1430,33 @@ class AgentSession:
                                 if cmd_ok:
                                     self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":
-                                from tools.write_file_guard import write_file_arguments_unsafe
+                                from tools.write_file_guard import (
+                                    write_file_arguments_unsafe,
+                                    write_file_truncated_recovery_hint,
+                                    write_file_whole_file_risk,
+                                )
 
                                 raw_args = tc.function.arguments or "{}"
                                 unsafe = write_file_arguments_unsafe(raw_args, args)
+                                if not unsafe and tool_path:
+                                    content_val = str(arg_dict.get("content") or "")
+                                    unsafe = write_file_whole_file_risk(
+                                        self.workspace, tool_path, content_val
+                                    )
+                                    if unsafe:
+                                        ui.activity_note(
+                                            "Blocked write_file — large file; use patches."
+                                        )
                                 if unsafe:
-                                    ui.activity_note("Blocked write_file — truncated tool JSON.")
+                                    if "truncat" in unsafe.lower() or "_invalid" in raw_args:
+                                        ui.activity_note(
+                                            "Blocked write_file — truncated tool JSON."
+                                        )
                                     result = {"success": False, "error": unsafe}
+                                    batch_guidance.attach_hint(
+                                        result,
+                                        write_file_truncated_recovery_hint(tool_path),
+                                    )
                                     ui.tool_result(name, result)
                                     _note_tool(name, tool_path, result)
                                     self.messages.append(
@@ -2419,6 +2473,7 @@ class AgentSession:
         ui.activity_note("Plan mode — no tools, waiting for model…")
         try:
             ctx_est = chars_to_token_estimate(estimate_message_chars(plan_messages))
+            self._last_prompt_token_est = ctx_est
             ui.llm_wait_start(1, self.model_id, context_tokens_est=ctx_est)
             use_stream = bool(self.streaming and config.LLM_STREAM_RESPONSE)
 

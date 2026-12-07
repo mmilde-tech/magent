@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 CancelCheck = Callable[[], bool] | None
@@ -120,6 +121,7 @@ def complete_chat(
     on_live: LiveHook = None,
     should_cancel: CancelCheck = None,
     temperature: float | None = None,
+    workspace: Path | None = None,
 ) -> tuple[ChatCompletionMessage | None, str | None, StreamProgress]:
     """
     Returns (message, error, progress). message matches non-streaming shape.
@@ -220,6 +222,7 @@ def complete_chat(
     stream_started = time.monotonic()
     tool_arg_chars = 0
     write_file_warned = False
+    write_file_path_warned = False
     try:
         for chunk in stream_resp:
             if should_cancel and should_cancel():
@@ -278,23 +281,31 @@ def complete_chat(
                                 last_narrative_flush = visible
                                 _emit(flush)
                         _emit(f"Preparing tool(s): {', '.join(names)}")
-                if (
-                    WRITE_FILE_STREAM_WARN_CHARS > 0
-                    and on_live
-                    and not write_file_warned
-                ):
+                if on_live and tool_acc:
+                    from tools.write_file_guard import write_file_stream_hint
+
                     for idx in sorted(tool_acc):
                         fn = tool_acc[idx].get("function") or {}
                         name = str(fn.get("name") or "")
                         if name != "write_file":
                             continue
-                        arg_len = len(str(fn.get("arguments") or ""))
-                        if arg_len >= WRITE_FILE_STREAM_WARN_CHARS:
+                        args = str(fn.get("arguments") or "")
+                        if not write_file_path_warned and len(args) >= 24:
+                            path_hint = write_file_stream_hint(workspace, args)
+                            if path_hint:
+                                write_file_path_warned = True
+                                _emit(path_hint)
+                                break
+                        if (
+                            WRITE_FILE_STREAM_WARN_CHARS > 0
+                            and not write_file_warned
+                            and len(args) >= WRITE_FILE_STREAM_WARN_CHARS
+                        ):
                             write_file_warned = True
-                            kb = max(1, arg_len // 1024)
+                            kb = max(1, len(args) // 1024)
                             _emit(
                                 f"Large write_file stream (~{kb}KB tool JSON) — "
-                                "can take several minutes on 4GB GPUs; Esc to stop."
+                                "can take several minutes; Esc to stop."
                             )
                             break
             if tool_acc and on_live:

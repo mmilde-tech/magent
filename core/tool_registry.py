@@ -186,7 +186,12 @@ def _build_tool_schemas() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "write_file",
-                "description": "Create or overwrite a text file (backs up existing file first). Path must include the file extension (e.g. index.html).",
+                "description": (
+                    "Create a new file or overwrite a small file (backs up existing first). "
+                    "Path must include the extension (e.g. index.html). "
+                    "Do not use for large existing files (>8KB) — use apply_patch, edit_file, "
+                    "or replace_block instead (whole-file JSON often truncates on local models)."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {

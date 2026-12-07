@@ -26,6 +26,12 @@ class ContextMeterTests(unittest.TestCase):
         snap = snapshot_context_memory(msgs, model_id=None)
         self.assertTrue(snap.has_compact_summary)
 
+    def test_last_prompt_raised_fill_ratio(self) -> None:
+        msgs = [{"role": "user", "content": "small"}]
+        base = snapshot_context_memory(msgs, model_id=None)
+        heavy = snapshot_context_memory(msgs, model_id=None, prompt_token_est=20_000)
+        self.assertGreater(heavy.percent, base.percent)
+
     def test_markup_contains_bar(self) -> None:
         snap = snapshot_context_memory(
             [{"role": "user", "content": "hello"}],

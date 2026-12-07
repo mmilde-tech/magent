@@ -7,7 +7,13 @@ from pathlib import Path
 from config import PermissionMode
 from security.backups import BackupStore
 from tools import filesystem as fs
-from tools.write_file_guard import write_file_arguments_unsafe, write_file_overwrite_blocked
+from tools.write_file_guard import (
+    peek_write_file_path,
+    write_file_arguments_unsafe,
+    write_file_overwrite_blocked,
+    write_file_stream_hint,
+    write_file_whole_file_risk,
+)
 
 
 class WriteFileGuardTests(unittest.TestCase):
@@ -20,6 +26,36 @@ class WriteFileGuardTests(unittest.TestCase):
     def test_valid_json_allowed(self) -> None:
         raw = '{"path":"a.py","content":"print(1)\\n"}'
         self.assertIsNone(write_file_arguments_unsafe(raw, raw))
+
+    def test_peek_path_partial_json(self) -> None:
+        partial = '{"path":"styles.css","content":"body {'
+        self.assertEqual(peek_write_file_path(partial), "styles.css")
+
+    def test_stream_hint_large_existing(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            big = ws / "big.css"
+            big.write_text("x" * 9000, encoding="utf-8")
+            hint = write_file_stream_hint(ws, '{"path":"big.css","content":"')
+            self.assertIsNotNone(hint)
+            self.assertIn("apply_patch", hint)
+
+    def test_whole_file_risk_blocks_short_content(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            path = ws / "big.css"
+            path.write_text("a" * 9000, encoding="utf-8")
+            err = write_file_whole_file_risk(ws, "big.css", "short")
+            self.assertIsNotNone(err)
+            self.assertIn("apply_patch", err)
+
+    def test_whole_file_risk_allows_full_replace(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            body = "a" * 9000
+            path = ws / "big.css"
+            path.write_text(body, encoding="utf-8")
+            self.assertIsNone(write_file_whole_file_risk(ws, "big.css", body))
 
     def test_placeholder_marker_blocks(self) -> None:
         err = write_file_overwrite_blocked(

@@ -196,15 +196,22 @@ def ensure_running(status_cb: Callable[[str], None] | None = None) -> str | None
     return _ensure_servers(status_cb, include_vision=False)
 
 
-def ensure_all_running(status_cb: Callable[[str], None] | None = None) -> str | None:
+def ensure_all_running(
+    status_cb: Callable[[str], None] | None = None,
+    *,
+    should_cancel: Callable[[], bool] | None = None,
+) -> str | None:
     """Start coder + optional vision llama-server. Used at mAgent startup."""
-    return _ensure_servers(status_cb, include_vision=True)
+    return _ensure_servers(
+        status_cb, include_vision=True, should_cancel=should_cancel
+    )
 
 
 def recover_all_running(
     status_cb: Callable[[str], None] | None = None,
     *,
     force: bool = False,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> str | None:
     """Restart or start llama-server mid-session after a crash (also used by ``/server``)."""
     global _proc, _vision_proc
@@ -215,7 +222,10 @@ def recover_all_running(
         )
     if force:
         stop_all()
-        return ensure_all_running(status_cb)
+        return ensure_all_running(status_cb, should_cancel=should_cancel)
+
+    if should_cancel and should_cancel():
+        return "Cancelled"
 
     coder_health = _health_status(config.LM_STUDIO_HOST)
     vision_ok = _vision_ready()
@@ -238,13 +248,14 @@ def recover_all_running(
     ):
         stop_vision()
 
-    return ensure_all_running(status_cb)
+    return ensure_all_running(status_cb, should_cancel=should_cancel)
 
 
 def _ensure_servers(
     status_cb: Callable[[str], None] | None,
     *,
     include_vision: bool,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> str | None:
     global _proc, _vision_proc
     if not config.LLAMA_SERVER_ENABLED:
@@ -324,6 +335,8 @@ def _ensure_servers(
         config.VISION_LLAMA_START_TIMEOUT_SEC if include_vision and config.VISION_LLAMA_ENABLED else 0,
     )
     while time.monotonic() < deadline:
+        if should_cancel and should_cancel():
+            return "Cancelled"
         if _coder_ready() and (not include_vision or _vision_ready()):
             say("Coder model ready.")
             if include_vision and config.VISION_LLAMA_ENABLED:
