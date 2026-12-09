@@ -700,11 +700,21 @@ class MAgentApp(App[None]):
 
     def refresh_context_memory(self) -> None:
         try:
+            from core.tool_registry import openai_tool_schemas
+
             meter = self.query_one("#context-memory-meter", ContextMemoryMeter)
+            tool_schemas = getattr(self.session, "_turn_tool_schemas", None)
+            if tool_schemas is None:
+                tool_schemas = openai_tool_schemas(
+                    workspace=self.session.workspace,
+                    permission=self.session.permission,
+                    ask_only=bool(self.session.ask_mode),
+                )
             meter.refresh_from_messages(
                 self.session.messages,
                 self.session.model_id,
                 last_compact_at=self.session._last_context_compact_at,
+                tool_schemas=tool_schemas,
             )
         except Exception:
             pass
@@ -964,6 +974,9 @@ class MAgentApp(App[None]):
         self.session.signal_cancel()
         self.workers.cancel_group(self, "agent")
         report_persist_to_ui(self._ui, self.session.persist())
+        from core import llama_server
+
+        llama_server.shutdown_on_agent_exit()
         self.exit()
 
     def action_help_quit(self) -> None:

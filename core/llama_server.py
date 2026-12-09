@@ -152,11 +152,112 @@ def stop_all() -> None:
     stop()
 
 
+def _port_from_host(host: str | None) -> int | None:
+    if not host or not str(host).strip():
+        return None
+    raw = str(host).strip()
+    if "://" not in raw:
+        raw = f"http://{raw}"
+    parsed = urlparse(raw)
+    if parsed.port:
+        return parsed.port
+    if parsed.scheme in ("https", "wss"):
+        return 443
+    return 80
+
+
+def _win_pids_listening_tcp(local_port: int) -> list[int]:
+    if os.name != "nt" or local_port <= 0:
+        return []
+    pids: set[int] = set()
+    try:
+        out = subprocess.check_output(
+            ["netstat", "-ano"],
+            text=True,
+            errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        return []
+    token = f":{local_port}"
+    for line in out.splitlines():
+        if "LISTENING" not in line.upper() or token not in line:
+            continue
+        parts = line.split()
+        if not parts:
+            continue
+        try:
+            pids.add(int(parts[-1]))
+        except ValueError:
+            continue
+    return sorted(pids)
+
+
+def _win_process_basename(pid: int) -> str:
+    if os.name != "nt" or pid <= 0:
+        return ""
+    try:
+        out = subprocess.check_output(
+            ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
+            text=True,
+            errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        ).strip()
+    except Exception:
+        return ""
+    if not out or out.lower().startswith("info:"):
+        return ""
+    return out.split()[0].lower()
+
+
+def _taskkill_tree(pid: int) -> None:
+    if pid <= 0:
+        return
+    subprocess.run(
+        ["taskkill", "/F", "/T", "/PID", str(pid)],
+        capture_output=True,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+
+
+def _stop_llama_listeners_on_configured_hosts() -> None:
+    """Stop llama-server.exe bound to mAgent coder/vision ports (quit / desktop exit)."""
+    if not config.LLAMA_SERVER_ENABLED or not config.LLAMA_STOP_ON_QUIT:
+        return
+    hosts: list[str] = [config.LM_STUDIO_HOST]
+    if config.VISION_LLAMA_ENABLED:
+        vh = (config.VISION_LM_HOST or "").strip()
+        if vh:
+            hosts.append(vh)
+    seen: set[int] = set()
+    for host in hosts:
+        port = _port_from_host(host)
+        if not port:
+            continue
+        for pid in _win_pids_listening_tcp(port):
+            if pid in seen:
+                continue
+            base = _win_process_basename(pid)
+            if base and "llama-server" not in base:
+                continue
+            seen.add(pid)
+            _taskkill_tree(pid)
+
+
+def shutdown_on_agent_exit() -> None:
+    """Stop mAgent-managed llama children, then listeners on :8080 / :8081 when configured."""
+    stop_all()
+    _stop_llama_listeners_on_configured_hosts()
+
+
 def _register_atexit() -> None:
     global _atexit_registered
     if _atexit_registered:
         return
-    atexit.register(stop_all)
+    # Desktop bridge is a short-lived helper; Electron runs shutdown on app quit.
+    if os.environ.get("MAGENT_DESKTOP_BRIDGE"):
+        return
+    atexit.register(shutdown_on_agent_exit)
     _atexit_registered = True
 
 

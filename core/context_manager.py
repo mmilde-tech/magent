@@ -25,6 +25,25 @@ from core.llm_stream_stats import format_token_count
 WarnFn = Callable[[str], None] | None
 CompactFn = Callable[[list[dict[str, Any]], int], tuple[list[dict[str, Any]], bool]] | None
 
+# Rough chars reserved for tool JSON + chat template (on top of message bodies).
+_CONTEXT_TOOLS_TEMPLATE_FUDGE_CHARS = 2048
+
+
+def message_char_budget(
+    model_id: str | None = None,
+    *,
+    max_chars: int | None = None,
+    tool_schemas: list[dict[str, Any]] | None = None,
+) -> int:
+    """Char budget for chat messages only (tool schemas billed separately on the wire)."""
+    limit = max_chars if max_chars is not None else effective_context_char_limit(model_id)
+    if tool_schemas:
+        from core.tool_schema_compact import estimate_tool_schema_chars
+
+        reserve = estimate_tool_schema_chars(tool_schemas) + _CONTEXT_TOOLS_TEMPLATE_FUDGE_CHARS
+        limit = max(12_000, limit - reserve)
+    return limit
+
 
 def estimate_message_chars(messages: list[dict[str, Any]]) -> int:
     total = 0
@@ -389,6 +408,8 @@ def trim_context(
     *,
     model_id: str | None = None,
     max_chars: int | None = None,
+    tool_schemas: list[dict[str, Any]] | None = None,
+    force_shrink: bool = False,
     on_warn: WarnFn = None,
     compact: CompactFn = None,
     preserve_tool_call_ids: set[str] | None = None,
@@ -399,14 +420,16 @@ def trim_context(
     Tool-call arguments are always repaired to valid JSON first. A raw newline
     inside those strings makes LM Studio return HTTP 500.
     """
-    limit = max_chars if max_chars is not None else effective_context_char_limit(model_id)
+    limit = message_char_budget(model_id, max_chars=max_chars, tool_schemas=tool_schemas)
     messages = repair_orphan_tool_calls(messages)
     messages = sanitize_tool_history(messages)
     messages = _collapse_stale_web_smoke_tools(messages)
     messages = [_repair_message_tool_args(m) if m.get("tool_calls") else m for m in messages]
     before = estimate_message_chars(messages)
-    if before <= limit:
-        if before >= int(limit * CONTEXT_WARN_RATIO) and on_warn:
+    over_budget = before > limit
+    warn_fill = before >= int(limit * CONTEXT_WARN_RATIO)
+    if not over_budget and not (force_shrink and warn_fill):
+        if warn_fill and on_warn:
             est = format_token_count(before // 4)
             lim = format_token_count(limit // 4)
             on_warn(f"Context ~{est} tok (est.) — nearing limit ({lim}).")
@@ -415,6 +438,8 @@ def trim_context(
     # Rewriting earlier messages invalidates the server's prompt cache, so trim rarely:
     # leave the history untouched while it fits, then cut well below the limit in one pass.
     target = int(limit * CONTEXT_TRIM_TARGET_RATIO)
+    if force_shrink:
+        target = min(target, int(limit * 0.55))
     messages = _shrink_stale_payloads(
         messages, preserve_tool_call_ids=preserve_tool_call_ids
     )

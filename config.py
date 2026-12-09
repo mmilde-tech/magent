@@ -56,6 +56,12 @@ LLAMA_SERVER_ARGS = os.environ.get(
 )
 LLAMA_START_TIMEOUT_SEC = int(os.environ.get("MAGENT_LLAMA_START_TIMEOUT_SEC", "300"))
 LLAMA_SERVER_ENABLED = bool(LLAMA_SERVER_EXE and LLAMA_MODEL_PATH)
+# Quit mAgent / Desktop → stop llama-server on configured :8080 / :8081 (set 0 to leave models loaded).
+LLAMA_STOP_ON_QUIT = os.environ.get("MAGENT_STOP_LLAMA_ON_QUIT", "1").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 MODEL_SERVER_NAME = "llama-server" if LLAMA_SERVER_ENABLED else "LM Studio"
 
 

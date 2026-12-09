@@ -24,14 +24,31 @@ class RuntimeAssertionError(Exception):
         self.step_index = step_index
 
 
+def _playwright_install_hint() -> str:
+    return (
+        "From your mAgent folder run once: "
+        ".venv\\Scripts\\python -m playwright install chromium"
+    )
+
+
 def _playwright_missing() -> str | None:
     try:
-        import playwright  # noqa: F401
+        from playwright.sync_api import sync_playwright
     except ImportError:
         return (
             "Playwright not installed in mAgent venv — pip install -r requirements.txt "
-            "and: python -m playwright install chromium"
+            f"and: {_playwright_install_hint()}"
         )
+    try:
+        with sync_playwright() as pw:
+            exe = Path(pw.chromium.executable_path)
+            if not exe.is_file():
+                return f"Playwright Chromium browser missing — {_playwright_install_hint()}"
+    except Exception as exc:
+        msg = str(exc).strip()
+        if "Executable doesn't exist" in msg or "playwright install" in msg.lower():
+            return f"Playwright Chromium browser missing — {_playwright_install_hint()}"
+        return f"Playwright not ready — {msg[:160]}. {_playwright_install_hint()}"
     return None
 
 
@@ -212,7 +229,22 @@ def run_runtime_assertions(
 
     try:
         with sync_playwright() as pw:
-            browser = pw.chromium.launch(headless=True)
+            try:
+                browser = pw.chromium.launch(headless=True)
+            except Exception as exc:
+                msg = str(exc).strip()
+                hint = _playwright_install_hint()
+                if "Executable doesn't exist" in msg:
+                    return {
+                        "success": False,
+                        "passed": False,
+                        "error": f"Playwright Chromium missing. {hint}",
+                    }
+                return {
+                    "success": False,
+                    "passed": False,
+                    "error": f"Playwright launch failed: {msg[:200]}. {hint}",
+                }
             try:
                 pg = browser.new_page(viewport={"width": 1280, "height": 720})
                 pg.on("pageerror", lambda err: js_errors.append(str(err)))

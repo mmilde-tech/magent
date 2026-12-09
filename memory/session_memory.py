@@ -151,19 +151,90 @@ def delete_all_session_records(*, workspace: str | None = None) -> tuple[int, st
     return deleted, None
 
 
+def _user_text_from_message(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "text":
+                if isinstance(part.get("text"), str):
+                    parts.append(part["text"])
+        return "\n".join(parts)
+    return ""
+
+
+def session_display_title(data: dict[str, Any]) -> str:
+    title = str(data.get("title") or "").strip()
+    if title:
+        return title[:120]
+    try:
+        from core.harness_user_suffix import strip_harness_from_user_message
+    except ImportError:
+        strip_harness_from_user_message = lambda t: t  # type: ignore[assignment]
+    for msg in data.get("messages") or []:
+        if not isinstance(msg, dict) or msg.get("role") != "user":
+            continue
+        raw = strip_harness_from_user_message(_user_text_from_message(msg.get("content")))
+        preview = " ".join(raw.split()).strip()
+        if preview:
+            return preview[:72] + ("…" if len(preview) > 72 else "")
+    return "(untitled)"
+
+
+def session_has_transcript(data: dict[str, Any]) -> bool:
+    try:
+        if int(data.get("token_llm_calls") or 0) > 0:
+            return True
+    except (TypeError, ValueError):
+        pass
+    if str(data.get("title") or "").strip():
+        return True
+    messages = data.get("messages") or []
+    if not isinstance(messages, list) or not messages:
+        return False
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        role = msg.get("role")
+        if role == "user":
+            if _user_text_from_message(msg.get("content")).strip():
+                return True
+        if role == "assistant":
+            if _user_text_from_message(msg.get("content")).strip():
+                return True
+            if msg.get("tool_calls"):
+                return True
+    return False
+
+
+def latest_resumable_session(workspace: str) -> str | None:
+    """Most recent saved session for this workspace that has conversation history."""
+    for row in list_sessions(limit=40, workspace=workspace):
+        sid = row.get("id", "")
+        if not sid:
+            continue
+        rec = SessionRecord.load(sid)
+        if rec and rec.messages:
+            return sid
+    return None
+
+
 def list_sessions(limit: int = 30, *, workspace: str | None = None) -> list[dict[str, str]]:
     scope = workspace_path_key(workspace) if workspace else None
     rows: list[dict[str, str]] = []
     for fp in sorted(_sessions_dir().glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
         try:
             data = json.loads(fp.read_text(encoding="utf-8"))
+            if not session_has_transcript(data):
+                continue
             row_ws = str(data.get("workspace", ""))
             if scope and workspace_path_key(row_ws) != scope:
                 continue
             rows.append(
                 {
                     "id": data.get("id", fp.stem),
-                    "title": data.get("title") or "(untitled)",
+                    "title": session_display_title(data),
                     "workspace": row_ws,
                     "updated_at": data.get("updated_at", ""),
                 }

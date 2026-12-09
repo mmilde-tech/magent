@@ -210,6 +210,7 @@ def try_llm_compact_context(
     target_chars: int,
     *,
     last_compact_at: float = 0.0,
+    force: bool = False,
     on_compact_done: Callable[[], None] | None = None,
     on_activity: ActivityFn = None,
     on_warn: WarnFn = None,
@@ -220,7 +221,11 @@ def try_llm_compact_context(
         return messages, False
     if not client or not model_id:
         return messages, False
-    if last_compact_at and (time.monotonic() - last_compact_at) < config.LLM_CONTEXT_COMPACT_COOLDOWN_SEC:
+    if (
+        not force
+        and last_compact_at
+        and (time.monotonic() - last_compact_at) < config.LLM_CONTEXT_COMPACT_COOLDOWN_SEC
+    ):
         return messages, False
 
     head, to_summarize, tail = partition_for_compact(

@@ -8,6 +8,18 @@ from __future__ import annotations
 from config import LLM_TIMEOUT_SEC, LLAMA_SERVER_ENABLED, MODEL_SERVER_NAME
 
 
+def is_context_size_llm_error(err: str | None) -> bool:
+    if not err:
+        return False
+    low = err.lower()
+    return (
+        "exceed_context" in low
+        or "exceeds the available context" in low
+        or ("context size" in low and "exceed" in low)
+        or ("maximum context" in low and "exceed" in low)
+    )
+
+
 def friendly_llm_error(err: str | None) -> str | None:
     if not err:
         return err
@@ -18,6 +30,11 @@ def friendly_llm_error(err: str | None) -> str | None:
             "Heavy models or large tool output in context slow the first token — "
             "try /clear, read_file with start_line/end_line, a smaller quant, "
             "or set MAGENT_LLM_TIMEOUT_SEC higher."
+        )
+    if is_context_size_llm_error(err):
+        return (
+            "Context window full on the model server. mAgent should auto-compact on the next "
+            "turn; use /clear between unrelated tasks, or raise n_ctx in llama-server args."
         )
     if "connection" in low:
         if LLAMA_SERVER_ENABLED:

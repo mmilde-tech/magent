@@ -30,10 +30,12 @@ class ContextMemoryMeter(Static):
         model_id: str | None,
         *,
         last_compact_at: float = 0.0,
+        tool_schemas: list[dict[str, Any]] | None = None,
     ) -> None:
         snap = snapshot_context_memory(
             messages,
             model_id,
             last_compact_at=last_compact_at,
+            tool_schemas=tool_schemas,
         )
         self.update(context_memory_meter_markup(snap))

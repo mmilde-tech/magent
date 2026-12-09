@@ -256,7 +256,8 @@ mAgent then uses LM Studio on `http://127.0.0.1:1234` again, like before.
 
 ## For advanced users
 
-- If llama-server is **already running** on the same address, mAgent uses it and does not start or stop it. That way you can still run it by hand in a separate window.
+- If llama-server is **already running** on the same address, mAgent uses it for the session without starting a second copy.
+- **Quit mAgent or mAgent Desktop** (`Ctrl+Shift+Q`, `/exit`, or close the Desktop app) stops llama on your configured **:8080** / **:8081** ports and frees RAM, unless you set `MAGENT_STOP_LLAMA_ON_QUIT=0` (leave models loaded for other tools).
 - All settings:
 
 | Setting | Default | Meaning |

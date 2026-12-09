@@ -7,6 +7,12 @@ import config
 from core import llama_server
 
 
+class LlamaPortParseTests(unittest.TestCase):
+    def test_port_from_host(self) -> None:
+        self.assertEqual(llama_server._port_from_host("http://127.0.0.1:8080"), 8080)
+        self.assertEqual(llama_server._port_from_host("127.0.0.1:8081"), 8081)
+
+
 class LlamaServerStartTests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()

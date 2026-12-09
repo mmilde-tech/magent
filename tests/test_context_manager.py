@@ -8,7 +8,12 @@ from __future__ import annotations
 import json
 import unittest
 
-from core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
+from core.context_manager import (
+    estimate_message_chars,
+    message_char_budget,
+    repair_tool_arguments,
+    trim_context,
+)
 
 
 class ContextManagerTests(unittest.TestCase):
@@ -240,6 +245,25 @@ class ContextManagerTests(unittest.TestCase):
         first_non_system = next(m for m in out if m.get("role") != "system")
         self.assertNotEqual(first_non_system.get("role"), "tool")
         self.assertTrue(any(m.get("content") == "current-task" for m in out))
+
+    def test_message_char_budget_reserves_tool_schemas(self) -> None:
+        base = message_char_budget(None, max_chars=100_000)
+        tools = [{"type": "function", "function": {"name": "read_file", "description": "x" * 5000}}]
+        with_tools = message_char_budget(None, max_chars=100_000, tool_schemas=tools)
+        self.assertLess(with_tools, base)
+
+    def test_trim_triggers_earlier_with_tool_schema_reserve(self) -> None:
+        tools = [{"type": "function", "function": {"name": "t", "description": "d" * 8000}}]
+        limit = 30_000
+        messages = [{"role": "system", "content": "s"}]
+        for i in range(8):
+            messages.append({"role": "user", "content": f"old-{i}"})
+            messages.append({"role": "assistant", "content": "a" * 2500})
+        messages.append({"role": "user", "content": "current-task"})
+        before = estimate_message_chars(messages)
+        trimmed = trim_context(messages, max_chars=limit, tool_schemas=tools)
+        self.assertLess(estimate_message_chars(trimmed), before)
+        self.assertTrue(any(m.get("content") == "current-task" for m in trimmed))
 
     def test_tool_pair_removed_together_when_needed(self) -> None:
         messages = [

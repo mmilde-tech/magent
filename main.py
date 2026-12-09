@@ -47,6 +47,9 @@ def main_classic(session, model_id, workspace, permission, lm_online) -> int:
             line = prompt_session.prompt(prompt_markup()).strip()
         except (EOFError, KeyboardInterrupt):
             report_persist_to_ui(ui, session.persist())
+            from core import llama_server
+
+            llama_server.shutdown_on_agent_exit()
             console.print("\n[muted]Goodbye.[/]")
             return 0
 
@@ -56,6 +59,9 @@ def main_classic(session, model_id, workspace, permission, lm_online) -> int:
         if line.startswith("/"):
             result = handle_slash_command(line, session=session, ui=ui)
             if result.should_exit:
+                from core import llama_server
+
+                llama_server.shutdown_on_agent_exit()
                 console.print("[muted]Goodbye.[/]")
                 return 0
             continue

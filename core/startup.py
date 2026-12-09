@@ -129,7 +129,7 @@ def bootstrap(
 
     if not session_record:
         session_record = SessionRecord.new(workspace, model_id, permission)
-        session_record.save()
+        # First save happens on persist — avoids empty "(untitled)" files on each app open.
 
     session = AgentSession(
         workspace=workspace,

@@ -11,8 +11,8 @@ from typing import Any, Literal
 
 import config
 from config import CONTEXT_WARN_RATIO
-from core.context_manager import estimate_message_chars
-from core.llm_limits import effective_context_char_limit, loaded_context_tokens
+from core.context_manager import estimate_message_chars, message_char_budget
+from core.llm_limits import loaded_context_tokens
 from core.llm_stream_stats import chars_to_token_estimate, format_token_count
 from core.turn_guidance import is_context_compact_summary
 
@@ -62,8 +62,9 @@ def snapshot_context_memory(
     *,
     last_compact_at: float = 0.0,
     prompt_token_est: int | None = None,
+    tool_schemas: list[dict[str, Any]] | None = None,
 ) -> ContextMemorySnapshot:
-    limit = max(1, effective_context_char_limit(model_id))
+    limit = max(1, message_char_budget(model_id, tool_schemas=tool_schemas))
     chars = estimate_message_chars(messages)
     token_est = chars_to_token_estimate(chars)
     limit_token_est = chars_to_token_estimate(limit)

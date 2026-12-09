@@ -24,7 +24,7 @@ from core.llm_chat import complete_chat
 from core.openai_client import create_lm_studio_client
 from core import lmstudio
 from core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
-from core.llm_errors import friendly_llm_error
+from core.llm_errors import friendly_llm_error, is_context_size_llm_error
 from core.llm_retry import is_transient_llm_error
 from core.tool_batch_guidance import ToolBatchGuidance
 from core.turn_repair import (
@@ -302,6 +302,7 @@ class AgentSession:
     _turn_undo_marks: list[int] = field(default_factory=list)
     _last_context_compact_at: float = 0.0
     _last_prompt_token_est: int = 0
+    _turn_tool_schemas: list[dict] | None = None
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.expanduser().resolve()
@@ -363,7 +364,7 @@ class AgentSession:
         else:
             self.messages.insert(0, {"role": "system", "content": prompt})
 
-    def trim_messages(self, ui: AgentUI | None = None) -> None:
+    def trim_messages(self, ui: AgentUI | None = None, *, force_shrink: bool = False) -> None:
         def _warn(msg: str) -> None:
             if ui is not None:
                 ui.status(msg)
@@ -389,6 +390,7 @@ class AgentSession:
                 msgs,
                 target,
                 last_compact_at=self._last_context_compact_at,
+                force=force_shrink,
                 on_compact_done=_done,
                 on_activity=_activity,
                 on_warn=_warn,
@@ -404,6 +406,8 @@ class AgentSession:
         self.messages = trim_context(
             self.messages,
             model_id=self.model_id,
+            tool_schemas=self._turn_tool_schemas,
+            force_shrink=force_shrink,
             on_warn=_warn,
             compact=_compact if config.LLM_CONTEXT_COMPACT_ENABLED else None,
             preserve_tool_call_ids=getattr(self, "_pinned_read_tool_ids", None),
@@ -643,6 +647,7 @@ class AgentSession:
             rolled_back = True
 
         self.session_record.messages = _sanitize_messages_for_persist(self.messages)
+        self.session_record.workspace = str(self.workspace.resolve())
         self.session_record.model_id = self.model_id
         self.session_record.permission = self.permission.value
         self.session_record.modified_files = [
@@ -735,6 +740,7 @@ class AgentSession:
         contrast_edit_turn = modes.contrast_edit_turn
         file_scope_turn = modes.file_scope_turn
         tools = turn.tools
+        self._turn_tool_schemas = tools
         effective_perm = turn.effective_perm
         ctx = turn.tool_context
         edit_turn_temp = turn.edit_turn_temperature
@@ -1161,6 +1167,28 @@ class AgentSession:
                             iterations=iteration,
                             error="Turn cancelled.",
                         )
+                    if llm_err and is_context_size_llm_error(llm_err):
+                        ui.activity_note(
+                            "Context full on server — summarizing older turns and retrying…"
+                        )
+                        self.trim_messages(ui, force_shrink=True)
+                        ctx_est = chars_to_token_estimate(
+                            estimate_message_chars(self.messages)
+                        )
+                        self._last_prompt_token_est = ctx_est
+                        message, llm_err, llm_progress = complete_chat(
+                            self.client,
+                            model=self.model_id,
+                            messages=self.messages,
+                            tools=tools,
+                            stream=False,
+                            on_live=_on_live,
+                            should_cancel=self.cancel_event.is_set,
+                            temperature=edit_turn_temp,
+                            workspace=self.workspace,
+                        )
+                        if not llm_err and message is not None:
+                            self._note_llm_usage(ui, llm_progress)
                     if llm_err:
                         self.messages = sanitize_tool_history(self.messages)
                         self.messages = repair_orphan_tool_calls(self.messages)
