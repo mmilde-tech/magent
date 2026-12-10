@@ -10,6 +10,31 @@ from typing import Any
 
 from config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS, TOOL_READ_FILE_MAX_CHARS
 
+_INVALID_ARGS_MARK = "_invalid_arguments"
+
+
+def is_invalid_repair_placeholder(parsed: Any) -> bool:
+    return isinstance(parsed, dict) and parsed.get(_INVALID_ARGS_MARK) is True
+
+
+def tool_arguments_json_is_repair_placeholder(args: str) -> bool:
+    raw = (args or "").strip()
+    if _INVALID_ARGS_MARK not in raw:
+        return False
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        return False
+    return is_invalid_repair_placeholder(parsed)
+
+
+def malformed_tool_arguments_message() -> str:
+    return (
+        "Tool arguments were invalid JSON (often max_tokens cut off mid-string on local models). "
+        "Use smaller edit_file hunks, apply_patch, or replace_block — not whole-file payloads."
+    )
+
+
 def parse_tool_arguments(args: str) -> tuple[dict[str, Any], str | None]:
     """Parse tool call JSON; non-object payloads return an error string."""
     raw = (args or "").strip() or "{}"
@@ -19,6 +44,8 @@ def parse_tool_arguments(args: str) -> tuple[dict[str, Any], str | None]:
         return {}, "Malformed tool arguments (expected a JSON object)."
     if not isinstance(parsed, dict):
         return {}, "Tool arguments must be a JSON object."
+    if is_invalid_repair_placeholder(parsed):
+        return {}, malformed_tool_arguments_message()
     return parsed, None
 
 
@@ -110,7 +137,6 @@ def cap_tool_result(name: str, result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-_INVALID_ARGS_MARK = "_invalid_arguments"
 _DROPPED_STREAM_NOTE = json.dumps(
     {
         "_dropped": "aborted_or_failed_tool_stream",

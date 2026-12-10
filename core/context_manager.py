@@ -188,6 +188,11 @@ def repair_tool_arguments(arguments: str, *, max_chars: int | None = None) -> st
         parsed = _parse_tool_json(text)
         valid = False
     if parsed is None:
+        from tools.write_file_guard import peek_write_file_path
+
+        path = peek_write_file_path(text)
+        if path:
+            return json.dumps({"path": path}, ensure_ascii=False)
         return _INVALID_TOOL_ARGUMENTS
     if valid and (max_chars is None or len(text) <= max_chars):
         return text

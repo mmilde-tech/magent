@@ -127,6 +127,11 @@ class ContextManagerTests(unittest.TestCase):
         self.assertTrue(all(ord(ch) >= 32 for ch in old_args))
         self.assertEqual(out[-1]["content"], "latest")
 
+    def test_salvage_path_from_truncated_tool_json(self) -> None:
+        broken = '{"path": "styles.css", "old_string": "body {'
+        fixed = repair_tool_arguments(broken)
+        self.assertEqual(json.loads(fixed)["path"], "styles.css")
+
     def test_raw_newline_inside_tool_arguments_is_repaired(self) -> None:
         broken = '{"path": "styles.css", "old_string": "line1\nline2"}'
         with self.assertRaises(json.JSONDecodeError):

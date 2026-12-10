@@ -162,6 +162,7 @@ MAX_AUTO_CONTINUE = 4
 # Third identical tool call in one turn is a loop, not progress.
 MAX_IDENTICAL_TOOL_CALLS = 3
 _IDENTICAL_TOOL_NUDGE_AT = 2
+_MAX_INVALID_TOOL_JSON_PER_TURN = 3
 
 def tool_call_signature(name: str, arguments: str) -> str:
     try:
@@ -814,6 +815,8 @@ class AgentSession:
         last_tool_signature = ""
         repeat_streak = 0
         repeat_nudge_sent = False
+        invalid_tool_json_streak = 0
+        abort_invalid_tool_json = False
         read_path_counts: dict[str, int] = {}
         read_repeat_nudge: set[str] = set()
         no_progress_by_path: dict[str, int] = {}
@@ -1262,9 +1265,17 @@ class AgentSession:
                         fixed = repair_tool_arguments(raw_args)
                         repaired_args.append(fixed)
                         if fixed != raw_args:
-                            ui.activity_note(
-                                "Repaired tool arguments so the next request stays valid JSON."
-                            )
+                            from core.turn_repair import tool_arguments_json_is_repair_placeholder
+
+                            if tool_arguments_json_is_repair_placeholder(fixed):
+                                ui.activity_note(
+                                    "Tool arguments were truncated or unparseable — "
+                                    "not retrying whole-file JSON."
+                                )
+                            else:
+                                ui.activity_note(
+                                    "Repaired tool arguments so the next request stays valid JSON."
+                                )
                     assistant_msg["tool_calls"] = [
                         {
                             "id": tc.id,
@@ -1320,7 +1331,33 @@ class AgentSession:
                         args = repaired_args[i]
                         arg_dict, arg_err = parse_tool_arguments(args)
                         if arg_err:
+                            invalid_tool_json_streak += 1
                             result = {"success": False, "error": arg_err}
+                            if name in (
+                                "edit_file",
+                                "apply_patch",
+                                "write_file",
+                                "replace_block",
+                                "replace_lines",
+                            ):
+                                from tools.write_file_guard import (
+                                    peek_write_file_path,
+                                    write_file_truncated_recovery_hint,
+                                )
+
+                                peek_path = peek_write_file_path(
+                                    tc.function.arguments or args
+                                )
+                                batch_guidance.attach_hint(
+                                    result,
+                                    write_file_truncated_recovery_hint(peek_path or None),
+                                )
+                            if invalid_tool_json_streak >= _MAX_INVALID_TOOL_JSON_PER_TURN:
+                                ui.activity_note(
+                                    "Stopped: tool JSON failed to parse repeatedly this turn "
+                                    "(truncated model output)."
+                                )
+                                abort_invalid_tool_json = True
                             ui.tool_result(name, result)
                             _note_tool(name, "", result)
                             self.messages.append(
@@ -1331,6 +1368,7 @@ class AgentSession:
                                 }
                             )
                             continue
+                        invalid_tool_json_streak = 0
                         tool_path = str(arg_dict.get("path", "") or "").strip()
                         ui.tool_call(name, args)
                         tools_invoked.append(name)
@@ -2175,6 +2213,18 @@ class AgentSession:
                     ):
                         verify_only_steps_since_edit += len(batch_names)
                     self.trim_messages(ui)
+                    if abort_invalid_tool_json:
+                        self.persist(last_user_preview=user_text)
+                        return AgentRunResult(
+                            False,
+                            assistant_text=final_text,
+                            iterations=iteration,
+                            error=(
+                                "Stopped after repeated unparseable tool JSON "
+                                "(local model output was likely truncated). "
+                                "Retry with smaller edits or raise max_tokens."
+                            ),
+                        )
                     if repeated_name:
                         self.persist(last_user_preview=user_text)
                         return AgentRunResult(

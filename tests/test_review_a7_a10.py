@@ -12,7 +12,8 @@ from pathlib import Path
 from core.context_manager import trim_context
 from core.tool_batch_guidance import ToolBatchGuidance
 from core.turn_guidance import GUIDANCE_MARKER, is_gate_nudge_content
-from core.turn_repair import parse_tool_arguments
+from core.context_manager import _INVALID_TOOL_ARGUMENTS
+from core.turn_repair import parse_tool_arguments, tool_arguments_json_is_repair_placeholder
 
 
 class ParseToolArgumentsTests(unittest.TestCase):
@@ -25,6 +26,13 @@ class ParseToolArgumentsTests(unittest.TestCase):
         d, err = parse_tool_arguments('"path"')
         self.assertEqual(d, {})
         self.assertIsNotNone(err)
+
+    def test_invalid_repair_placeholder_rejected(self) -> None:
+        self.assertTrue(tool_arguments_json_is_repair_placeholder(_INVALID_TOOL_ARGUMENTS))
+        d, err = parse_tool_arguments(_INVALID_TOOL_ARGUMENTS)
+        self.assertEqual(d, {})
+        self.assertIsNotNone(err)
+        self.assertIn("invalid json", err.lower())
 
 
 class ToolBatchGuidanceTests(unittest.TestCase):

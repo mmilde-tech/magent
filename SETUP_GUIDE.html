@@ -49,7 +49,7 @@
   <img src="magent.png" alt="" class="hero-logo" width="200" height="54" decoding="async">
   <h1 class="sr-only">mAgent Setup Guide</h1>
 
-  <p class="lead">Local coding agent for Windows: you describe a task, <strong>Qwen Coder</strong> edits your project through mAgent — no cloud. Follow <a href="#install"><strong>Install</strong></a> below (about 15 minutes once). Prefer a **window app**? See <a href="#desktop"><strong>mAgent Desktop</strong></a> or the <a href="https://github.com/mmilde-tech/magent-desktop" target="_blank" rel="noopener">Desktop repo</a>. Deeper topics: <a href="#more">More help</a> and <code>docs\</code>.</p>
+  <p class="lead">Local coding agent for Windows: you describe a task, <strong>Qwen Coder</strong> on <strong>llama-server</strong> edits your project — no cloud. New here? Read <a href="#start-here"><strong>Your setup path</strong></a> first (terminal + optional Desktop). Details: <a href="#install">Install</a> · <a href="#desktop">Desktop</a> · <a href="#more">More help</a>.</p>
 
   <div class="flow" aria-label="Agent pipeline">
 
@@ -76,7 +76,8 @@
     <h2>On this page</h2>
 
     <nav class="toc-nav" id="toc-nav">
-      <a href="#install">Install (start here)</a>
+      <a href="#start-here">Your setup path</a>
+      <a href="#install">Install (kit steps)</a>
       <a href="#desktop">mAgent Desktop</a>
       <a href="#daily">Every day</a>
       <a href="#security">Privacy &amp; security</a>
@@ -108,8 +109,53 @@
 
   <div id="guide-home">
 
+  <section class="path-spotlight" id="start-here" aria-labelledby="start-here-title">
+    <p class="path-spotlight-kicker">Recommended order</p>
+    <h2 id="start-here-title">Your setup path — terminal, model, then Desktop</h2>
+    <p class="lead-in">Terminal <code>magent</code> and <b>mAgent Desktop</b> share one engine: Python <b>magent</b>, <b>llama-server</b>, and a <b>Qwen3 Coder</b> GGUF. Install that once; Desktop is an optional window on top. About <b>15–20 minutes</b> the first time.</p>
+
+    <ol class="path-phases">
+      <li class="path-phase">
+        <span class="path-phase-label">Phase 1</span>
+        <strong>Engine (required)</strong>
+        <p>Python 3.11+, mAgent repo, llama-server, Qwen3-Coder-30B (or 7B on 16&nbsp;GB RAM). Use the <b>Kit</b> below or classic <code>setx</code> paths.</p>
+      </li>
+      <li class="path-phase">
+        <span class="path-phase-label">Phase 2</span>
+        <strong>Terminal mAgent</strong>
+        <p><code>install-cli.bat</code> once, then <code>magent</code> from <b>your project folder</b>. Wait for <i>Coder model ready</i> · <code>/doctor</code> OK.</p>
+      </li>
+      <li class="path-phase">
+        <span class="path-phase-label">Phase 3</span>
+        <strong>Desktop (optional)</strong>
+        <p>After Phase 2 works: run <code>mAgent-Desktop-Setup….exe</code>, pick workspace. Same llama setup — not a separate model install.</p>
+      </li>
+    </ol>
+
+    <ol class="path-checklist">
+      <li><b>Check hardware</b> — ~24&nbsp;GB RAM for Qwen3-Coder-30B; ~18&nbsp;GB disk for the GGUF; NVIDIA GPU + CUDA llama build recommended.</li>
+      <li><b>Kit (easiest)</b> — follow <a href="#install">Install</a>: <code>setup-kit.ps1</code>, <code>bootstrap-llama.ps1</code>, drop GGUF in <code>models\coder\</code>, <code>install-cli.bat</code>.</li>
+      <li><b>Prove it in terminal</b> — <code>cd C:\projects\my-app</code> → <code>magent</code> → ask for a real file listing (tool calls, not guesswork).</li>
+      <li><b>Add Desktop if you like</b> — <a href="#desktop">mAgent Desktop</a> installer; keep <code>MAGENT_CORE_PATH</code> pointing at your <code>magent</code> clone.</li>
+      <li><b>Daily habit</b> — terminal or Desktop from the <b>project</b> you are editing; quit with <b>Ctrl+Shift+Q</b> to free GPU memory.</li>
+    </ol>
+
+    <div class="tip"><b>Gentle rule:</b> if something fails in Desktop, fix it in terminal first (<code>/doctor</code>, <code>/serverlog</code>) — same core, easier to read errors.</div>
+
+    <details class="more">
+      <summary>Classic install without Kit (<code>setx</code> + manual llama)</summary>
+      <p class="muted">Same phases — only paths differ. See <a href="#doc" class="doc-link" data-doc="docs/LLAMA_SERVER.md">LLAMA_SERVER.md</a>:</p>
+      <ol class="path-checklist">
+        <li>Unzip llama.cpp <b>CUDA</b> (or Vulkan) to e.g. <code>C:\llama\</code> — verify <code>llama-server.exe --list-devices</code>.</li>
+        <li>Download <b>Qwen3-Coder-30B-A3B-Instruct</b> GGUF (Q4_K_S from unsloth is fine); close LM Studio after download.</li>
+        <li><code>setx MAGENT_LLAMA_SERVER</code> and <code>setx MAGENT_LLAMA_MODEL</code> — open a <b>new</b> terminal.</li>
+        <li>Clone mAgent, run <code>install-cli.bat</code>, then <code>magent</code> from your project folder.</li>
+      </ol>
+    </details>
+  </section>
+
   <section class="card" id="install">
-    <h2 class="card-title">Install (recommended: mAgent Kit)</h2>
+    <h2 class="card-title">Install — mAgent Kit (Phase 1 detail)</h2>
     <p>Put mAgent, llama-server, and your model files in <b>one parent folder</b>. No <code>setx</code>. Use a path <b>without spaces</b> (e.g. <code>C:\tools\magent-kit</code>).</p>
 
     <ul class="install-steps">
@@ -154,8 +200,8 @@ magent</pre></div>
   </section>
 
   <section class="card" id="desktop">
-    <h2 class="card-title">mAgent Desktop (window app)</h2>
-    <p><b>mAgent Desktop</b> is a separate installable app — same agent core, same llama setup, Cursor-style chat UI (sessions, Monaco file peek, command palette). It does <b>not</b> replace terminal <code>magent</code>.</p>
+    <h2 class="card-title">mAgent Desktop — Phase 3 (window app)</h2>
+    <p><b>mAgent Desktop</b> is a separate installable app — same agent core, same llama setup, Cursor-style chat UI (sessions, Monaco file peek, command palette). Install it <b>after</b> <a href="#start-here">Phase 1–2</a> work in terminal. It does <b>not</b> replace terminal <code>magent</code>.</p>
     <ul class="install-steps">
       <li><b>Repo:</b> <a href="https://github.com/mmilde-tech/magent-desktop" target="_blank" rel="noopener">github.com/mmilde-tech/magent-desktop</a></li>
       <li><b>Still need:</b> this <b>magent</b> repo + models (Kit or <code>setx</code> above) — Desktop loads core via <code>MAGENT_CORE_PATH</code>.</li>
