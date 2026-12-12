@@ -30,6 +30,49 @@ def denormalize_llm_tool_string(text: str) -> str:
     return out
 
 
+# read_file numbered lines: "12: <original>" — number at column 0, colon, space.
+_READFILE_LINE_PREFIX = re.compile(r"^(\d+): (.*)$")
+
+
+def strip_copied_read_file_line_numbers(text: str) -> tuple[str, bool]:
+    """If every nonempty line looks like a numbered read_file dump, strip those prefixes.
+
+    Local models often paste `12: function foo()` into old_string. The disk file
+    has `function foo()` — this recovers the quote. Object keys like `  12: foo`
+    (leading indent) are left alone.
+    """
+    if not text:
+        return text, False
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    nums: list[int] = []
+    stripped: list[str] = []
+    nonempty = 0
+    for ln in lines:
+        if ln == "":
+            stripped.append("")
+            continue
+        m = _READFILE_LINE_PREFIX.match(ln)
+        if not m:
+            return text, False
+        nonempty += 1
+        nums.append(int(m.group(1)))
+        stripped.append(m.group(2))
+    if nonempty < 1:
+        return text, False
+    if len(nums) >= 2:
+        sequential = all(nums[i] == nums[i - 1] + 1 for i in range(1, len(nums)))
+        if not sequential:
+            return text, False
+    return "\n".join(stripped), True
+
+
+def prepare_edit_quote(text: str) -> tuple[str, bool]:
+    """JSON-unescape, then strip copied read_file line numbers if present."""
+    raw = denormalize_llm_tool_string(text)
+    stripped, did = strip_copied_read_file_line_numbers(raw)
+    return stripped, did
+
+
 def patch_lines_equivalent(
     expected: str,
     actual: str,

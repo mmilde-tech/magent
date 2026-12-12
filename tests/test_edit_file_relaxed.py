@@ -35,6 +35,21 @@ class EditFileRelaxedTests(unittest.TestCase):
             self.assertEqual(res.get("match_mode"), "relaxed_whitespace")
             self.assertIn("4px", path.read_text(encoding="utf-8"))
 
+    def test_strips_read_file_line_numbers_from_quote(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "app.js"
+            path.write_text("function main() {\n  return 1;\n}\n", encoding="utf-8")
+            res = tool_edit_file(
+                Path(td),
+                "app.js",
+                "1: function main() {\n2:   return 1;\n3: }",
+                "1: function main() {\n2:   return 2;\n3: }",
+                PermissionMode.EDIT,
+            )
+            self.assertTrue(res.get("success"), res)
+            self.assertTrue(res.get("stripped_line_numbers"))
+            self.assertIn("return 2", path.read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -102,10 +102,13 @@ def edit_mismatch_feedback(
     if not matches:
         return {}
     best = matches[0]
+    file_lines = file_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    copy_old = "\n".join(file_lines[best.start_line - 1 : best.end_line])
     out: dict[str, str] = {
         "closest_match_score": str(best.score),
         "closest_match_lines": f"{best.start_line}-{best.end_line}",
         "closest_excerpt": numbered_excerpt(file_text, best.start_line, best.end_line),
+        "copy_this_old_string": copy_old,
     }
     diff = unified_diff_snippet(old_string, file_text, best)
     if diff:
