@@ -562,21 +562,23 @@ def run_runtime_verify_gate(
         )
         action = boot.get("action")
         if action in ("created", "updated"):
+            disc = boot.get("discovery") or {}
+            kind = disc.get("suite_kind") or "interactive"
             ui.activity_note(
                 f"Runtime-verify bootstrap {action} {boot.get('path', '')} "
-                f"({boot.get('steps', 0)} steps, preview={boot.get('discovery', {}).get('preview')})"
+                f"({boot.get('steps', 0)} steps, {kind} suite)."
             )
         elif action == "skip" and boot.get("reason") == "nothing_to_test":
             ui.activity_note(
-                "Runtime verify: no preview/sliders found in index.html — "
-                "behavior not gated (add ids or ensure_runtime_verify)."
+                "Runtime verify: could not infer page checks from index.html — "
+                "call ensure_runtime_verify or add .local-agent/runtime-verify.yaml."
             )
 
     if not runtime_verify_path(workspace).is_file():
         if behavioral_verify_wanted(user_text, workspace, touched_paths):
             turn_trust.runtime_verify = "skipped"
             ui.activity_note(
-                "Runtime verify skipped — no behavioral suite could be generated."
+                "Runtime verify skipped — no behavioral suite on disk (bootstrap found nothing)."
             )
         return GateStepResult("proceed")
     result = evaluate_runtime_verify_gate(workspace, touched_paths)

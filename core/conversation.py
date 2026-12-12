@@ -93,6 +93,24 @@ def augment_user_text_for_vision_fix(user_text: str) -> str:
         return user_text
     return user_text.rstrip() + VISION_FIX_USER_SUFFIX
 
+
+VISUAL_RECREATE_USER_SUFFIX = """
+
+---
+[mAgent visual recreate] The vision summary is a build spec for the attached example.
+- Implement every region. Keep each primitive (a table stays a table, a stat row stays a row of cards, nav stays nav).
+- Keep every string listed in the spec.
+- Put the tokens in CSS variables and use them.
+- Do not replace a region with a simpler widget.
+- When a later message names one region from visual compare, patch only that region.
+"""
+
+
+def augment_user_text_for_visual_recreate(user_text: str) -> str:
+    if VISUAL_RECREATE_USER_SUFFIX.strip() in user_text:
+        return user_text
+    return user_text.rstrip() + VISUAL_RECREATE_USER_SUFFIX
+
 COMPACT_CORE_RULES = """Rules:
 - Keep calling tools until the task is done or blocked; end with a clear done summary.
 - Disk changes only via edit_file or write_file — not chat-only diffs.

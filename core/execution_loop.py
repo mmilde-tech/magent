@@ -730,6 +730,10 @@ class AgentSession:
         modes = turn.modes
         vision_qa_turn = modes.vision_qa_turn
         vision_fix_turn = modes.vision_fix_turn
+        reference_images = [
+            p for p in (turn.reference_image_paths or []) if isinstance(p, Path) and p.is_file()
+        ]
+        recreate_passes = 0
         read_only_turn = modes.read_only_turn
         tool_free_turn = modes.tool_free_turn
         smoke_fixup_turn = modes.smoke_fixup_turn
@@ -2411,6 +2415,40 @@ class AgentSession:
 
                 if ctx.tests_passed_this_turn:
                     turn_trust.project_tests = "passed"
+                from core.visual_recreate import next_recreate_step
+
+                recreate_step = next_recreate_step(
+                    enabled=bool(modes.visual_recreate_turn)
+                    and bool(reference_images)
+                    and not self.ask_mode,
+                    passes_done=recreate_passes,
+                    workspace=self.workspace,
+                    reference_images=reference_images,
+                    touched_paths=touched_paths,
+                    successful_edits=successful_edits,
+                    on_activity=ui.activity_note if hasattr(ui, "activity_note") else None,
+                )
+                if recreate_step.activity and recreate_step.status != "continue":
+                    ui.activity_note(recreate_step.activity)
+                if (
+                    recreate_step.status == "continue"
+                    and recreate_step.guidance
+                    and iteration < iter_limit
+                ):
+                    recreate_passes += 1
+                    if recreate_step.activity:
+                        ui.activity_note(recreate_step.activity)
+                    push_guidance(self.messages, recreate_step.guidance)
+                    self.trim_messages(ui)
+                    continue
+                if recreate_step.status == "continue" and recreate_step.guidance:
+                    final_text = (
+                        final_text.rstrip()
+                        + "\n\nVisual compare ran out of tool steps before the next patch:\n"
+                        + recreate_step.guidance
+                    )
+                elif recreate_step.footnote:
+                    final_text = final_text.rstrip() + "\n\n" + recreate_step.footnote
                 return self.finish_successful_turn(
                     ui,
                     user_text=user_text,

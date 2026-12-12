@@ -62,6 +62,8 @@ def user_explore_read_intent(user_text: str, workspace: Path | None = None) -> b
     """User asked to read/explain the project — mentioning paths in the reply is expected."""
     if not user_text or user_fix_intent(user_text):
         return False
+    if intent_signals.user_visual_recreate_intent(user_text):
+        return False
     if intent_signals.user_read_only_intent(user_text, workspace):
         return True
     return bool(_HTML_READ_ONLY.search(user_text)) and not bool(_HTML_EDIT_VERB.search(user_text))

@@ -18,6 +18,7 @@ from core.conversation import (
     augment_user_text_for_read_turn,
     augment_user_text_for_vision_fix,
     augment_user_text_for_vision_qa,
+    augment_user_text_for_visual_recreate,
 )
 from core.edit_file_scope import (
     UserEditFileScope,
@@ -59,6 +60,7 @@ class TurnSetupResult:
     use_vision: bool
     model_error: str | None = None
     edit_turn_temperature: float | None = None
+    reference_image_paths: list[Path] | None = None
 
 
 def resolve_inline_images(
@@ -121,7 +123,14 @@ def apply_vision_bridge_if_needed(
     vision_bridged = False
     if image_paths and not use_vision:
         if vision_bridge_configured():
-            ui.activity_note("Describing image(s) with vision model for the coder…")
+            from core.intent_signals import user_visual_recreate_intent
+
+            if user_visual_recreate_intent(user_text):
+                ui.activity_note(
+                    "Writing a design spec from the example image for the coder…"
+                )
+            else:
+                ui.activity_note("Describing image(s) with vision model for the coder…")
         user_text, image_paths, v_status, v_err = apply_vision_bridge_for_text_model(
             user_text, image_paths
         )
@@ -195,6 +204,8 @@ def build_user_message_content(
     if isinstance(user_content, str):
         from core.syntax_remediation import runtime_behavior_hint
 
+        if state.visual_recreate_turn and state.vision_fix_turn and not ask_mode:
+            user_content = augment_user_text_for_visual_recreate(user_content)
         bh = runtime_behavior_hint(user_text)
         if bh and bh not in user_content:
             user_content = user_content.rstrip() + "\n\n" + bh
@@ -239,6 +250,7 @@ def setup_turn(
     if profile_note and "applied" in profile_note.lower():
         ui.activity_note(profile_note)
     user_text, image_paths = resolve_inline_images(workspace, user_text, image_paths, ui)
+    reference_image_paths = list(image_paths)
     model_id, model_error = ensure_agent_model(model_id, ui)
     user_text, image_paths, use_vision, vision_bridged = apply_vision_bridge_if_needed(
         user_text, image_paths, model_id, trim_messages_cb, ui
@@ -250,6 +262,7 @@ def setup_turn(
         ask_mode=ask_mode,
         vision_bridged=vision_bridged,
         file_scope_active=edit_file_scope.active,
+        reference_attached=bool(reference_image_paths),
     )
     mode_report = build_turn_mode_report(
         user_text,
@@ -321,4 +334,5 @@ def setup_turn(
         use_vision=use_vision,
         model_error=model_error,
         edit_turn_temperature=edit_turn_temperature,
+        reference_image_paths=reference_image_paths,
     )

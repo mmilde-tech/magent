@@ -16,9 +16,11 @@ pip install -r requirements.txt
 python -m playwright install chromium
 ```
 
-**Auto-bootstrap (default on):** On web-repair / broken-slider turns, mAgent scans `index.html`
-and linked JS, writes `.local-agent/runtime-verify.yaml` (`magent_managed: true`), and runs the
-suite at turn end. Set `magent_managed: false` in that file to keep your own steps. Env:
+**Auto-bootstrap (default on):** On static-site turns that touch HTML/JS/CSS, mAgent scans
+`index.html` and linked JS, writes `.local-agent/runtime-verify.yaml` (`magent_managed: true`),
+and runs the suite at turn end. Discovery uses **interactive** checks (preview, sliders, generate
+buttons) when present; otherwise a **generic** suite (landmarks, safe clicks, no JS errors).
+Set `magent_managed: false` in that file to keep your own steps. Env:
 `MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP`, `MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR`.
 
 Manual copy still works:

@@ -25,6 +25,7 @@ class FakeLlmDeliveryLoopTests(unittest.TestCase):
     @patch.object(config, "TYPECHECK_GATE_ENABLED", False)
     @patch.object(config, "EDIT_PREVIEW_ENABLED", False)
     @patch.object(config, "ACT_REPORT_GATE_ENABLED", False)
+    @patch.object(config, "RUNTIME_VERIFY_GATE_ENABLED", False)
     @patch("core.execution_loop.complete_chat")
     @patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
     @patch("core.execution_loop.lmstudio.ensure_model_loaded")

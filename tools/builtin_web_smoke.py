@@ -140,6 +140,58 @@ def _serve(workspace: Path, port: int) -> http.server.HTTPServer:
     return http.server.HTTPServer(("127.0.0.1", port), handler)
 
 
+def capture_static_page_screenshot(
+    workspace: Path,
+    page_rel: str,
+    dest: Path,
+) -> str | None:
+    """Save a light-theme screenshot. Return an error string, or None on success.
+
+    Does not run contrast, theme, or smoke checks. Failures stay non-fatal for the caller.
+    """
+    ws = workspace.resolve()
+    rel = page_rel.replace("\\", "/").lstrip("/")
+    if not (ws / rel).is_file():
+        return f"missing page {rel}"
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return "Playwright is not installed"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    port = _free_port()
+    server = _serve(ws, port)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        url = f"http://127.0.0.1:{port}/{rel}"
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(
+                    color_scheme="light",
+                    viewport={"width": 1440, "height": 900},
+                )
+                resp = page.goto(url, wait_until="domcontentloaded", timeout=25_000)
+                if resp is None or not resp.ok:
+                    status = resp.status if resp else "no response"
+                    return f"GET {rel} failed (HTTP {status})"
+                page.wait_for_timeout(150)
+                page.screenshot(path=str(dest), full_page=True)
+            finally:
+                browser.close()
+    except Exception as exc:
+        msg = str(exc)
+        if "Executable doesn't exist" in msg:
+            return "Chromium is not installed for Playwright"
+        return msg[:300]
+    finally:
+        server.shutdown()
+        thread.join(timeout=5)
+    if not dest.is_file() or dest.stat().st_size == 0:
+        return "screenshot file was empty"
+    return None
+
+
 def doctor_web_smoke_lines() -> list[str]:
     try:
         from playwright.sync_api import sync_playwright

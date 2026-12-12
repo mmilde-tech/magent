@@ -57,6 +57,20 @@ _IMAGE_REFERENCE = re.compile(
     r"(from|in|of)\s+(the\s+)?(image|screenshot|picture)"
     r")\b"
 )
+# Build the screen so it looks like the attachment — not a describe-only question.
+_VISUAL_RECREATE = re.compile(
+    r"(?iu)("
+    r"\bre-?create\b|"
+    r"\breproduce\b.{0,48}\b(?:page|design|dashboard|ui|layout|screen|mock(?:up)?|interface|look)\b|"
+    r"\brebuild\b.{0,48}\b(?:page|design|dashboard|ui|layout|screen|mock(?:up)?|interface)\b|"
+    r"\bas\s+close\s+as\s+possible\b|"
+    r"\bpixel[-\s]?perfect\b|"
+    r"\blook(?:s|ing)?\s+(?:as\s+)?(?:close|like|similar)\b.{0,80}\b"
+    r"(?:example|image|screenshot|picture|mock(?:up)?|design|reference|this)\b|"
+    r"\b(?:match|replicate|mimic|mirror)\b.{0,80}\b"
+    r"(?:layout|design|ui|style|look|dashboard|screenshot|image|example|mock(?:up)?)\b"
+    r")"
+)
 _VISION_SUMMARY_MARKER = "[Vision summary"
 
 
@@ -67,6 +81,29 @@ def user_message_part(text: str) -> str:
     if _VISION_SUMMARY_MARKER in text:
         return text.split("\n---\n", 1)[0].strip()
     return text.strip()
+
+
+def user_visual_recreate_intent(user_text: str) -> bool:
+    """User wants the page rebuilt to look like an attached example."""
+    part = user_message_part(user_text or "")
+    if not part:
+        return False
+    if _IMAGE_QA.search(part) and not _VISUAL_RECREATE.search(part) and not _IMAGE_REFERENCE.search(
+        part
+    ):
+        return False
+    if not (_IMAGE_REFERENCE.search(part) or _VISUAL_RECREATE.search(part)):
+        return False
+    # "fix it, it doesn't match the screenshot" stays a normal bugfix.
+    # Rebuilding the whole screen needs a design/layout ask, or an explicit recreate.
+    if user_fix_intent(part) and not re.search(
+        r"(?iu)\b(re-?create|as\s+close\s+as\s+possible|pixel[-\s]?perfect|look(?:s|ing)?\s+like)\b",
+        part,
+    ):
+        if re.search(r"(?iu)\b(layout|design|dashboard|mock(?:up)?)\b", part):
+            return True
+        return False
+    return True
 
 _PROJECT_READ = re.compile(
     r"(?iu)\b("
@@ -194,6 +231,8 @@ def user_vision_qa_intent(
     if not user_text:
         return False
     user_part = user_message_part(user_text)
+    if user_visual_recreate_intent(user_part):
+        return False
     if _IMAGE_QA.search(user_part):
         if user_fix_intent(user_part):
             return False
@@ -245,13 +284,27 @@ _SUGGEST_IMPROVEMENTS = re.compile(
 )
 
 
+def _touch_ban_with_edit(part: str) -> bool:
+    """'fix X — do not touch Y' limits files. It does not mean 'do not edit yet'."""
+    touch_ban = re.search(r"(?iu)\b(?:don'?t|do\s+not)\s+touch\b", part)
+    other_hold = re.search(
+        r"(?iu)\b(?:don'?t|do\s+not)\s+(?:edit|change|modify)\b",
+        part,
+    )
+    has_edit = bool(
+        _I18N_FIX.search(part) or _EN_EDIT_FALLBACK.search(part) or _I18N_EDIT.search(part)
+    )
+    return bool(touch_ban and has_edit and not other_hold)
+
+
 def user_defer_edit_intent(user_text: str) -> bool:
     """User wants review or suggestions in chat before any writes this turn."""
     if not user_text:
         return False
     part = user_message_part(user_text)
     if _DEFER_EDIT_UNTIL_APPROVED.search(part):
-        return True
+        if not _touch_ban_with_edit(part):
+            return True
     if user_fix_intent(part):
         return False
     if _SUGGEST_IMPROVEMENTS.search(part) and not re.search(
@@ -267,6 +320,8 @@ def user_read_only_intent(user_text: str, workspace: Path | None = None) -> bool
     if not user_text:
         return False
     part = user_message_part(user_text)
+    if user_visual_recreate_intent(part):
+        return False
     if user_defer_edit_intent(part):
         return True
     if user_fix_intent(user_text):
@@ -288,6 +343,8 @@ def user_has_edit_intent(user_text: str, workspace: Path | None = None) -> bool:
     if not user_text:
         return False
     user_part = user_message_part(user_text)
+    if user_visual_recreate_intent(user_part):
+        return True
     if user_vision_qa_intent(user_part, workspace=workspace):
         return False
     if user_read_only_intent(user_part, workspace):

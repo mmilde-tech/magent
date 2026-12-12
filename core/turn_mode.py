@@ -22,6 +22,7 @@ from core.intent_signals import (
     user_scoped_edit_turn,
     user_smoke_fixup_turn,
     user_vision_qa_intent,
+    user_visual_recreate_intent,
     user_wants_smoke_driven_fixes,
     user_web_repair_turn,
 )
@@ -33,6 +34,7 @@ class TurnModeState:
 
     vision_qa_turn: bool = False
     vision_fix_turn: bool = False
+    visual_recreate_turn: bool = False
     read_only_turn: bool = False
     tool_free_turn: bool = False
     smoke_fixup_turn: bool = False
@@ -68,6 +70,11 @@ TURN_MODE_HINTS: tuple[TurnModeHint, ...] = (
         "vision_qa",
         "Image Q&A — answer from vision summary (no project scan)",
         lambda s, _ask: s.vision_qa_turn,
+    ),
+    TurnModeHint(
+        "visual_recreate",
+        "Visual recreate — build from the design spec, then compare to the example",
+        lambda s, _ask: s.visual_recreate_turn,
     ),
     TurnModeHint(
         "vision_fix",
@@ -129,11 +136,15 @@ def compute_turn_mode_state(
     ask_mode: bool,
     vision_bridged: bool,
     file_scope_active: bool,
+    reference_attached: bool = False,
 ) -> TurnModeState:
     vision_qa_turn = vision_bridged and user_vision_qa_intent(
         user_text,
         vision_summary_in_message=vision_bridged,
         workspace=workspace,
+    )
+    visual_recreate_turn = user_visual_recreate_intent(user_text) and (
+        vision_bridged or reference_attached
     )
     vision_fix_turn = (
         vision_bridged
@@ -159,6 +170,7 @@ def compute_turn_mode_state(
     return TurnModeState(
         vision_qa_turn=vision_qa_turn,
         vision_fix_turn=vision_fix_turn,
+        visual_recreate_turn=visual_recreate_turn,
         read_only_turn=read_only_turn,
         tool_free_turn=tool_free_turn,
         smoke_fixup_turn=smoke_fixup_turn,
@@ -193,6 +205,8 @@ def turn_activity_note(
         mode = derive_harness_mode(state, ask_mode=ask_mode)
         budget = max_iterations if max_iterations is not None else max_iterations_for_mode(state)
         note = harness_activity_note(mode, max_iterations=budget)
+        if state.visual_recreate_turn and mode != "explore":
+            note += " · visual recreate"
         if state.file_scope_turn and file_scope_summary:
             return f"FILE SCOPE ACTIVE — {file_scope_summary} (this turn only)"
         return note

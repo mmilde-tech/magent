@@ -70,6 +70,9 @@ def apply_vision_bridge_for_text_model(
             "Set MAGENT_VISION_LLAMA_MODEL (E:\\models\\…VLM.gguf + mmproj) or "
             "MAGENT_VISION_MODEL_ID + MAGENT_VISION_LM_HOST; restart mAgent after setx.",
         )
+    from core.intent_signals import user_visual_recreate_intent
+
+    recreate = user_visual_recreate_intent(user_text)
     augmented, v_err = describe_user_images(image_paths, user_text)
     if v_err:
         names = ", ".join(p.name for p in image_paths)
@@ -79,7 +82,12 @@ def apply_vision_bridge_for_text_model(
             None,
             v_err,
         )
-    return augmented, [], "Attached images summarized as text for the coding model.", None
+    status = (
+        "Attached images converted to a design spec for the coding model."
+        if recreate
+        else "Attached images summarized as text for the coding model."
+    )
+    return augmented, [], status, None
 
 
 def describe_user_images(
@@ -112,12 +120,70 @@ def describe_user_images(
             f"Model {model_id} does not look like a vision model — pick a VLM id for MAGENT_VISION_MODEL_ID",
         )
 
+    from core.intent_signals import user_visual_recreate_intent
+    from core.visual_recreate import (
+        CROP_INSTRUCTION,
+        DESIGN_SPEC_INSTRUCTION,
+        describe_region_crops,
+        merge_design_spec,
+    )
+
+    recreate = user_visual_recreate_intent(user_text)
     paths = downscale_images_for_vision(
         image_paths, max_edge=config.VISION_DESCRIBE_MAX_EDGE
     )
-    prompt = f"{_DESCRIBE_INSTRUCTION}\n\nUser message:\n{user_text.strip()}"
+    instruction = DESIGN_SPEC_INSTRUCTION if recreate else _DESCRIBE_INSTRUCTION
+    prompt = f"{instruction}\n\nUser message:\n{user_text.strip()}"
     content = build_user_content(prompt, paths)
     client = create_vision_client()
+    body, err = _vision_text(client, model_id, content)
+    if err:
+        return user_text, err
+    if recreate and image_paths:
+
+        def _describe_crop(label: str, crop_path: Path) -> tuple[str, str | None]:
+            crop_prompt = (
+                f"{CROP_INSTRUCTION}\n\nCrop: {label}\n\nUser message:\n{user_text.strip()}"
+            )
+            scaled = downscale_images_for_vision(
+                [crop_path], max_edge=config.VISION_DESCRIBE_MAX_EDGE
+            )
+            return _vision_text(
+                client,
+                model_id,
+                build_user_content(crop_prompt, scaled),
+            )
+
+        body = merge_design_spec(
+            body,
+            describe_region_crops(image_paths[0], describe_crop=_describe_crop),
+        )
+    cap = (
+        config.VISION_RECREATE_SUMMARY_MAX_CHARS
+        if recreate
+        else config.VISION_SUMMARY_MAX_CHARS
+    )
+    if cap > 0 and len(body) > cap:
+        body = body[: cap - 24] + f"\n…[{len(body) - cap + 24} chars trimmed]"
+    names = ", ".join(p.name for p in image_paths)
+    footer = (
+        "Use the summary above as the build spec. The coding model did not receive raw images. "
+        "Keep every region and primitive."
+        if recreate
+        else "Use the summary above as ground truth for pixels; the coding model did not receive raw images."
+    )
+    augmented = (
+        f"{user_text.rstrip()}\n\n"
+        f"---\n"
+        f"[Vision summary of attached image(s): {names}]\n"
+        f"{body}\n"
+        f"---\n"
+        f"{footer}"
+    )
+    return augmented, None
+
+
+def _vision_text(client: OpenAI, model_id: str, content: str | list) -> tuple[str, str | None]:
     message, err, _progress = complete_chat(
         client,
         model=model_id,
@@ -126,20 +192,8 @@ def describe_user_images(
         stream=False,
     )
     if err or message is None:
-        return user_text, err or "vision describe call failed"
+        return "", err or "vision describe call failed"
     body = strip_think_blocks(message.content or "").strip()
     if not body:
-        return user_text, "vision model returned empty description"
-    cap = config.VISION_SUMMARY_MAX_CHARS
-    if cap > 0 and len(body) > cap:
-        body = body[: cap - 24] + f"\n…[{len(body) - cap + 24} chars trimmed]"
-    names = ", ".join(p.name for p in image_paths)
-    augmented = (
-        f"{user_text.rstrip()}\n\n"
-        f"---\n"
-        f"[Vision summary of attached image(s): {names}]\n"
-        f"{body}\n"
-        f"---\n"
-        f"Use the summary above as ground truth for pixels; the coding model did not receive raw images."
-    )
-    return augmented, None
+        return "", "vision model returned empty description"
+    return body, None

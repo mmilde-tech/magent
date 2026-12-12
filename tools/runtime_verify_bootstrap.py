@@ -47,6 +47,25 @@ _CONTAINER_ID = re.compile(
 _JS_PREVIEW_ID = re.compile(
     r"""(?i)getElementById\s*\(\s*["']([^"']*(?:preview|gradient)[^"']*)["']\s*\)""",
 )
+_GENERIC_BTN_ID = re.compile(
+    r"""(?is)<button[^>]*\bid\s*=\s*["']([^"']+)["']""",
+)
+_GENERIC_ROLE_BTN = re.compile(
+    r"""(?is)<[^>]*\brole\s*=\s*["']button["'][^>]*\bid\s*=\s*["']([^"']+)["']""",
+)
+_NAV_ANCHOR_ID = re.compile(
+    r"""(?is)<a[^>]*\bid\s*=\s*["']([^"']+)["'][^>]*\bhref\s*=\s*["']([^"']+)["']""",
+)
+_ROLE_TAB = re.compile(
+    r"""(?is)<[^>]*\brole\s*=\s*["']tab["'][^>]*\bid\s*=\s*["']([^"']+)["']""",
+)
+_DASHBOARD_ID = re.compile(
+    r"""(?i)\bid\s*=\s*["']([^"']*(?:dashboard|sidebar|content|workspace|shell)[^"']*)["']""",
+)
+_DANGEROUS_CONTROL = re.compile(
+    r"(?i)(?:delete|remove|logout|log\s*out|sign\s*out|unsubscribe|purchase|checkout|"
+    r"pay\b|destroy|wipe|clear\s*all|reset\s*all|format\b)"
+)
 
 
 @dataclass
@@ -59,9 +78,18 @@ class WebBehaviorDiscovery:
     stops_container: str | None = None
     #: Range inputs inside stops_container (dynamic DOM — classes from JS templates).
     container_range_selectors: list[str] = field(default_factory=list)
+    #: Generic static-page suite (dashboards, landing pages, apps without gradient ids).
+    suite_kind: str = "interactive"
+    visibility_checks: list[str] = field(default_factory=list)
+    safe_clicks: list[str] = field(default_factory=list)
+
+    def has_interactive_widgets(self) -> bool:
+        return bool(self.preview or self.generate_btn or self.range_sliders)
 
     def has_tests(self) -> bool:
-        return bool(self.preview or self.generate_btn or self.range_sliders)
+        if self.has_interactive_widgets():
+            return True
+        return bool(self.visibility_checks or self.safe_clicks or self.app_root)
 
 
 def _read_entry_html(workspace: Path) -> tuple[str, str] | None:
@@ -185,7 +213,138 @@ def discover_web_behaviors(workspace: Path) -> WebBehaviorDiscovery | None:
         disc.container_range_selectors = _discover_container_range_selectors(
             disc.stops_container, scripts
         )
+    if not disc.has_interactive_widgets():
+        _enrich_generic_page_discovery(disc, html)
     return disc
+
+
+def _safe_control_id(control_id: str) -> bool:
+    return bool(control_id.strip()) and not _DANGEROUS_CONTROL.search(control_id)
+
+
+def _pick_safe_click_targets(html: str) -> list[str]:
+    """Ids and simple selectors unlikely to delete data or submit forms."""
+    out: list[str] = []
+    seen: set[str] = set()
+
+    def add(selector: str) -> None:
+        if selector not in seen:
+            seen.add(selector)
+            out.append(selector)
+
+    for pat in (_GENERIC_BTN_ID, _GENERIC_ROLE_BTN, _ROLE_TAB):
+        for m in pat.finditer(html):
+            cid = m.group(1)
+            if not _safe_control_id(cid):
+                continue
+            low = html[max(0, m.start() - 120) : m.end() + 40].lower()
+            if 'type="submit"' in low or "type='submit'" in low:
+                continue
+            add(f"#{cid}")
+            if len(out) >= 4:
+                return out[:4]
+    for m in _NAV_ANCHOR_ID.finditer(html):
+        cid, href = m.group(1), m.group(2)
+        if not _safe_control_id(cid):
+            continue
+        if href.startswith("http"):
+            continue
+        add(f"#{cid}")
+        if len(out) >= 4:
+            break
+    return out[:4]
+
+
+def _collect_visibility_checks(html: str, disc: WebBehaviorDiscovery) -> list[str]:
+    checks: list[str] = []
+    if disc.app_root:
+        checks.append(disc.app_root)
+    lower = html.lower()
+    for tag in ("header", "nav", "main", "footer"):
+        if f"<{tag}" in lower:
+            checks.append(tag)
+    for m in _DASHBOARD_ID.finditer(html):
+        checks.append(f"#{m.group(1)}")
+    for token in (
+        ".dashboard",
+        ".app-shell",
+        "#app",
+        "#root",
+        "[role=main]",
+    ):
+        if token.startswith(".") or token.startswith("#"):
+            if token[1:] in lower:
+                checks.append(token)
+        elif token in lower:
+            checks.append(token)
+    out: list[str] = []
+    seen: set[str] = set()
+    for sel in checks:
+        if sel not in seen:
+            seen.add(sel)
+            out.append(sel)
+    return out[:6]
+
+
+def _enrich_generic_page_discovery(disc: WebBehaviorDiscovery, html: str) -> None:
+    disc.suite_kind = "generic"
+    if not disc.app_root:
+        if "<main" in html.lower():
+            disc.app_root = "main"
+        elif re.search(r"""\bid\s*=\s*["']root["']""", html, re.I):
+            disc.app_root = "#root"
+    disc.visibility_checks = _collect_visibility_checks(html, disc)
+    disc.safe_clicks = _pick_safe_click_targets(html)
+    if not disc.app_root:
+        disc.app_root = disc.visibility_checks[0] if disc.visibility_checks else "body"
+    if not disc.visibility_checks:
+        disc.visibility_checks = [disc.app_root]
+
+
+def _build_generic_suite(disc: WebBehaviorDiscovery) -> dict[str, Any]:
+    steps: list[dict[str, Any]] = []
+    shell = disc.app_root or "body"
+    steps.append({"wait_for": shell})
+    steps.append({"sleep_ms": 200})
+    seen_waits: set[str] = {shell}
+    for sel in disc.visibility_checks:
+        if sel in seen_waits:
+            continue
+        seen_waits.add(sel)
+        steps.append({"wait_for": sel})
+    steps.append(
+        {
+            "assert_evaluate": {
+                "expression": (
+                    "() => {"
+                    "const body = document.body;"
+                    "if (!body) return false;"
+                    "const text = (body.innerText || '').replace(/\\s+/g, ' ').trim();"
+                    "if (text.length < 8) return false;"
+                    "const visible = body.querySelector('main, header, nav, #app, #root, [role=main]');"
+                    "return visible ? true : text.length >= 20;"
+                    "}"
+                ),
+                "message": "Page should render visible content (shell + text).",
+            }
+        }
+    )
+    for click_sel in disc.safe_clicks[:3]:
+        steps.append({"click": click_sel})
+        steps.append({"sleep_ms": 250})
+    steps.append({"assert_no_js_errors": True})
+    when = "*.{js,html,htm,css,scss}"
+    label = "shell"
+    if disc.safe_clicks:
+        label = "shell + clicks"
+    elif any(s in ("nav", "header") for s in disc.visibility_checks):
+        label = "layout landmarks"
+    return {
+        "name": f"magent-auto generic ({label})",
+        "page": disc.page,
+        "when_touched": when,
+        "steps": steps,
+    }
 
 
 def _range_bump_eval(selector: str) -> str:
@@ -209,6 +368,8 @@ def _range_bump_eval(selector: str) -> str:
 
 
 def build_suite_from_discovery(disc: WebBehaviorDiscovery) -> dict[str, Any]:
+    if disc.suite_kind == "generic" and not disc.has_interactive_widgets():
+        return _build_generic_suite(disc)
     steps: list[dict[str, Any]] = []
     wait = disc.app_root or disc.preview or "body"
     steps.append({"wait_for": wait})
@@ -375,10 +536,13 @@ def ensure_runtime_verify_yaml(
         "suite_name": suite["name"],
         "steps": len(suite.get("steps") or []),
         "discovery": {
+            "suite_kind": disc.suite_kind,
             "preview": disc.preview,
             "generate_btn": disc.generate_btn,
             "range_sliders": disc.range_sliders,
             "container_range_selectors": disc.container_range_selectors,
+            "visibility_checks": disc.visibility_checks,
+            "safe_clicks": disc.safe_clicks,
         },
     }
 
@@ -405,7 +569,8 @@ def doctor_auto_runtime_lines(workspace: Path) -> list[str]:
         return ["runtime-verify auto-bootstrap: on — no index.html to scan"]
     disc = discover_web_behaviors(workspace)
     if disc and disc.has_tests():
+        kind = "interactive" if disc.has_interactive_widgets() else "generic"
         return [
-            "runtime-verify auto-bootstrap: on — will write yaml on next web repair/edit turn"
+            f"runtime-verify auto-bootstrap: on — will write {kind} yaml on next web edit turn"
         ]
-    return ["runtime-verify auto-bootstrap: on — no preview/sliders detected in index.html yet"]
+    return ["runtime-verify auto-bootstrap: on — index.html present but no discoverable UI checks"]

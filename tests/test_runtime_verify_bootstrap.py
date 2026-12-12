@@ -95,6 +95,41 @@ class RuntimeVerifyBootstrapTests(unittest.TestCase):
             self.assertIn("magent_managed: true", text)
             self.assertIn("gradientPreview", text)
 
+    def test_generic_dashboard_page_gets_suite(self) -> None:
+        html = """<!DOCTYPE html>
+<html><body>
+<div id="app">
+  <header><nav><a id="navHome" href="#home">Home</a></nav></header>
+  <main class="dashboard">
+    <section id="dashboardStats"></section>
+    <button type="button" id="refreshStats">Refresh</button>
+  </main>
+</div>
+<script src="app.js"></script>
+</body></html>"""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(html, encoding="utf-8")
+            (ws / "app.js").write_text("console.log('ok')\n", encoding="utf-8")
+            disc = discover_web_behaviors(ws)
+            self.assertIsNotNone(disc)
+            assert disc is not None
+            self.assertEqual(disc.suite_kind, "generic")
+            self.assertTrue(disc.has_tests())
+            self.assertIn("#refreshStats", disc.safe_clicks)
+            suite = build_suite_from_discovery(disc)
+            blob = str(suite)
+            self.assertIn("assert_no_js_errors", blob)
+            self.assertIn("assert_evaluate", blob)
+            self.assertIn("generic", suite["name"])
+            out = ensure_runtime_verify_yaml(
+                ws,
+                user_text="build dashboard layout",
+                touched_paths={"index.html"},
+            )
+            self.assertEqual(out.get("action"), "created")
+            self.assertGreaterEqual(int(out.get("steps") or 0), 3)
+
     def test_user_owned_yaml_not_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

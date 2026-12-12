@@ -1,0 +1,16 @@
+{
+  "id": "visual_recreate_bridged",
+  "prompt": "Try to match the dashboard design with the attached example image as much as possible",
+  "context": { "vision_bridged": true },
+  "expect": {
+    "primary_mode": "visual_recreate",
+    "harness_mode": "edit",
+    "flags": {
+      "vision_qa_turn": false,
+      "vision_fix_turn": true,
+      "visual_recreate_turn": true,
+      "tool_free_turn": false,
+      "read_only_turn": false
+    }
+  }
+}
