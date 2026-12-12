@@ -13,8 +13,12 @@ from pathlib import Path
 from core.file_digest import file_content_digest, record_path_read_digest
 from security.protected_paths import normalize_rel_path, workspace_relative_path
 
-READ_TOOLS = frozenset({"read_file"})
-WRITE_TOOLS = frozenset({"write_file", "edit_file", "apply_patch"})
+READ_TOOLS = frozenset({"read_file", "read_block"})
+WRITE_TOOLS = frozenset(
+    {"write_file", "edit_file", "apply_patch", "replace_lines", "replace_block"}
+)
+
+_STALE_DISK_MSG = "changed on disk after your read_file"
 
 
 def _read_scope_key(rel_path: str) -> str:
@@ -111,8 +115,9 @@ def read_before_edit_block_reason(
         return stale
     if path_was_read(norm, paths_read):
         return None
+    scope = "this session"
     return (
-        f"read_file required before {tool} on {norm!r} in this turn. "
+        f"read_file required before {tool} on {norm!r} ({scope}). "
         "read_file the file (or the lines you will change), then retry with an exact old_string."
     )
 
@@ -148,6 +153,20 @@ class ReadBeforeEditGateReport:
         for item in self.issues[:8]:
             lines.append(f"  • {item}")
         return lines
+
+
+def is_stale_read_block_reason(block_reason: str | None) -> bool:
+    """True when the block is because file bytes changed since read_file (not merely unread)."""
+    if not block_reason:
+        return False
+    return _STALE_DISK_MSG in block_reason
+
+
+def read_before_edit_auto_satisfy_allowed(tool: str, block_reason: str | None) -> bool:
+    """Only auto-register a read for never-read blocks on edit_file (exact match is safe)."""
+    if not block_reason or is_stale_read_block_reason(block_reason):
+        return False
+    return tool == "edit_file"
 
 
 def auto_satisfy_read_before_edit(

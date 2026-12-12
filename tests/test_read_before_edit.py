@@ -13,6 +13,7 @@ from core.read_before_edit import (
     auto_satisfy_read_before_edit,
     path_read_window,
     path_was_read,
+    read_before_edit_auto_satisfy_allowed,
     read_before_edit_block_reason,
     read_before_edit_gate_issues,
     record_path_read,
@@ -73,6 +74,25 @@ class ReadBeforeEditTests(unittest.TestCase):
                 ws, "app.js", read, tool="edit_file", allow_create_without_read=True, path_digests=digests
             )
             self.assertIsNone(err2)
+
+    def test_stale_block_not_auto_satisfiable(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            path = ws / "app.js"
+            path.write_text("v1\n", encoding="utf-8")
+            read: set[str] = set()
+            digests: dict[str, str] = {}
+            record_path_read(read, "app.js")
+            from core.file_digest import record_path_read_digest
+
+            record_path_read_digest(digests, ws, "app.js")
+            path.write_text("v2\n", encoding="utf-8")
+            err = read_before_edit_block_reason(
+                ws, "app.js", read, tool="edit_file", allow_create_without_read=True, path_digests=digests
+            )
+            self.assertIsNotNone(err)
+            self.assertFalse(read_before_edit_auto_satisfy_allowed("edit_file", err))
+            self.assertFalse(read_before_edit_auto_satisfy_allowed("replace_lines", err))
 
     def test_gate_catches_unread_touched(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -5,11 +5,13 @@
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import config
 from config import PermissionMode
@@ -258,7 +260,7 @@ def tool_read_file(
     *,
     start_line: int | None = None,
     end_line: int | None = None,
-    line_numbers: bool = False,
+    line_numbers: bool = True,
 ) -> dict:
     try:
         target = resolve_in_workspace(workspace, path)
@@ -411,6 +413,8 @@ def tool_replace_lines(
     content: str,
     permission: PermissionMode = PermissionMode.EDIT,
     backups: BackupStore | None = None,
+    *,
+    expected_old: str | None = None,
 ) -> dict:
     """Replace inclusive 1-based line range with new content (surgical multi-line edit)."""
     if not can_write(permission):
@@ -435,6 +439,18 @@ def tool_replace_lines(
     if s > len(lines):
         return _err(f"start_line {s} past end of file ({len(lines)} lines).", path=path)
     e = min(e, len(lines))
+    span = lines[s - 1 : e]
+    span_text = "\n".join(span)
+    if expected_old is not None:
+        exp = _normalize_newlines(expected_old)
+        if exp != span_text and exp.rstrip() != span_text.rstrip():
+            preview = span_text[:400] + ("…" if len(span_text) > 400 else "")
+            return _err(
+                "replace_lines expected_old does not match the file at "
+                f"lines {s}–{e}. Re-read with line_numbers and retry.",
+                path=path,
+                expected_excerpt=preview,
+            )
     new_lines = _normalize_newlines(content).splitlines()
     updated_lines = lines[: s - 1] + new_lines + lines[e:]
     updated = "\n".join(updated_lines)
@@ -930,6 +946,10 @@ def tool_search_in_files(
     *,
     regex: bool = False,
     ignore_case: bool = False,
+    glob: str | None = None,
+    context_lines: int = 0,
+    files_only: bool = False,
+    hits_per_file: int = 5,
 ) -> dict:
     try:
         root = resolve_in_workspace(workspace, path)
@@ -946,14 +966,36 @@ def tool_search_in_files(
             return _err(f"Invalid regex: {e}")
     elif ignore_case:
         query_cmp = query.lower()
+    from tools.path_ignore import (
+        load_gitignore_rules,
+        rel_posix,
+        should_skip_file,
+        should_skip_walk_dir,
+    )
+
     matches: list[dict] = []
-    skip_dirs = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent"}
     ws_root = workspace.resolve()
+    gi_rules = load_gitignore_rules(ws_root)
+    ctx_n = max(0, min(int(context_lines), 5))
+    per_file = max(1, min(int(hits_per_file), 20))
+    glob_pat = (glob or "").strip()
+    ws_root = workspace.resolve()
+    parent_rel = ""
+    try:
+        parent_rel = rel_posix(root.resolve(), ws_root)
+    except ValueError:
+        parent_rel = ""
     for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = ""
+        try:
+            rel_dir = rel_posix(Path(dirpath).resolve(), ws_root)
+        except ValueError:
+            rel_dir = parent_rel
         dirnames[:] = [
             d
             for d in dirnames
-            if d not in skip_dirs and not (Path(dirpath) / d).is_symlink()
+            if not (Path(dirpath) / d).is_symlink()
+            and not should_skip_walk_dir(d, rel_dir, gi_rules)
         ]
         for name in filenames:
             fp = Path(dirpath) / name
@@ -964,6 +1006,13 @@ def tool_search_in_files(
             except (ValueError, OSError):
                 continue
             if fp.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".exe", ".dll", ".safetensors"}:
+                continue
+            rel = os.path.relpath(fp, workspace.resolve()).replace("\\", "/")
+            if should_skip_file(rel, gi_rules):
+                continue
+            if glob_pat and not fnmatch.fnmatch(rel, glob_pat) and not fnmatch.fnmatch(
+                fp.name, glob_pat
+            ):
                 continue
             try:
                 if fp.stat().st_size > MAX_READ_BYTES:
@@ -982,11 +1031,16 @@ def tool_search_in_files(
                     continue
             elif query not in text:
                 continue
-            rel = os.path.relpath(fp, workspace.resolve()).replace("\\", "/")
             if protected_path_reason(rel):
                 continue
+            if files_only:
+                matches.append({"path": rel, "lines": []})
+                if len(matches) >= max_matches:
+                    break
+                continue
+            split_lines = text.splitlines()
             line_hits = []
-            for i, line in enumerate(text.splitlines(), 1):
+            for i, line in enumerate(split_lines, 1):
                 matched = (
                     pattern.search(line)
                     if pattern is not None
@@ -997,8 +1051,16 @@ def tool_search_in_files(
                     )
                 )
                 if matched:
-                    line_hits.append({"line": i, "text": line.strip()[:200]})
-                if len(line_hits) >= 5:
+                    hit: dict[str, Any] = {"line": i, "text": line[:240]}
+                    if ctx_n:
+                        lo = max(1, i - ctx_n)
+                        hi = min(len(split_lines), i + ctx_n)
+                        hit["context"] = [
+                            {"line": ln, "text": split_lines[ln - 1][:240]}
+                            for ln in range(lo, hi + 1)
+                        ]
+                    line_hits.append(hit)
+                if len(line_hits) >= per_file:
                     break
             matches.append({"path": rel, "lines": line_hits})
             if len(matches) >= max_matches:

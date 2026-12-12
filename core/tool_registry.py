@@ -176,7 +176,7 @@ def _build_tool_schemas() -> list[dict]:
                         "path": {"type": "string"},
                         "start_line": {"type": "integer"},
                         "end_line": {"type": "integer"},
-                        "line_numbers": {"type": "boolean", "default": False},
+                        "line_numbers": {"type": "boolean", "default": True},
                     },
                     "required": ["path"],
                 },
@@ -282,7 +282,8 @@ def _build_tool_schemas() -> list[dict]:
             "function": {
                 "name": "edit_file",
                 "description": (
-                    "Replace a short unique snippet (old_string) with new_string. "
+                    "Replace a short unique snippet (old_string) with new_string, or pass "
+                    "edits[] for several atomic replacements in one file (all succeed or none). "
                     "old_string must match the file (a few lines, not the whole file). "
                     "To rewrite an entire file, use write_file instead."
                 ),
@@ -293,8 +294,20 @@ def _build_tool_schemas() -> list[dict]:
                         "old_string": {"type": "string"},
                         "new_string": {"type": "string"},
                         "replace_all": {"type": "boolean", "default": False},
+                        "edits": {
+                            "type": "array",
+                            "description": "Optional batch: [{old_string, new_string}] applied in order.",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "old_string": {"type": "string"},
+                                    "new_string": {"type": "string"},
+                                },
+                                "required": ["old_string", "new_string"],
+                            },
+                        },
                     },
-                    "required": ["path", "old_string", "new_string"],
+                    "required": ["path"],
                 },
             },
         },
@@ -427,6 +440,25 @@ def _build_tool_schemas() -> list[dict]:
                         "path": {"type": "string", "default": "."},
                         "regex": {"type": "boolean", "default": False},
                         "ignore_case": {"type": "boolean", "default": False},
+                        "glob": {
+                            "type": "string",
+                            "description": "Optional fnmatch on relative path (e.g. '*.py', 'src/**/*.ts').",
+                        },
+                        "context_lines": {
+                            "type": "integer",
+                            "default": 0,
+                            "description": "Lines of context around each hit (0–5).",
+                        },
+                        "files_only": {
+                            "type": "boolean",
+                            "default": False,
+                            "description": "Return matching paths only, no line text.",
+                        },
+                        "hits_per_file": {
+                            "type": "integer",
+                            "default": 5,
+                            "description": "Max line hits per file (1–20).",
+                        },
                     },
                     "required": ["query"],
                 },
@@ -463,8 +495,18 @@ def _build_tool_schemas() -> list[dict]:
                         "start_line": {"type": "integer"},
                         "end_line": {"type": "integer"},
                         "content": {"type": "string"},
+                        "expected_old": {
+                            "type": "string",
+                            "description": "Exact text of lines start_line–end_line; required to prevent stale line numbers.",
+                        },
                     },
-                    "required": ["path", "start_line", "end_line", "content"],
+                    "required": [
+                        "path",
+                        "start_line",
+                        "end_line",
+                        "content",
+                        "expected_old",
+                    ],
                 },
             },
         },
@@ -1030,7 +1072,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 perm,
                 start_line=args.get("start_line"),
                 end_line=args.get("end_line"),
-                line_numbers=bool(args.get("line_numbers", False)),
+                line_numbers=bool(args.get("line_numbers", True)),
             )
         if name == "read_block":
             from tools.block_tools import tool_read_block
@@ -1091,6 +1133,55 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "edit_file":
+            batch = args.get("edits")
+            if isinstance(batch, list) and batch:
+                path = args["path"]
+                modes: list[str] = []
+                for idx, item in enumerate(batch):
+                    if not isinstance(item, dict):
+                        return {"success": False, "error": f"edits[{idx}] must be an object."}
+                    step = _record_budget_on_ok(
+                        fs_tools.tool_edit_file(
+                            ws,
+                            path,
+                            item["old_string"],
+                            item["new_string"],
+                            perm,
+                            bool(item.get("replace_all", False)),
+                            backups,
+                        )
+                    )
+                    if not step.get("success"):
+                        step["batch_failed_at"] = idx
+                        return _finish_write_tool_result(
+                            ws,
+                            path,
+                            step,
+                            ctx,
+                            before_text=before_text,
+                            valid_before=valid_before,
+                        )
+                    modes.append(str(step.get("match_mode") or "exact"))
+                result = {
+                    "success": True,
+                    "path": path,
+                    "batch_edits": len(batch),
+                    "match_mode": modes[-1] if modes else "exact",
+                    "match_modes": modes,
+                }
+                return _finish_write_tool_result(
+                    ws,
+                    path,
+                    result,
+                    ctx,
+                    before_text=before_text,
+                    valid_before=valid_before,
+                )
+            if not args.get("old_string") or args.get("new_string") is None:
+                return {
+                    "success": False,
+                    "error": "edit_file requires old_string and new_string, or a non-empty edits array.",
+                }
             result = _record_budget_on_ok(
                 fs_tools.tool_edit_file(
                     ws,
@@ -1164,6 +1255,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 permission=perm,
                 regex=bool(args.get("regex", False)),
                 ignore_case=bool(args.get("ignore_case", False)),
+                glob=args.get("glob"),
+                context_lines=int(args.get("context_lines", 0) or 0),
+                files_only=bool(args.get("files_only", False)),
+                hits_per_file=int(args.get("hits_per_file", 5) or 5),
             )
         if name == "find_references":
             from tools.find_references import tool_find_references
@@ -1185,6 +1280,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     args["content"],
                     perm,
                     backups,
+                    expected_old=args.get("expected_old"),
                 )
             )
             return _finish_write_tool_result(

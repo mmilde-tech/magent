@@ -175,6 +175,7 @@ def format_turn_completion_block(
     path_crosscheck: str | None = None,
     explore_read_turn: bool = False,
     mode_footer: str | None = None,
+    fuzzy_edits: list[dict[str, str]] | None = None,
 ) -> str:
     marker = {"passed": "✓", "failed": "✗", "skipped": "—"}
 
@@ -188,6 +189,13 @@ def format_turn_completion_block(
         lines.append(
             "**Files updated:** _(none — read-only or no successful edits)_"
         )
+    fuzzy = fuzzy_edits or []
+    if fuzzy:
+        lines.extend(["", "**Edits to double-check** (non-exact match):", ""])
+        for row in fuzzy[:12]:
+            p = row.get("path") or "?"
+            mode = row.get("match_mode") or "non-exact"
+            lines.append(f"- `{p}` — {mode}")
     lines.extend(["", "**Trust gates**", ""])
     for label, status in trust.gate_rows():
         sym = marker.get(status, "·")

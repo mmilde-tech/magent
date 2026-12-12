@@ -3,7 +3,11 @@
 # Free use; no sale, rebrand, or profit from this software.
 # See LICENSE.
 
-"""Application configuration (local-only; no cloud APIs)."""
+"""Application configuration (local-only; no cloud APIs).
+
+Maintainability: avoid adding new MAGENT_* flags unless strictly necessary (flag freeze per Review 12).
+Prefer changing defaults or small focused modules over new env switches.
+"""
 
 from __future__ import annotations
 

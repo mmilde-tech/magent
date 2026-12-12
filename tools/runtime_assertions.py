@@ -269,6 +269,13 @@ def run_runtime_assertions(
                         failures.append(f"Step {i + 1}: {e}")
                         steps_run = i + 1
                         break
+                    except Exception as e:
+                        kind = type(e).__name__
+                        if kind == "TimeoutError" or "Timeout" in kind:
+                            failures.append(f"Step {i + 1}: Timed out — {e}")
+                            steps_run = i + 1
+                            break
+                        raise
             finally:
                 browser.close()
     finally:

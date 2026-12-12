@@ -130,6 +130,19 @@ class RuntimeVerifyBootstrapTests(unittest.TestCase):
             self.assertEqual(out.get("action"), "created")
             self.assertGreaterEqual(int(out.get("steps") or 0), 3)
 
+    def test_dashboard_container_does_not_emit_dot_dashboard(self) -> None:
+        html = """<!DOCTYPE html><html><body>
+<div class="dashboard-container"><header>ATOP</header></div>
+</body></html>"""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(html, encoding="utf-8")
+            disc = discover_web_behaviors(ws)
+            self.assertIsNotNone(disc)
+            assert disc is not None
+            self.assertNotIn(".dashboard", disc.visibility_checks)
+            self.assertIn("header", disc.visibility_checks)
+
     def test_user_owned_yaml_not_overwritten(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

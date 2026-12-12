@@ -49,6 +49,7 @@ from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
     auto_satisfy_read_before_edit,
+    read_before_edit_auto_satisfy_allowed,
     read_before_edit_block_reason,
     record_path_read,
     record_path_read_window,
@@ -300,6 +301,8 @@ class AgentSession:
     last_turn_trust: TurnTrustReport | None = None
     last_turn_mode: TurnModeReport | None = None
     last_turn_touched: set[str] = field(default_factory=set)
+    paths_read_session: set[str] = field(default_factory=set)
+    path_read_digests_session: dict[str, str] = field(default_factory=dict)
     _turn_undo_marks: list[int] = field(default_factory=list)
     _last_context_compact_at: float = 0.0
     _last_prompt_token_est: int = 0
@@ -484,6 +487,7 @@ class AgentSession:
         iteration: int,
         fix_plan_state: object | None = None,
         run_check_passed: bool = False,
+        fuzzy_edits: list[dict[str, str]] | None = None,
     ) -> AgentRunResult:
         from core.edit_evals_autocheck import post_turn_auto_plumbing
         from core.fix_plan import resolve_open_issues_on_turn_success
@@ -567,6 +571,7 @@ class AgentSession:
             path_crosscheck=cross,
             explore_read_turn=explore,
             mode_footer=mode_footer,
+            fuzzy_edits=fuzzy_edits or [],
         )
         self.last_turn_trust = turn_trust
         self._trace_turn_ok = True
@@ -774,8 +779,12 @@ class AgentSession:
         verify_gate_ct = VerifyGateCounters()
         test_regression_gate_ct = TestRegressionGateCounters()
         act_report_gate_ct = ActReportGateCounters()
-        paths_read_this_turn: set[str] = set()
+        paths_read_this_turn = self.paths_read_session
         self._turn_paths_read = paths_read_this_turn
+        if config.READ_STALE_GUARD_ENABLED:
+            ctx.path_read_digests.clear()
+            ctx.path_read_digests.update(self.path_read_digests_session)
+        non_exact_edits: list[dict[str, str]] = []
         if (
             config.READ_BEFORE_EDIT_ENABLED
             and config.READ_BEFORE_EDIT_PREFETCH_NAMED
@@ -1025,6 +1034,7 @@ class AgentSession:
                             iteration=iteration,
                             fix_plan_state=fix_plan_state,
                             run_check_passed=ctx.run_check_passed_this_turn,
+                            fuzzy_edits=non_exact_edits,
                         )
                     break
                 iteration += 1
@@ -1312,6 +1322,7 @@ class AgentSession:
                                 iteration=iteration + extra,
                                 fix_plan_state=fix_plan_state,
                                 run_check_passed=ctx.run_check_passed_this_turn,
+                                fuzzy_edits=non_exact_edits,
                             )
                     if assistant_content:
                         ui.assistant_message(assistant_content)
@@ -1568,7 +1579,11 @@ class AgentSession:
                                     allow_create_without_read=config.READ_BEFORE_EDIT_ALLOW_CREATE,
                                     path_digests=digests,
                                 )
-                                if blocked and config.READ_BEFORE_EDIT_AUTO_SATISFY:
+                                if (
+                                    blocked
+                                    and config.READ_BEFORE_EDIT_AUTO_SATISFY
+                                    and read_before_edit_auto_satisfy_allowed(name, blocked)
+                                ):
                                     auto_satisfy_read_before_edit(
                                         self.workspace,
                                         tool_path,
@@ -1812,6 +1827,7 @@ class AgentSession:
                                     self.workspace,
                                     tool_path,
                                 )
+                                self.path_read_digests_session.update(ctx.path_read_digests)
                                 from core.context_pins import invalidate_pin_for_path
 
                                 invalidate_pin_for_path(
@@ -1867,6 +1883,9 @@ class AgentSession:
                                 if tool_path and config.READ_STALE_GUARD_ENABLED:
                                     record_path_read_digest(
                                         ctx.path_read_digests, self.workspace, tool_path
+                                    )
+                                    self.path_read_digests_session.update(
+                                        ctx.path_read_digests
                                     )
                                 if tool_path:
                                     sl = result.get("start_line")
@@ -1981,6 +2000,14 @@ class AgentSession:
                                         )
                                     else:
                                         successful_edits += 1
+                                        match_mode = str(result.get("match_mode") or "")
+                                        if match_mode and match_mode != "exact":
+                                            non_exact_edits.append(
+                                                {
+                                                    "path": rel_norm.replace("\\", "/"),
+                                                    "match_mode": match_mode,
+                                                }
+                                            )
                                         from core.harness_progress import maybe_extend_step_budget
 
                                         iter_limit = maybe_extend_step_budget(
@@ -2458,6 +2485,7 @@ class AgentSession:
                     iteration=iteration,
                     fix_plan_state=fix_plan_state,
                     run_check_passed=ctx.run_check_passed_this_turn,
+                    fuzzy_edits=non_exact_edits,
                 )
 
             self.persist(last_user_preview=user_text)
@@ -2475,6 +2503,7 @@ class AgentSession:
                         touched_paths=touched_paths,
                         turn_trust=turn_trust,
                         iteration=max_iters + extra,
+                        fuzzy_edits=non_exact_edits,
                     )
                 if final_text.strip():
                     return self.finish_successful_turn(
@@ -2484,6 +2513,7 @@ class AgentSession:
                         touched_paths=touched_paths,
                         turn_trust=turn_trust,
                         iteration=max_iters,
+                        fuzzy_edits=non_exact_edits,
                     )
                 return AgentRunResult(
                     False,

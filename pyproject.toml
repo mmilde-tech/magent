@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = { text = "See LICENSE file" }
 dependencies = [
     "openai>=1.40.0,<2",
-    "rich>=13.7.0,<14",
+    "rich>=14.2,<15",
     "prompt_toolkit>=3.0.43,<4",
     "textual>=8.0.0,<9",
     "pyyaml>=6.0,<7",

@@ -255,6 +255,33 @@ def _pick_safe_click_targets(html: str) -> list[str]:
     return out[:4]
 
 
+_CLASS_TOKEN_IN_HTML = re.compile(
+    r"""(?i)\bclass\s*=\s*["']([^"']+)["']""",
+)
+_ID_TOKEN_IN_HTML = re.compile(
+    r"""\bid\s*=\s*["']([^"']+)["']""",
+    re.I,
+)
+
+
+def _html_has_css_class(html: str, class_name: str) -> bool:
+    """Whole class token only — avoids .dashboard matching dashboard-container."""
+    want = class_name.lower()
+    for m in _CLASS_TOKEN_IN_HTML.finditer(html):
+        tokens = [t.strip().lower() for t in m.group(1).split() if t.strip()]
+        if want in tokens:
+            return True
+    return False
+
+
+def _html_has_element_id(html: str, elem_id: str) -> bool:
+    want = elem_id.lower()
+    for m in _ID_TOKEN_IN_HTML.finditer(html):
+        if m.group(1).strip().lower() == want:
+            return True
+    return False
+
+
 def _collect_visibility_checks(html: str, disc: WebBehaviorDiscovery) -> list[str]:
     checks: list[str] = []
     if disc.app_root:
@@ -265,18 +292,14 @@ def _collect_visibility_checks(html: str, disc: WebBehaviorDiscovery) -> list[st
             checks.append(tag)
     for m in _DASHBOARD_ID.finditer(html):
         checks.append(f"#{m.group(1)}")
-    for token in (
-        ".dashboard",
-        ".app-shell",
-        "#app",
-        "#root",
-        "[role=main]",
-    ):
-        if token.startswith(".") or token.startswith("#"):
-            if token[1:] in lower:
-                checks.append(token)
-        elif token in lower:
-            checks.append(token)
+    for class_name in ("dashboard", "app-shell"):
+        if _html_has_css_class(html, class_name):
+            checks.append(f".{class_name}")
+    for elem_id in ("app", "root"):
+        if _html_has_element_id(html, elem_id):
+            checks.append(f"#{elem_id}")
+    if "[role=main]" in lower or 'role="main"' in lower or "role='main'" in lower:
+        checks.append("[role=main]")
     out: list[str] = []
     seen: set[str] = set()
     for sel in checks:

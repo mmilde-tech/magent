@@ -114,7 +114,8 @@ def augment_user_text_for_visual_recreate(user_text: str) -> str:
 COMPACT_CORE_RULES = """Rules:
 - Keep calling tools until the task is done or blocked; end with a clear done summary.
 - Disk changes only via edit_file or write_file — not chat-only diffs.
-- read_file before editing that path in the same turn.
+- Workflow: search_in_files → read_file(start_line,end) around the hit → edit_file. Read whole files only when under ~200 lines.
+- read_file before editing that path (session); use line_numbers.
 - On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
 - validate_syntax on touched files before claiming done; stay inside the workspace.
 - Smallest change that satisfies the user; use correct file extensions for each language.

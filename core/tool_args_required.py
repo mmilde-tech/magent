@@ -13,9 +13,9 @@ from typing import Any
 _REQUIRED: dict[str, tuple[str, ...]] = {
     "read_file": ("path",),
     "write_file": ("path", "content"),
-    "edit_file": ("path", "old_string", "new_string"),
+    "edit_file": ("path",),
     "apply_patch": ("path", "patch"),
-    "replace_lines": ("path", "start_line", "end_line", "content"),
+    "replace_lines": ("path", "start_line", "end_line", "content", "expected_old"),
     "run_terminal": ("command",),
     "search_in_files": ("query",),
     "load_skill": ("name",),
