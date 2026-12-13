@@ -117,6 +117,13 @@ _PROJECT_READ = re.compile(
     r")"
 )
 
+_EDIT_AFTER_REVIEW = re.compile(
+    r"(?iu)\b("
+    r"clean\s*up|refactor|remove\s+duplicate|dedupe|fix|implement|change|update|"
+    r"rewrite|delete|extract|consolidate|simplify"
+    r")\b"
+)
+
 _I18N_READ = re.compile(
     r"(?iu)\b("
     r"read|show|explain|describe|list|what|how|why|diff|compare|inspect|review|"
@@ -169,7 +176,7 @@ _I18N_VISUAL = re.compile(
 _WEB_SUFFIX = frozenset({".html", ".htm", ".css", ".scss", ".js", ".mjs", ".cjs"})
 _EN_EDIT_FALLBACK = re.compile(
     r"(?i)\b(add|remove|delete|change|update|edit|fix|insert|modify|create|build|write|"
-    r"implement|refactor|rewrite|optimize|convert|migrate|extract)\b"
+    r"implement|refactor|rewrite|optimize|convert|migrate|extract|clean\s*up|dedupe)\b"
 )
 
 
@@ -335,6 +342,8 @@ def user_read_only_intent(user_text: str, workspace: Path | None = None) -> bool
     if _PROJECT_READ.search(user_text) and not _I18N_EDIT.search(user_text):
         return True
     if _I18N_READ.search(user_text) and not _I18N_EDIT.search(user_text):
+        if _EDIT_AFTER_REVIEW.search(user_text) or _EN_EDIT_FALLBACK.search(user_text):
+            return False
         return True
     return False
 
@@ -371,6 +380,16 @@ def user_fix_intent(user_text: str) -> bool:
         r"(?iu)\b(?:doesn'?t|don'?t|won'?t|does\s+not|isn'?t|aren'?t)\s+\w+",
         user_text,
     ) and re.search(r"(?iu)\bwhen\b", user_text):
+        return True
+    if re.search(r"(?iu)\b(is\s+)?wrong\b", user_text) and re.search(
+        r"(?iu)\bwhen\b", user_text
+    ):
+        return True
+    if re.search(
+        r"(?iu)\b(wrong|incorrect|broken|buggy)\b", user_text
+    ) and re.search(
+        r"(?iu)\b(cart|total|price|coupon|checkout|payment|tax)\b", user_text
+    ):
         return True
     if re.search(
         r"(?iu)\b(?:reloads?|refresh(?:es)?)\b.*\b(?:data|lost|form|submitted)\b",

@@ -47,6 +47,7 @@ class ToolContext:
 ASK_MODE_TOOL_NAMES = frozenset(
     {
         "list_directory",
+        "find_files",
         "project_tree",
         "read_file",
         "search_in_files",
@@ -166,10 +167,30 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "find_files",
+                "description": (
+                    "Find files by basename substring or glob under a folder "
+                    "(e.g. query checkout or *Cart*.tsx). Prefer this over blind list_directory walks."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string"},
+                        "path": {"type": "string", "default": "."},
+                        "limit": {"type": "integer", "default": 40},
+                    },
+                    "required": ["query"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "read_file",
                 "description": (
                     "Read a text file from the workspace. For large files use start_line/end_line "
-                    "(1-based inclusive). Set line_numbers true for grep-friendly output."
+                    "(1-based inclusive). Set line_numbers true for grep-friendly output; "
+                    "content uses real newlines (one line per row). Check complete_file_in_this_response."
                 ),
                 "parameters": {
                     "type": "object",
@@ -1064,6 +1085,13 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     try:
         if name == "list_directory":
             return fs_tools.tool_list_directory(ws, args.get("path", "."), perm)
+        if name == "find_files":
+            return fs_tools.tool_find_files(
+                ws,
+                str(args.get("query", "")),
+                str(args.get("path", ".") or "."),
+                limit=int(args.get("limit", 40) or 40),
+            )
         if name == "project_tree":
             return fs_tools.tool_project_tree(ws, args.get("path", "."), args.get("max_depth", 4))
         if name == "read_file":

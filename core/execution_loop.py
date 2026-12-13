@@ -811,16 +811,10 @@ class AgentSession:
                     suf = (self.workspace / norm).suffix.lower()
                     if suf not in (".js", ".mjs", ".cjs", ".ts", ".tsx", ".css", ".scss", ".html", ".htm", ".py"):
                         continue
-                    auto_satisfy_read_before_edit(
-                        self.workspace,
-                        norm,
-                        paths_read_this_turn,
-                        ctx.path_read_digests if config.READ_STALE_GUARD_ENABLED else None,
-                    )
                     prefetch.append(norm)
                 if prefetch:
                     ui.activity_note(
-                        "Read-before-edit: pre-registered "
+                        "Named in message (not read yet — call read_file): "
                         + ", ".join(prefetch[:6])
                         + ("…" if len(prefetch) > 6 else "")
                     )
@@ -2043,6 +2037,15 @@ class AgentSession:
                                         )
                                     else:
                                         successful_edits += 1
+                                        if config.READ_STALE_GUARD_ENABLED:
+                                            record_path_read_digest(
+                                                ctx.path_read_digests,
+                                                self.workspace,
+                                                rel_norm,
+                                            )
+                                            self.path_read_digests_session.update(
+                                                ctx.path_read_digests
+                                            )
                                         match_mode = str(result.get("match_mode") or "")
                                         if match_mode and match_mode != "exact":
                                             non_exact_edits.append(

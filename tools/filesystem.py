@@ -253,6 +253,56 @@ def tool_list_directory(
     return _ok({"path": str(root), "entries": entries, "count": len(entries)})
 
 
+def tool_find_files(
+    workspace: Path,
+    query: str,
+    path: str = ".",
+    *,
+    limit: int = 40,
+) -> dict:
+    """Find workspace files by basename substring or glob (e.g. *checkout*)."""
+    from fnmatch import fnmatch
+
+    q = (query or "").strip()
+    if not q:
+        return _err("query is required (filename substring or glob).")
+    try:
+        root = resolve_in_workspace(workspace, path)
+    except PermissionError as e:
+        return _err(str(e))
+    if not root.is_dir():
+        return _err(f"Not a directory: {root}")
+    cap = max(1, min(int(limit), 80))
+    use_glob = any(ch in q for ch in "*?[]")
+    hits: list[dict[str, str]] = []
+    q_low = q.lower()
+    try:
+        for fp in sorted(root.rglob("*")):
+            if not fp.is_file():
+                continue
+            rel = workspace_relative_path(workspace, str(fp))
+            name = fp.name
+            if use_glob:
+                if not fnmatch(name, q) and not fnmatch(rel.replace("\\", "/"), q):
+                    continue
+            elif q_low not in name.lower() and q_low not in rel.lower():
+                continue
+            hits.append({"path": rel, "name": name})
+            if len(hits) >= cap:
+                break
+    except OSError as e:
+        return _err(str(e))
+    return _ok(
+        {
+            "query": q,
+            "root": workspace_relative_path(workspace, str(root)) or ".",
+            "matches": hits,
+            "count": len(hits),
+            "truncated": len(hits) >= cap,
+        }
+    )
+
+
 def tool_read_file(
     workspace: Path,
     path: str,
@@ -306,10 +356,12 @@ def tool_read_file(
         if e < total_lines or s > 1:
             content += "\n"
     next_start_line: int | None = None
+    lines_returned_end = e
     if len(content) > config.TOOL_READ_FILE_MAX_CHARS:
         half = max(1, len(slice_lines) // 2)
         keep = slice_lines[:half]
         next_start_line = min(total_lines, s + half)
+        lines_returned_end = s + half - 1
         if line_numbers:
             content = "\n".join(f"{s + i}: {ln}" for i, ln in enumerate(keep))
         else:
@@ -320,20 +372,29 @@ def tool_read_file(
             f"\n…[{len(slice_lines) - half} lines omitted — read_file "
             f"start_line={next_start_line} end_line={e}]…"
         )
+    complete_file = (
+        s == 1
+        and lines_returned_end >= total_lines
+        and next_start_line is None
+        and len(content) <= config.TOOL_READ_FILE_MAX_CHARS
+    )
     meta: dict = {
         "path": path,
         "size": size,
         "content": content,
         "total_lines": total_lines,
         "start_line": s,
-        "end_line": e,
+        "end_line": lines_returned_end,
+        "lines_returned": lines_returned_end - s + 1,
+        "complete_file_in_this_response": complete_file,
+        "line_numbers": line_numbers,
         "encoding": decoded.encoding,
     }
     if decoded.encoding != "utf-8":
         meta["encoding_note"] = (
             f"File is {decoded.encoding}; edit_file/write_file will preserve this encoding on save."
         )
-    if s > 1 or e < total_lines:
+    if not complete_file:
         meta["partial"] = True
     if meta.get("content") and len(meta["content"]) >= config.TOOL_READ_FILE_MAX_CHARS - 32:
         meta["truncated_for_context"] = True

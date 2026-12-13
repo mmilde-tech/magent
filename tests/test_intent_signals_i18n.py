@@ -53,6 +53,16 @@ class IntentSignalsI18nTests(unittest.TestCase):
         self.assertTrue(
             user_fix_intent("The counter doesn't reset when I click reset.")
         )
+        self.assertTrue(
+            user_fix_intent("The cart total is wrong when a coupon is applied")
+        )
+
+    def test_review_with_cleanup_is_edit_not_read_only(self) -> None:
+        from core.intent_signals import user_has_edit_intent, user_read_only_intent
+
+        msg = "Review the checkout flow and clean up the duplicated code"
+        self.assertFalse(user_read_only_intent(msg))
+        self.assertTrue(user_has_edit_intent(msg))
 
     def test_review_probe_symptom_reports(self) -> None:
         self.assertTrue(

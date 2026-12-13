@@ -208,6 +208,22 @@ def _truncate_tool_content(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     parsed = _parse_tool_json(text)
+    if isinstance(parsed, dict) and parsed.get("success") and isinstance(
+        parsed.get("content"), str
+    ):
+        path = str(parsed.get("path") or "")
+        if path and "total_lines" in parsed:
+            stub = {
+                "success": True,
+                "_stale_read": True,
+                "path": path,
+                "total_lines": parsed.get("total_lines"),
+                "note": (
+                    "Earlier read_file output was removed from context. "
+                    "read_file this path again before editing."
+                ),
+            }
+            return json.dumps(stub, ensure_ascii=False)
     if isinstance(parsed, (dict, list)):
         return _shrink_json_payload(parsed, limit)
     return _plain_truncate(text, limit)
