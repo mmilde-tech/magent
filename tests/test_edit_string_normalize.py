@@ -5,6 +5,7 @@ import unittest
 from core.edit_string_normalize import (
     denormalize_llm_tool_string,
     patch_lines_equivalent,
+    resolve_edit_quotes_for_match,
     strip_copied_read_file_line_numbers,
 )
 from tools.patch_apply import apply_unified_patch_to_text
@@ -40,6 +41,27 @@ class EditStringNormalizeTests(unittest.TestCase):
         got, did = strip_copied_read_file_line_numbers(body)
         self.assertFalse(did)
         self.assertEqual(got, body)
+
+    def test_resolve_quotes_prefers_raw_disk_text(self) -> None:
+        disk = "200: first\n201: second\n"
+        old, new, mode, stripped = resolve_edit_quotes_for_match(
+            disk, "200: first", "200: updated"
+        )
+        self.assertEqual(mode, "exact")
+        self.assertFalse(stripped)
+        self.assertEqual(old, "200: first")
+        self.assertEqual(new, "200: updated")
+
+    def test_resolve_quotes_strips_read_file_prefixes_when_needed(self) -> None:
+        disk = "function main() {\n  return 1;\n}\n"
+        old, new, mode, stripped = resolve_edit_quotes_for_match(
+            disk,
+            "1: function main() {\n2:   return 1;\n3: }",
+            "1: function main() {\n2:   return 2;\n3: }",
+        )
+        self.assertEqual(mode, "stripped_line_numbers")
+        self.assertTrue(stripped)
+        self.assertIn("return 1", old)
 
     def test_patch_applies_with_overescaped_context(self) -> None:
         css = ".a {\n    background: red;\n}\n"

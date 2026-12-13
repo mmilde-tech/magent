@@ -24,11 +24,30 @@ class BridgeUiContractTests(unittest.TestCase):
             self.assertTrue(hasattr(FakeBridgeAgentUI, name))
             self.assertTrue(callable(getattr(FakeBridgeAgentUI, name)))
 
+    def test_desktop_bridge_ui_matches_protocol(self) -> None:
+        try:
+            from magent_desktop_bridge.bridge_ui import BridgeAgentUI
+        except ImportError:
+            self.skipTest("magent_desktop_bridge not on PYTHONPATH (Desktop dev install)")
+        for name in AGENT_UI_METHODS:
+            self.assertTrue(hasattr(BridgeAgentUI, name), name)
+            self.assertTrue(callable(getattr(BridgeAgentUI, name)), name)
+
     def test_llm_wait_start_signature(self) -> None:
-        method = getattr(FakeBridgeAgentUI, "llm_wait_start")
+        for cls_name, cls in (
+            ("FakeBridgeAgentUI", FakeBridgeAgentUI),
+        ):
+            with self.subTest(cls=cls_name):
+                method = getattr(cls, "llm_wait_start")
+                self.assertTrue(llm_wait_start_signature_ok(method))
+                sig = inspect.signature(method)
+                self.assertEqual(sig.parameters["context_tokens_est"].default, 0)
+        try:
+            from magent_desktop_bridge.bridge_ui import BridgeAgentUI
+        except ImportError:
+            return
+        method = getattr(BridgeAgentUI, "llm_wait_start")
         self.assertTrue(llm_wait_start_signature_ok(method))
-        sig = inspect.signature(method)
-        self.assertEqual(sig.parameters["context_tokens_est"].default, 0)
 
 
 if __name__ == "__main__":
