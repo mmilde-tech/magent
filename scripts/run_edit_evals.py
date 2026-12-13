@@ -17,9 +17,13 @@ if str(ROOT) not in sys.path:
 
 from evals.edit_repair.discover import resolve_edit_eval_scope
 from evals.edit_repair.runner import (
+    clear_live_checkpoint,
     list_fixtures,
+    live_result_from_dict,
+    load_live_checkpoint,
     run_live_fixture,
     run_plumbing,
+    save_live_checkpoint,
     summarize_live,
     write_baseline,
     write_live_scores,
@@ -72,6 +76,11 @@ def main() -> int:
         action="store_true",
         help="Save --plumbing-only snapshot to evals/edit_repair/baselines/plumbing.json",
     )
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Continue a paused live run from evals/edit_repair/baselines/live_run_checkpoint.json",
+    )
     args = parser.parse_args()
 
     ws = Path(args.workspace).resolve() if args.workspace else ROOT
@@ -109,29 +118,73 @@ def main() -> int:
         print("Tip: use --plumbing-only or --live", file=sys.stderr)
         return 0
 
-    live_rows = []
     total = len(names)
     runs_n = max(1, args.runs)
+    live_rows: list = []
+    if not args.resume:
+        clear_live_checkpoint()
+    checkpoint = load_live_checkpoint() if args.resume else None
+    if args.resume:
+        if not checkpoint:
+            print("No live_run_checkpoint.json — run without --resume first.", file=sys.stderr)
+            return 1
+        if int(checkpoint.get("runs_per_fixture", 0)) != runs_n:
+            print(
+                f"Checkpoint runs_per_fixture={checkpoint.get('runs_per_fixture')} "
+                f"does not match --runs {runs_n}.",
+                file=sys.stderr,
+            )
+            return 1
+        if checkpoint.get("model") != args.model:
+            print("Warning: --model differs from checkpoint model.", file=sys.stderr)
+        raw = checkpoint.get("results") or []
+        live_rows = [live_result_from_dict(r) for r in raw if isinstance(r, dict)]
+        print(
+            f"[edit-eval] resume: {len(live_rows)} run(s) already recorded",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    def _persist_checkpoint() -> None:
+        save_live_checkpoint(
+            results=live_rows,
+            runs_per_fixture=runs_n,
+            model=args.model,
+        )
+
+    remaining = total * runs_n - len(live_rows)
     print(
-        f"[edit-eval] live: {total} fixture(s) × {runs_n} run(s) = {total * runs_n} agent turns",
+        f"[edit-eval] live: {total} fixture(s) × {runs_n} run(s); "
+        f"{remaining} turn(s) remaining",
         file=sys.stderr,
         flush=True,
     )
     for fix_i, fix in enumerate(names, 1):
+        done = sum(1 for r in live_rows if r.fixture == fix.name and not r.skipped)
+        if done >= runs_n:
+            continue
         print(
-            f"[edit-eval] fixture {fix_i}/{total}: {fix.name}",
+            f"[edit-eval] fixture {fix_i}/{total}: {fix.name} "
+            f"({done}/{runs_n} runs done)",
             file=sys.stderr,
             flush=True,
         )
-        live_rows.extend(
-            run_live_fixture(
-                fix,
-                model=args.model,
-                runs=runs_n,
-                progress_label=f"{fix_i}/{total}",
-            )
+
+        def _on_run(_row) -> None:
+            live_rows.append(_row)
+            _persist_checkpoint()
+
+        run_live_fixture(
+            fix,
+            model=args.model,
+            runs=runs_n,
+            skip_runs=done,
+            progress_label=f"{fix_i}/{total}",
+            on_run_complete=_on_run,
         )
     summary = summarize_live(live_rows)
+    if len(live_rows) >= total * runs_n:
+        clear_live_checkpoint()
     if args.write_baseline:
         path = write_baseline(live_rows, summary)
         scores = write_live_scores(

@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -20,6 +21,44 @@ if str(ROOT) not in sys.path:
 
 FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
 BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
+LIVE_CHECKPOINT_PATH = BASELINES_DIR / "live_run_checkpoint.json"
+
+
+def live_result_from_dict(row: dict) -> LiveResult:
+    return LiveResult(**{k: row[k] for k in LiveResult.__dataclass_fields__ if k in row})
+
+
+def load_live_checkpoint() -> dict | None:
+    if not LIVE_CHECKPOINT_PATH.is_file():
+        return None
+    try:
+        data = json.loads(LIVE_CHECKPOINT_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def save_live_checkpoint(
+    *,
+    results: list[LiveResult],
+    runs_per_fixture: int,
+    model: str | None,
+) -> Path:
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "runs_per_fixture": runs_per_fixture,
+        "model": model,
+        "results": [r.__dict__ for r in results],
+    }
+    LIVE_CHECKPOINT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return LIVE_CHECKPOINT_PATH
+
+
+def clear_live_checkpoint() -> None:
+    try:
+        LIVE_CHECKPOINT_PATH.unlink(missing_ok=True)
+    except OSError:
+        pass
 
 
 @dataclass
@@ -117,7 +156,9 @@ def run_live_fixture(
     *,
     model: str | None = None,
     runs: int = 1,
+    skip_runs: int = 0,
     progress_label: str = "",
+    on_run_complete: Callable[[LiveResult], None] | None = None,
 ) -> list[LiveResult]:
     from core import lmstudio
     from core.startup import bootstrap
@@ -148,7 +189,7 @@ def run_live_fixture(
 
     import time as _time
 
-    for run_idx in range(runs):
+    for run_idx in range(skip_runs, runs):
         turn_started = _time.perf_counter()
         print(
             f"[edit-eval] {tag} run {run_idx + 1}/{runs} — bootstrapping session…",
@@ -219,23 +260,22 @@ def run_live_fixture(
             )
 
             elapsed = _time.perf_counter() - turn_started
-            results.append(
-                LiveResult(
-                    fixture=fixture_dir.name,
-                    fixed=check_ok,
-                    regressed=not guard_ok,
-                    skipped=False,
-                    finished=res.finished,
-                    error=res.error,
-                    iterations=res.iterations,
-                    tool_calls=len(ui.tool_log),
-                    edit_tool_errors=edit_errors,
-                    reverted_edits=reverted,
-                    elapsed_sec=round(elapsed, 2),
-                    check_output=check_out[:300],
-                    guard_output=guard_out[:300],
-                )
+            row = LiveResult(
+                fixture=fixture_dir.name,
+                fixed=check_ok,
+                regressed=not guard_ok,
+                skipped=False,
+                finished=res.finished,
+                error=res.error,
+                iterations=res.iterations,
+                tool_calls=len(ui.tool_log),
+                edit_tool_errors=edit_errors,
+                reverted_edits=reverted,
+                elapsed_sec=round(elapsed, 2),
+                check_output=check_out[:300],
+                guard_output=guard_out[:300],
             )
+            results.append(row)
             print(
                 f"[edit-eval] {tag} run {run_idx + 1}/{runs} — "
                 f"fixed={check_ok} regress={not guard_ok} "
@@ -244,6 +284,8 @@ def run_live_fixture(
                 file=sys.stderr,
                 flush=True,
             )
+            if on_run_complete:
+                on_run_complete(row)
     return results
 
 
