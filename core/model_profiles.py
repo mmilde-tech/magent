@@ -21,6 +21,8 @@ class ModelProfile:
 
 def _match_key(model_id: str) -> str:
     low = model_id.lower()
+    if "qwen4" in low or ("qwen" in low and "35b" in low and "a3b" in low):
+        return "qwen_coder"
     if "qwen" in low and "coder" in low:
         return "qwen_coder"
     if "qwen" in low:
