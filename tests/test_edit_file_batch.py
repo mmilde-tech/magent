@@ -35,6 +35,28 @@ class EditFileBatchRollbackTests(unittest.TestCase):
             self.assertTrue(result.get("batch_rolled_back"))
             self.assertEqual(path.read_text(encoding="utf-8"), "alpha\nbeta\ngamma\n")
 
+    def test_batch_rolls_back_on_syntax_regression(self) -> None:
+        original = (
+            "<!DOCTYPE html><html><body><main><p>ok</p></main></body></html>\n"
+        )
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            path = ws / "index.html"
+            path.write_text(original, encoding="utf-8")
+            backups = BackupStore(ws)
+            ctx = ToolContext(workspace=ws, permission=PermissionMode.EDIT, backups=backups)
+            args = {
+                "path": "index.html",
+                "edits": [
+                    {"old_string": "<main>", "new_string": "<main><section>"},
+                    {"old_string": "</main>", "new_string": "</main>"},
+                ],
+            }
+            result = execute_tool("edit_file", json.dumps(args), ctx)
+            self.assertFalse(result.get("success"))
+            self.assertTrue(result.get("reverted") or result.get("batch_rolled_back"))
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
 
 if __name__ == "__main__":
     unittest.main()

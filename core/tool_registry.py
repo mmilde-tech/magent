@@ -1194,7 +1194,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     "match_mode": modes[-1] if modes else "exact",
                     "match_modes": modes,
                 }
-                return _finish_write_tool_result(
+                finished = _finish_write_tool_result(
                     ws,
                     path,
                     result,
@@ -1202,6 +1202,29 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     before_text=before_text,
                     valid_before=valid_before,
                 )
+                if (
+                    batch_snapshot
+                    and batch_snapshot.is_file()
+                    and batch_target.is_file()
+                    and (
+                        not finished.get("success")
+                        or finished.get("reverted")
+                    )
+                ):
+                    try:
+                        shutil.copy2(batch_snapshot, batch_target)
+                        finished = dict(finished)
+                        finished["batch_rolled_back"] = True
+                        err = str(finished.get("error") or "")
+                        if "batch rolled back" not in err.lower():
+                            finished["error"] = (
+                                err
+                                + " All batch edits were rolled back to the pre-batch file."
+                            ).strip()
+                    except OSError as exc:
+                        finished = dict(finished)
+                        finished["batch_rollback_error"] = str(exc)
+                return finished
             if not args.get("old_string") or args.get("new_string") is None:
                 return {
                     "success": False,
