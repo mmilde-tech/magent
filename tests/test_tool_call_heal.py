@@ -20,6 +20,7 @@ _SCHEMAS = [
     {"type": "function", "function": {"name": "list_directory"}},
     {"type": "function", "function": {"name": "create_directory"}},
     {"type": "function", "function": {"name": "read_file"}},
+    {"type": "function", "function": {"name": "write_file"}},
 ]
 
 
@@ -62,6 +63,26 @@ class ToolCallHealTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("src/utils", healed.tool_calls[0].function.arguments)
         self.assertFalse(still_needs_structured_retry(healed))
+
+    def test_write_file_body_alias_to_content(self) -> None:
+        msg = ChatCompletionMessage(
+            role="assistant",
+            content="",
+            tool_calls=[
+                ChatCompletionMessageToolCall(
+                    id="4",
+                    type="function",
+                    function=Function(
+                        name="write_file",
+                        arguments='{"path": "out.txt", "body": "hello"}',
+                    ),
+                )
+            ],
+        )
+        healed, ok, _ = heal_message_tool_calls(msg, _SCHEMAS)
+        self.assertTrue(ok)
+        self.assertIn("hello", healed.tool_calls[0].function.arguments)
+        self.assertNotIn("body", healed.tool_calls[0].function.arguments)
 
     def test_still_retry_when_path_missing(self) -> None:
         msg = ChatCompletionMessage(

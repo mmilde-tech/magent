@@ -18,7 +18,7 @@ from openai.types.chat.chat_completion_message_tool_call import (
 )
 
 from core.context_manager import repair_tool_arguments
-from core.edit_string_normalize import denormalize_llm_tool_string
+from core.edit_string_normalize import denormalize_llm_tool_string, prepare_edit_quote
 from core.tool_args_required import missing_required_tool_args
 from core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
 from core.turn_repair import parse_tool_arguments
@@ -37,6 +37,17 @@ _ARG_ALIASES: dict[str, tuple[str, ...]] = {
     "patch": ("diff", "hunk"),
     "message": ("msg", "commit_message"),
     "name": ("skill", "skill_name"),
+    "content": (
+        "text",
+        "body",
+        "html",
+        "file_content",
+        "fileContent",
+        "data",
+        "code",
+        "contents",
+        "value",
+    ),
 }
 
 # Safe defaults when the model omitted optional args (not a substitute for real paths on edits)
@@ -126,8 +137,12 @@ def _heal_one_call(
     args = _parse_args_loose(before)
     args = _apply_aliases(args)
     args = _apply_defaults(name, args)
-    for key in ("patch", "old_string", "new_string", "content"):
-        if isinstance(args.get(key), str):
+    for key in ("patch", "old_string", "new_string", "content", "expected_old"):
+        if not isinstance(args.get(key), str):
+            continue
+        if key in ("old_string", "new_string", "expected_old"):
+            args[key], _ = prepare_edit_quote(args[key])
+        else:
             args[key] = denormalize_llm_tool_string(args[key])
     after = json.dumps(args, ensure_ascii=False)
     if after != before:

@@ -28,6 +28,39 @@ _vision_proc: subprocess.Popen | None = None
 _job_handle = None
 _vision_job_handle = None
 _atexit_registered = False
+_runtime_coder_model: str = ""
+
+
+def coder_model_path() -> Path:
+    """Active coder GGUF (menu switch overrides MAGENT_LLAMA_MODEL for this process)."""
+    if _runtime_coder_model:
+        return Path(_runtime_coder_model)
+    from core.coder_model_catalog import load_persisted_active_path
+
+    persisted = load_persisted_active_path()
+    if persisted is not None:
+        return persisted
+    return Path(config.LLAMA_MODEL_PATH)
+
+
+def set_active_coder_model(path: Path) -> None:
+    global _runtime_coder_model
+    _runtime_coder_model = str(path.resolve())
+
+
+def switch_coder_model(path: Path, status_cb: Callable[[str], None] | None = None) -> str | None:
+    """Stop llama-server and start it with another local GGUF."""
+    path = path.resolve()
+    if not path.is_file():
+        return f"Model file not found: {path}"
+    from core.coder_model_catalog import persist_active_path
+
+    if path == coder_model_path() and _coder_ready():
+        return None
+    set_active_coder_model(path)
+    persist_active_path(path)
+    stop()
+    return ensure_running(status_cb)
 
 
 def _health_status(host: str | None = None) -> int | None:
@@ -365,11 +398,11 @@ def _ensure_servers(
         return None
 
     exe = Path(config.LLAMA_SERVER_EXE)
-    model = Path(config.LLAMA_MODEL_PATH)
+    model = coder_model_path()
     if not exe.is_file():
         return f"llama-server not found: {exe} (check MAGENT_LLAMA_SERVER)."
     if not model.is_file():
-        return f"Model file not found: {model} (check MAGENT_LLAMA_MODEL)."
+        return f"Model file not found: {model} (check MAGENT_LLAMA_MODEL or coder_models.json)."
 
     vision_model: Path | None = None
     vision_mmproj: Path | None = None

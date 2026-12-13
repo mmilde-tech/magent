@@ -44,8 +44,40 @@ def _post(url: str, body: dict, timeout: int = 600) -> dict:
         return json.loads(raw) if raw else {}
 
 
+def _llama_catalog_llms() -> list[LlmInfo] | None:
+    """Registered local GGUFs for the model menu (llama-server, multi-model)."""
+    import config
+
+    if not config.LLAMA_SERVER_ENABLED:
+        return None
+    from core.coder_model_catalog import catalog_entries
+
+    entries = catalog_entries()
+    if len(entries) < 2:
+        return None
+    loaded_id: str | None = None
+    try:
+        data = _get(f"{LM_STUDIO_HOST}/v1/models", timeout=3).get("data") or []
+        if data:
+            loaded_id = str(data[0].get("id", ""))
+    except Exception:
+        pass
+    return [
+        LlmInfo(
+            id=e.id,
+            loaded=loaded_id == e.id if loaded_id else False,
+            kind="llm",
+            capabilities=(),
+        )
+        for e in entries
+    ]
+
+
 def list_llms() -> list[LlmInfo]:
     """Chat models as id + loaded flag; skip embedding models."""
+    catalog = _llama_catalog_llms()
+    if catalog is not None:
+        return catalog
     try:
         data = _get(f"{LM_STUDIO_HOST}/api/v0/models", timeout=3)["data"]
         return [
@@ -168,6 +200,19 @@ def load_model(model_id: str, *, timeout: int = 600) -> None:
 
 def ensure_model_loaded(model_id: str) -> None:
     """Load the model if LM Studio does not already have it in memory."""
+    import config
+
+    if config.LLAMA_SERVER_ENABLED:
+        from core.coder_model_catalog import entry_for_id
+        from core import llama_server
+
+        entry = entry_for_id(model_id)
+        if entry is not None:
+            if entry.path.resolve() != llama_server.coder_model_path().resolve():
+                err = llama_server.switch_coder_model(entry.path)
+                if err:
+                    raise RuntimeError(err)
+            return
     try:
         llms = list_llms()
     except Exception as exc:

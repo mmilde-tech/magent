@@ -442,7 +442,10 @@ def tool_replace_lines(
     span = lines[s - 1 : e]
     span_text = "\n".join(span)
     if expected_old is not None:
-        exp = _normalize_newlines(expected_old)
+        from core.edit_string_normalize import prepare_edit_quote
+
+        exp, _ = prepare_edit_quote(expected_old)
+        exp = _normalize_newlines(exp)
         if exp != span_text and exp.rstrip() != span_text.rstrip():
             preview = span_text[:400] + ("…" if len(span_text) > 400 else "")
             return _err(
@@ -509,13 +512,16 @@ def tool_edit_file(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from core.edit_string_normalize import denormalize_llm_tool_string
+    from core.edit_string_normalize import prepare_edit_quote
 
     text_n = _normalize_newlines(text)
-    old_n = _normalize_newlines(denormalize_llm_tool_string(old_string))
-    new_n = _normalize_newlines(denormalize_llm_tool_string(new_string))
+    old_n, stripped_old_nums = prepare_edit_quote(old_string)
+    new_n, stripped_new_nums = prepare_edit_quote(new_string)
+    old_n = _normalize_newlines(old_n)
+    new_n = _normalize_newlines(new_n)
     applied_as = "edit_file"
     match_mode = "exact"
+    stripped_line_numbers = stripped_old_nums or stripped_new_nums
 
     if old_n not in text_n:
         if config.EDIT_FUZZY_AUTO:
@@ -548,16 +554,17 @@ def tool_edit_file(
                         )
                     except OSError as e:
                         return _err(str(e))
-                    return _ok(
-                        {
-                            "path": path,
-                            "replacements": 1,
-                            "encoding": file_encoding,
-                            "match_mode": "fuzzy_auto",
-                            "fuzzy_score": match.score,
-                            "fuzzy_lines": f"{match.start_line}-{match.end_line}",
-                        }
-                    )
+                    payload = {
+                        "path": path,
+                        "replacements": 1,
+                        "encoding": file_encoding,
+                        "match_mode": "fuzzy_auto",
+                        "fuzzy_score": match.score,
+                        "fuzzy_lines": f"{match.start_line}-{match.end_line}",
+                    }
+                    if stripped_line_numbers:
+                        payload["stripped_line_numbers"] = True
+                    return _ok(payload)
         if config.EDIT_FILE_RELAXED_MATCH:
             relaxed = _apply_relaxed_replace(text_n, old_n, new_n, path=path)
             if relaxed:
@@ -583,14 +590,15 @@ def tool_edit_file(
                     )
                 except OSError as e:
                     return _err(str(e))
-                return _ok(
-                    {
-                        "path": path,
-                        "replacements": 1,
-                        "encoding": file_encoding,
-                        "match_mode": match_mode,
-                    }
-                )
+                payload = {
+                    "path": path,
+                    "replacements": 1,
+                    "encoding": file_encoding,
+                    "match_mode": match_mode,
+                }
+                if stripped_line_numbers:
+                    payload["stripped_line_numbers"] = True
+                return _ok(payload)
         if looks_like_full_file_rewrite(old_n, new_n, text_n):
             return _err(
                 "old_string not found — this looks like a whole-file replace. "
@@ -618,8 +626,16 @@ def tool_edit_file(
         )
         err_body = (
             "old_string not found in file — copy a short unique snippet from "
-            f"read_file (whitespace/line endings matter).{extra}{relaxed_note}"
+            f"read_file (do not include the '12: ' line-number prefixes).{extra}{relaxed_note}"
         )
+        copy_old = fuzzy_extra.get("copy_this_old_string")
+        if copy_old:
+            err_body += (
+                "\n\nRetry with this exact old_string from disk (no line numbers):\n"
+                "---\n"
+                + str(copy_old)[:1600]
+                + "\n---"
+            )
         if fuzzy_extra.get("closest_diff"):
             err_body += "\n\nClosest on disk (unified diff):\n" + str(fuzzy_extra["closest_diff"])[:1600]
         return _err(
@@ -670,6 +686,8 @@ def tool_edit_file(
         "encoding": file_encoding,
         "match_mode": match_mode,
     }
+    if stripped_line_numbers:
+        out["stripped_line_numbers"] = True
     if applied_as != "edit_file":
         out["applied_as"] = applied_as
     return _ok(out)

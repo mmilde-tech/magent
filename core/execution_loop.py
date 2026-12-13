@@ -211,7 +211,7 @@ def _log_shell_output(
 
 
 def identical_tool_call_should_stop(seen_count: int, tool_name: str = "") -> bool:
-    if tool_name == "restore_file":
+    if tool_name in ("restore_file", "write_file"):
         return seen_count >= 2
     return seen_count > MAX_IDENTICAL_TOOL_CALLS
 
@@ -1387,6 +1387,43 @@ class AgentSession:
                         tool_path = str(arg_dict.get("path", "") or "").strip()
                         ui.tool_call(name, args)
                         tools_invoked.append(name)
+                        if name == "write_file":
+                            from core.tool_args_required import (
+                                missing_required_tool_args,
+                                required_args_error,
+                            )
+                            from tools.write_file_guard import (
+                                write_file_arguments_unsafe,
+                                write_file_truncated_recovery_hint,
+                            )
+
+                            missing_req = missing_required_tool_args(name, arg_dict)
+                            if missing_req:
+                                raw_args = tc.function.arguments or "{}"
+                                unsafe = write_file_arguments_unsafe(raw_args, args)
+                                err = unsafe or required_args_error(name, missing_req)
+                                result = {"success": False, "error": err}
+                                batch_guidance.attach_hint(
+                                    result,
+                                    write_file_truncated_recovery_hint(
+                                        tool_path or None
+                                    ),
+                                )
+                                ui.tool_result(name, result)
+                                _note_tool(name, tool_path, result)
+                                self.messages.append(
+                                    {
+                                        "role": "tool",
+                                        "tool_call_id": tc.id,
+                                        "content": json.dumps(
+                                            result, ensure_ascii=False
+                                        ),
+                                    }
+                                )
+                                last_tool_signature = ""
+                                repeat_streak = 0
+                                repeat_nudge_sent = False
+                                continue
                         signature = tool_call_signature(name, args)
                         if signature == last_tool_signature:
                             repeat_streak += 1

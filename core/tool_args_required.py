@@ -69,6 +69,14 @@ def missing_required_tool_args(name: str, args: dict[str, Any]) -> list[str]:
 
 
 def required_args_error(name: str, missing: list[str]) -> str:
+    if name == "write_file" and "content" in missing:
+        return (
+            "Tool write_file refused: missing or empty content. "
+            "Local models often truncate whole-file JSON — use edit_file/apply_patch "
+            "in small hunks, or write_file once with complete file text in content. "
+            "For large existing files: read_file first, then patch — do not repeat "
+            "write_file with the same path and empty content."
+        )
     return (
         f"Tool {name} refused: missing or empty required argument(s): "
         + ", ".join(missing)

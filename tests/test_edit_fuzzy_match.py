@@ -28,6 +28,8 @@ class EditFuzzyMatchTests(unittest.TestCase):
         file_text = "const a = 1;\nconst b = 2;\n"
         fb = edit_mismatch_feedback(file_text, "const a = 9;")
         self.assertIn("closest_excerpt", fb)
+        self.assertIn("copy_this_old_string", fb)
+        self.assertIn("const a = 1;", fb["copy_this_old_string"])
 
     def test_fuzzy_auto_js(self) -> None:
         file_text = "const a = 1;\n"
