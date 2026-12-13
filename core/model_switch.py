@@ -78,6 +78,11 @@ def switch_session_model(session: AgentSession, model_id: str) -> str | None:
     import config
     from core import llama_server
 
+    if getattr(session, "active_turns", 0) > 0:
+        return (
+            "Cannot switch model while a turn is running — wait for it to finish or cancel."
+        )
+
     if config.LLAMA_SERVER_ENABLED:
         entry = entry_for_id(model_id)
         if entry is None:

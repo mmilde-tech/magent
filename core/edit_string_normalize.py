@@ -67,10 +67,36 @@ def strip_copied_read_file_line_numbers(text: str) -> tuple[str, bool]:
 
 
 def prepare_edit_quote(text: str) -> tuple[str, bool]:
-    """JSON-unescape, then strip copied read_file line numbers if present."""
-    raw = denormalize_llm_tool_string(text)
-    stripped, did = strip_copied_read_file_line_numbers(raw)
-    return stripped, did
+    """JSON-unescape only (line-number strip is deferred to match time)."""
+    return denormalize_llm_tool_string(text), False
+
+
+def resolve_edit_quotes_for_match(
+    text_n: str,
+    old_string: str,
+    new_string: str,
+) -> tuple[str, str, str, bool]:
+    """Pick old/new normalized quotes: exact disk text first, then read_file line prefixes."""
+    raw_old = _normalize_edit_lines(denormalize_llm_tool_string(old_string))
+    raw_new = _normalize_edit_lines(denormalize_llm_tool_string(new_string))
+    if raw_old in text_n:
+        return raw_old, raw_new, "exact", False
+
+    plain_old = denormalize_llm_tool_string(old_string)
+    plain_new = denormalize_llm_tool_string(new_string)
+    stripped_old, did_o = strip_copied_read_file_line_numbers(plain_old)
+    stripped_new, did_n = strip_copied_read_file_line_numbers(plain_new)
+    if did_o:
+        old_s = _normalize_edit_lines(stripped_old)
+        new_s = _normalize_edit_lines(stripped_new if did_n else plain_new)
+        if old_s in text_n:
+            return old_s, new_s, "stripped_line_numbers", True
+
+    return raw_old, raw_new, "exact", False
+
+
+def _normalize_edit_lines(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def patch_lines_equivalent(

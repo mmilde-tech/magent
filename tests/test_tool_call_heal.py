@@ -64,6 +64,26 @@ class ToolCallHealTests(unittest.TestCase):
         self.assertIn("src/utils", healed.tool_calls[0].function.arguments)
         self.assertFalse(still_needs_structured_retry(healed))
 
+    def test_write_file_skips_content_alias_when_ambiguous(self) -> None:
+        msg = ChatCompletionMessage(
+            role="assistant",
+            content="",
+            tool_calls=[
+                ChatCompletionMessageToolCall(
+                    id="5",
+                    type="function",
+                    function=Function(
+                        name="write_file",
+                        arguments='{"path": "out.txt", "body": "a", "data": "b"}',
+                    ),
+                )
+            ],
+        )
+        healed, ok, _ = heal_message_tool_calls(msg, _SCHEMAS)
+        self.assertFalse(ok)
+        args = healed.tool_calls[0].function.arguments
+        self.assertNotIn('"content"', args)
+
     def test_write_file_body_alias_to_content(self) -> None:
         msg = ChatCompletionMessage(
             role="assistant",

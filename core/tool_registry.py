@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -1137,6 +1138,20 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             if isinstance(batch, list) and batch:
                 path = args["path"]
                 modes: list[str] = []
+                batch_snapshot: Path | None = None
+                from security.workspace_guard import resolve_in_workspace
+
+                try:
+                    batch_target = resolve_in_workspace(ws, path)
+                except PermissionError as exc:
+                    return {"success": False, "error": str(exc)}
+                if batch_target.is_file() and backups:
+                    batch_snapshot = backups.backup_before_write(
+                        batch_target,
+                        path.replace("\\", "/"),
+                        "edit_file_batch",
+                        created=False,
+                    )
                 for idx, item in enumerate(batch):
                     if not isinstance(item, dict):
                         return {"success": False, "error": f"edits[{idx}] must be an object."}
@@ -1153,6 +1168,16 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     )
                     if not step.get("success"):
                         step["batch_failed_at"] = idx
+                        if (
+                            batch_snapshot
+                            and batch_snapshot.is_file()
+                            and batch_target.is_file()
+                        ):
+                            try:
+                                shutil.copy2(batch_snapshot, batch_target)
+                                step["batch_rolled_back"] = True
+                            except OSError as exc:
+                                step["batch_rollback_error"] = str(exc)
                         return _finish_write_tool_result(
                             ws,
                             path,

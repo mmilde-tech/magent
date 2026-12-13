@@ -442,9 +442,9 @@ def tool_replace_lines(
     span = lines[s - 1 : e]
     span_text = "\n".join(span)
     if expected_old is not None:
-        from core.edit_string_normalize import prepare_edit_quote
+        from core.edit_string_normalize import denormalize_llm_tool_string
 
-        exp, _ = prepare_edit_quote(expected_old)
+        exp = denormalize_llm_tool_string(expected_old)
         exp = _normalize_newlines(exp)
         if exp != span_text and exp.rstrip() != span_text.rstrip():
             preview = span_text[:400] + ("…" if len(span_text) > 400 else "")
@@ -512,16 +512,13 @@ def tool_edit_file(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from core.edit_string_normalize import prepare_edit_quote
+    from core.edit_string_normalize import resolve_edit_quotes_for_match
 
     text_n = _normalize_newlines(text)
-    old_n, stripped_old_nums = prepare_edit_quote(old_string)
-    new_n, stripped_new_nums = prepare_edit_quote(new_string)
-    old_n = _normalize_newlines(old_n)
-    new_n = _normalize_newlines(new_n)
+    old_n, new_n, match_mode, stripped_line_numbers = resolve_edit_quotes_for_match(
+        text_n, old_string, new_string
+    )
     applied_as = "edit_file"
-    match_mode = "exact"
-    stripped_line_numbers = stripped_old_nums or stripped_new_nums
 
     if old_n not in text_n:
         if config.EDIT_FUZZY_AUTO:

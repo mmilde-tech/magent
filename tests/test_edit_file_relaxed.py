@@ -47,8 +47,23 @@ class EditFileRelaxedTests(unittest.TestCase):
                 PermissionMode.EDIT,
             )
             self.assertTrue(res.get("success"), res)
-            self.assertTrue(res.get("stripped_line_numbers"))
+            self.assertEqual(res.get("match_mode"), "stripped_line_numbers")
             self.assertIn("return 2", path.read_text(encoding="utf-8"))
+
+    def test_does_not_strip_line_numbers_when_raw_quote_matches_disk(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "data.yaml"
+            path.write_text("200: first\n201: second\n", encoding="utf-8")
+            res = tool_edit_file(
+                Path(td),
+                "data.yaml",
+                "200: first",
+                "200: updated",
+                PermissionMode.EDIT,
+            )
+            self.assertTrue(res.get("success"), res)
+            self.assertEqual(res.get("match_mode"), "exact")
+            self.assertIn("200: updated", path.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

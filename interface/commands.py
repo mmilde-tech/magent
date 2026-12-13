@@ -111,6 +111,8 @@ def handle_slash_command(
 
     if cmd == "/clear":
         session.messages = []
+        session.paths_read_session.clear()
+        session.path_read_digests_session.clear()
         _rebuild_messages(session)
         ui.status(
             "Conversation cleared — prior file-scope and harness hints removed from context."
@@ -123,6 +125,8 @@ def handle_slash_command(
         session.session_record = rec
         session.token_totals.reset()
         session.messages = []
+        session.paths_read_session.clear()
+        session.path_read_digests_session.clear()
         session.backups = BackupStore(session.workspace)
         _rebuild_messages(session)
         rec.save()

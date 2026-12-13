@@ -307,6 +307,11 @@ class AgentSession:
     _last_context_compact_at: float = 0.0
     _last_prompt_token_est: int = 0
     _turn_tool_schemas: list[dict] | None = None
+    active_turns: int = field(default=0, repr=False)
+
+    @property
+    def turn_running(self) -> bool:
+        return self.active_turns > 0
 
     def __post_init__(self) -> None:
         self.workspace = self.workspace.expanduser().resolve()
@@ -918,6 +923,7 @@ class AgentSession:
 
         _step_rec = StepRecorder(trace_id, workspace=self.workspace, on_timeline=_timeline)
         _step_rec.__enter__()
+        self.active_turns += 1
         try:
             warn_at = max(1, int(max_iters * TURN_BUDGET_WARN_RATIO))
             iteration = 0
@@ -2568,6 +2574,7 @@ class AgentSession:
                 error=f"Stopped after {max_iters} tool steps (safety limit).",
             )
         finally:
+            self.active_turns = max(0, self.active_turns - 1)
             if not self._trace_turn_ok and "iteration" in locals():
                 self._trace_turn_iters = iteration
             _step_rec.__exit__(None, None, None)
@@ -2654,6 +2661,7 @@ class AgentSession:
 
         ui.begin_turn_activity()
         ui.activity_note("Plan mode — no tools, waiting for model…")
+        self.active_turns += 1
         try:
             ctx_est = chars_to_token_estimate(estimate_message_chars(plan_messages))
             self._last_prompt_token_est = ctx_est
@@ -2693,6 +2701,7 @@ class AgentSession:
                     False, error=friendly_llm_error(llm_err), iterations=1
                 )
         finally:
+            self.active_turns = max(0, self.active_turns - 1)
             ui.llm_wait_end()
             ui.end_turn_activity()
 

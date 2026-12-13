@@ -18,7 +18,7 @@ from openai.types.chat.chat_completion_message_tool_call import (
 )
 
 from core.context_manager import repair_tool_arguments
-from core.edit_string_normalize import denormalize_llm_tool_string, prepare_edit_quote
+from core.edit_string_normalize import denormalize_llm_tool_string
 from core.tool_args_required import missing_required_tool_args
 from core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
 from core.turn_repair import parse_tool_arguments
@@ -85,6 +85,12 @@ def _apply_aliases(args: dict[str, Any]) -> dict[str, Any]:
     for canonical, aliases in _ARG_ALIASES.items():
         if _non_empty(out.get(canonical)):
             continue
+        if canonical == "content":
+            present = [alt for alt in aliases if _non_empty(out.get(alt))]
+            if len(present) != 1:
+                continue
+            out[canonical] = out.pop(present[0])
+            continue
         for alt in aliases:
             if _non_empty(out.get(alt)):
                 out[canonical] = out.pop(alt)
@@ -140,10 +146,7 @@ def _heal_one_call(
     for key in ("patch", "old_string", "new_string", "content", "expected_old"):
         if not isinstance(args.get(key), str):
             continue
-        if key in ("old_string", "new_string", "expected_old"):
-            args[key], _ = prepare_edit_quote(args[key])
-        else:
-            args[key] = denormalize_llm_tool_string(args[key])
+        args[key] = denormalize_llm_tool_string(args[key])
     after = json.dumps(args, ensure_ascii=False)
     if after != before:
         notes.append(f"{name}: normalized arguments")
