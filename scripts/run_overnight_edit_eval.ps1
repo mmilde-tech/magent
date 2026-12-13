@@ -13,4 +13,6 @@ $args = @(
 )
 
 Write-Host "Starting overnight eval (log: $log)" -ForegroundColor Cyan
+Write-Host "Tip: in another window, block sleep for this python PID:" -ForegroundColor DarkGray
+Write-Host "  powershell -File scripts\Prevent-SleepUntil-Process.ps1 -ProcessId <pid>" -ForegroundColor DarkGray
 python @args 2>&1 | Tee-Object -FilePath $log -Append
