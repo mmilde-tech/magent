@@ -14,7 +14,7 @@ from core.tool_call_parse import (
     extract_tool_calls_from_text,
     tool_calls_need_structured_retry,
 )
-from core.tool_args_required import missing_required_tool_args
+from core.tool_args_required import missing_required_tool_args, required_args_error
 from openai.types.chat.chat_completion_message_tool_call import (
     ChatCompletionMessageToolCall,
     Function,
@@ -47,6 +47,12 @@ class ToolCallParseTests(unittest.TestCase):
     def test_required_args_gate(self) -> None:
         self.assertEqual(missing_required_tool_args("read_file", {}), ["path"])
         self.assertEqual(missing_required_tool_args("read_file", {"path": "x"}), [])
+        self.assertEqual(
+            missing_required_tool_args("write_file", {"path": "a.html"}), ["content"]
+        )
+        err = required_args_error("write_file", ["content"])
+        self.assertIn("edit_file", err)
+        self.assertNotIn("read_file/list_directory before edit", err)
 
     def test_structured_retry_on_empty_path(self) -> None:
         msg = ChatCompletionMessage(

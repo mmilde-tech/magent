@@ -37,6 +37,17 @@ _ARG_ALIASES: dict[str, tuple[str, ...]] = {
     "patch": ("diff", "hunk"),
     "message": ("msg", "commit_message"),
     "name": ("skill", "skill_name"),
+    "content": (
+        "text",
+        "body",
+        "html",
+        "file_content",
+        "fileContent",
+        "data",
+        "code",
+        "contents",
+        "value",
+    ),
 }
 
 # Safe defaults when the model omitted optional args (not a substitute for real paths on edits)
