@@ -21,12 +21,14 @@ from evals.edit_repair.runner import (
     list_fixtures,
     live_result_from_dict,
     load_live_checkpoint,
+    resolve_eval_model,
     run_live_fixture,
     run_plumbing,
     save_live_checkpoint,
     summarize_live,
     write_baseline,
     write_live_scores,
+    write_performance_review_md,
     write_plumbing_baseline,
 )
 
@@ -145,12 +147,29 @@ def main() -> int:
             flush=True,
         )
 
-    def _persist_checkpoint() -> None:
+    eval_model = resolve_eval_model(args.model)
+
+    def _persist_artifacts(*, complete: bool = False) -> None:
+        summary_now = summarize_live(live_rows)
         save_live_checkpoint(
             results=live_rows,
             runs_per_fixture=runs_n,
-            model=args.model,
+            model=eval_model,
         )
+        if args.write_baseline:
+            write_live_scores(
+                live_rows,
+                summary_now,
+                model=eval_model,
+                runs_per_fixture=runs_n,
+            )
+            write_performance_review_md(
+                live_rows,
+                summary_now,
+                model=eval_model,
+                runs_per_fixture=runs_n,
+                complete=complete,
+            )
 
     remaining = total * runs_n - len(live_rows)
     print(
@@ -172,7 +191,7 @@ def main() -> int:
 
         def _on_run(_row) -> None:
             live_rows.append(_row)
-            _persist_checkpoint()
+            _persist_artifacts(complete=False)
 
         run_live_fixture(
             fix,
@@ -190,11 +209,19 @@ def main() -> int:
         scores = write_live_scores(
             live_rows,
             summary,
-            model=args.model,
+            model=eval_model,
             runs_per_fixture=runs_n,
+        )
+        review = write_performance_review_md(
+            live_rows,
+            summary,
+            model=eval_model,
+            runs_per_fixture=runs_n,
+            complete=len(live_rows) >= total * runs_n,
         )
         print(f"Baseline written: {path}", file=sys.stderr)
         print(f"Live scores written: {scores}", file=sys.stderr)
+        print(f"Review markdown: {review}", file=sys.stderr)
     if args.json:
         print(json.dumps({"summary": summary, "results": [r.__dict__ for r in live_rows]}, indent=2))
     else:

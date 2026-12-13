@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -38,6 +39,17 @@ def load_live_checkpoint() -> dict | None:
     return data if isinstance(data, dict) else None
 
 
+def resolve_eval_model(model: str | None) -> str:
+    if model and str(model).strip():
+        return str(model).strip()
+    import config
+
+    mid = getattr(config, "MODEL_ID", None) or ""
+    if mid:
+        return str(mid)
+    return os.environ.get("MAGENT_MODEL", "").strip() or "unknown"
+
+
 def save_live_checkpoint(
     *,
     results: list[LiveResult],
@@ -45,9 +57,10 @@ def save_live_checkpoint(
     model: str | None,
 ) -> Path:
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    resolved = resolve_eval_model(model)
     payload = {
         "runs_per_fixture": runs_per_fixture,
-        "model": model,
+        "model": resolved,
         "results": [r.__dict__ for r in results],
     }
     LIVE_CHECKPOINT_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -334,14 +347,81 @@ def write_live_scores(
 ) -> Path:
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
     path = BASELINES_DIR / "live_scores.json"
+    resolved = resolve_eval_model(model)
     payload = {
         "recorded_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "runs_per_fixture": runs_per_fixture,
-        "llm": _llm_run_metadata(model),
+        "llm": _llm_run_metadata(resolved),
         "summary": summary,
         "results": [r.__dict__ for r in rows],
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    return path
+
+
+def write_performance_review_md(
+    rows: list[LiveResult],
+    summary: dict,
+    *,
+    model: str | None = None,
+    runs_per_fixture: int = 1,
+    complete: bool = False,
+) -> Path:
+    """Markdown snapshot for Claude Code / Cursor review of live edit-repair performance."""
+    from datetime import datetime, timezone
+
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    path = BASELINES_DIR / "LIVE_EVAL_REVIEW.md"
+    resolved = resolve_eval_model(model)
+    meta = _llm_run_metadata(resolved)
+    live = [r for r in rows if not r.skipped]
+    fixed = sum(1 for r in live if r.fixed)
+    lines = [
+        "# mAgent live edit-repair eval",
+        "",
+        f"- **Updated:** {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
+        f"- **Status:** {'complete' if complete else 'in progress'}",
+        f"- **Model:** `{resolved}`",
+        f"- **Runs per fixture:** {runs_per_fixture}",
+        f"- **LLM reachable (at write):** {meta.get('llama_reachable')}",
+        "",
+        "## Summary",
+        "",
+        f"- Live runs recorded: **{len(live)}**",
+        f"- Fix rate: **{summary.get('fix_rate')}**",
+        f"- Regression rate: **{summary.get('regression_rate')}**",
+        f"- Mean iterations: **{summary.get('mean_iterations')}**",
+        f"- Mean elapsed (sec): **{summary.get('mean_elapsed_sec')}**",
+        f"- Total edit tool errors: **{summary.get('total_edit_errors')}**",
+        f"- Total reverted edits: **{summary.get('total_reverted_edits')}**",
+        "",
+        "## Per-run rows",
+        "",
+        "| Fixture | Fixed | Regress | Iters | Tools | Edit err | Reverted | sec |",
+        "|---------|-------|---------|-------|-------|----------|----------|-----|",
+    ]
+    for r in rows:
+        if r.skipped:
+            lines.append(f"| {r.fixture} | skip | — | — | — | — | — | — |")
+            continue
+        lines.append(
+            f"| {r.fixture} | {r.fixed} | {r.regressed} | {r.iterations} | "
+            f"{r.tool_calls} | {r.edit_tool_errors} | {r.reverted_edits} | {r.elapsed_sec} |"
+        )
+    lines.extend(
+        [
+            "",
+            "## Artifacts",
+            "",
+            "- `live_scores.json` — machine-readable scores + model metadata",
+            "- `latest.json` — baseline bundle when `--write-baseline` is set",
+            "- `live_run_checkpoint.json` — resume checkpoint while a long run is active",
+            "",
+            f"_Fixed {fixed}/{len(live) or 1} non-skipped runs in this snapshot._",
+            "",
+        ]
+    )
+    path.write_text("\n".join(lines), encoding="utf-8")
     return path
 
 

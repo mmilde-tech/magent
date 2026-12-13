@@ -704,6 +704,12 @@ HARNESS_SIMPLE_MODES = os.environ.get("MAGENT_HARNESS_SIMPLE_MODES", "1").lower(
     "false",
     "no",
 )
+# When set, keyword "review/explain" alone does not force read-only tool turns (ask mode still read-only).
+TRUST_MODEL_INTENT = os.environ.get("MAGENT_TRUST_MODEL_INTENT", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 COMPACT_SYSTEM_PROMPT = os.environ.get("MAGENT_COMPACT_SYSTEM_PROMPT", "1").lower() not in (
     "0",
     "false",

@@ -154,9 +154,11 @@ def compute_turn_mode_state(
     if config.HARNESS_SIMPLE_MODES:
         read_only_turn = ask_mode and not vision_qa_turn
     else:
-        read_only_turn = (
-            ask_mode or user_read_only_intent(user_text, workspace)
-        ) and not vision_qa_turn
+        keyword_read_only = (
+            not config.TRUST_MODEL_INTENT
+            and user_read_only_intent(user_text, workspace)
+        )
+        read_only_turn = (ask_mode or keyword_read_only) and not vision_qa_turn
     tool_free_turn = ask_mode or read_only_turn or vision_qa_turn
     smoke_fixup_turn = user_smoke_fixup_turn(user_text)
     ui_feature_turn = user_ui_feature_turn(user_text, workspace)
