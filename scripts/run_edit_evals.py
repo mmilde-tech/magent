@@ -151,22 +151,28 @@ def main() -> int:
 
     def _persist_artifacts(*, complete: bool = False) -> None:
         summary_now = summarize_live(live_rows)
+        model_label = eval_model
+        if model_label in ("", "unknown"):
+            for r in live_rows:
+                if getattr(r, "model", ""):
+                    model_label = r.model
+                    break
         save_live_checkpoint(
             results=live_rows,
             runs_per_fixture=runs_n,
-            model=eval_model,
+            model=model_label,
         )
         if args.write_baseline:
             write_live_scores(
                 live_rows,
                 summary_now,
-                model=eval_model,
+                model=model_label,
                 runs_per_fixture=runs_n,
             )
             write_performance_review_md(
                 live_rows,
                 summary_now,
-                model=eval_model,
+                model=model_label,
                 runs_per_fixture=runs_n,
                 complete=complete,
             )

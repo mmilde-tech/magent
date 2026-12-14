@@ -131,6 +131,9 @@ BUG_FIX_PROCEDURE = """When something is broken:
 3. Before editing, state the root cause in one sentence (report_issues root_cause when using a fix plan).
 4. Impact check: before changing a signature, shared CSS selector, HTML id, global, or export, call find_references and keep every use working.
 5. Smallest change at the root cause — not at the symptom.
+   - TypeScript/JS: fields typed `| null` need `?.`, `&&`, or an `if` before `.length` or other property access.
+   - CSS: when only one element should look different, add a more specific rule (e.g. `.title { … }`) — do not recolor a shared selector other elements use (e.g. `.card .subtitle`).
+   - Event handlers: `event.target` is often a child control; use `closest(...)` or `currentTarget` when data attributes live on the row/container.
 6. Re-run reproduction via run_tests or run_check; fix regressions if a test that passed now fails.
 7. Final reply: Root cause · What changed (files) · How verified (commands + result) · Not verified.
 """

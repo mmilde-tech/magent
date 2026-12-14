@@ -753,7 +753,7 @@ ACT_REPORT_GATE_ENABLED = os.environ.get("MAGENT_ACT_REPORT_GATE", "1").lower() 
     "false",
     "no",
 )
-ACT_REPORT_GATE_MAX_RETRIES = int(os.environ.get("MAGENT_ACT_REPORT_GATE_MAX_RETRIES", "1"))
+ACT_REPORT_GATE_MAX_RETRIES = int(os.environ.get("MAGENT_ACT_REPORT_GATE_MAX_RETRIES", "2"))
 HARNESS_QUIET_NUDGES = os.environ.get("MAGENT_HARNESS_QUIET_NUDGES", "1").lower() not in (
     "0",
     "false",

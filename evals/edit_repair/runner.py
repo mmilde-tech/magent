@@ -99,6 +99,13 @@ class LiveResult:
     elapsed_sec: float = 0.0
     check_output: str = ""
     guard_output: str = ""
+    model: str = ""
+
+
+_EVAL_ACT_CLOSURE = (
+    "\n\nWhen the fix is on disk, end with one short message containing: "
+    "Root cause · What changed (files) · How I verified · Not verified."
+)
 
 
 def _run_script(path: Path, *, workspace: Path | None = None) -> tuple[bool, str]:
@@ -191,8 +198,14 @@ def run_live_fixture(
         ]
 
     task_path = fixture_dir / "task.txt"
-    prompt = task_path.read_text(encoding="utf-8").strip()
+    prompt = task_path.read_text(encoding="utf-8").strip() + _EVAL_ACT_CLOSURE
     results: list[LiveResult] = []
+
+    prev_act_gate = os.environ.get("MAGENT_ACT_REPORT_GATE")
+    os.environ["MAGENT_ACT_REPORT_GATE"] = "0"
+    import config as _config
+
+    _config.ACT_REPORT_GATE_ENABLED = False
 
     import sys
 
@@ -202,103 +215,114 @@ def run_live_fixture(
 
     import time as _time
 
-    for run_idx in range(skip_runs, runs):
-        turn_started = _time.perf_counter()
-        print(
-            f"[edit-eval] {tag} run {run_idx + 1}/{runs} — bootstrapping session…",
-            file=sys.stderr,
-            flush=True,
-        )
-        with tempfile.TemporaryDirectory(prefix="magent_edit_eval_") as td:
-            ws = Path(td)
-            copy_fixture_project(fixture_dir, ws)
-            check_ok_before, _ = _run_script(fixture_dir / "check.py")
-            _ = check_ok_before
-
-            model_override = model
-
-            class Args:
-                workspace = ws
-                model = model_override
-                read_only = False
-                resume = None
-                classic = True
-                tui = False
-                no_analyze = True
-                analyze = False
-
-            session, model_id, workspace, permission, online, err = bootstrap(
-                Args(), status_cb=lambda m: None
+    try:
+        for run_idx in range(skip_runs, runs):
+            turn_started = _time.perf_counter()
+            print(
+                f"[edit-eval] {tag} run {run_idx + 1}/{runs} — bootstrapping session…",
+                file=sys.stderr,
+                flush=True,
             )
-            if err or not session:
-                results.append(
-                    LiveResult(
-                        fixture=fixture_dir.name,
-                        fixed=False,
-                        regressed=False,
-                        skipped=True,
-                        skip_reason=err or "bootstrap failed",
-                    )
+            with tempfile.TemporaryDirectory(prefix="magent_edit_eval_") as td:
+                ws = Path(td)
+                copy_fixture_project(fixture_dir, ws)
+                check_ok_before, _ = _run_script(fixture_dir / "check.py")
+                _ = check_ok_before
+
+                model_override = model
+
+                class Args:
+                    workspace = ws
+                    model = model_override
+                    read_only = False
+                    resume = None
+                    classic = True
+                    tui = False
+                    no_analyze = True
+                    analyze = False
+
+                session, model_id, workspace, permission, online, err = bootstrap(
+                    Args(), status_cb=lambda m: None
                 )
-                continue
+                if err or not session:
+                    results.append(
+                        LiveResult(
+                            fixture=fixture_dir.name,
+                            fixed=False,
+                            regressed=False,
+                            skipped=True,
+                            skip_reason=err or "bootstrap failed",
+                        )
+                    )
+                    continue
 
-            ui = EvalCaptureUI()
-            print(
-                f"[edit-eval] {tag} run {run_idx + 1}/{runs} — agent turn (local model)…",
-                file=sys.stderr,
-                flush=True,
-            )
-            res = session.run_turn(prompt, ui)
-            check_ok, check_out = _run_script(
-                fixture_dir / "check.py", workspace=workspace
-            )
-            guard_ok, guard_out = _run_script(
-                fixture_dir / "must_still_pass.py", workspace=workspace
-            )
+                ui = EvalCaptureUI()
+                print(
+                    f"[edit-eval] {tag} run {run_idx + 1}/{runs} — agent turn (local model)…",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                res = session.run_turn(prompt, ui)
+                check_ok, check_out = _run_script(
+                    fixture_dir / "check.py", workspace=workspace
+                )
+                guard_ok, guard_out = _run_script(
+                    fixture_dir / "must_still_pass.py", workspace=workspace
+                )
 
-            edit_tools = {
-                "edit_file",
-                "apply_patch",
-                "replace_lines",
-                "replace_block",
-                "write_file",
-            }
-            edit_errors = sum(
-                1
-                for row in ui.tool_log
-                if row["name"] in edit_tools and not row["result"].get("success")
-            )
-            reverted = sum(
-                1 for row in ui.tool_log if row["result"].get("reverted")
-            )
+                edit_tools = {
+                    "edit_file",
+                    "apply_patch",
+                    "replace_lines",
+                    "replace_block",
+                    "write_file",
+                }
+                edit_errors = sum(
+                    1
+                    for row in ui.tool_log
+                    if row["name"] in edit_tools and not row["result"].get("success")
+                )
+                reverted = sum(
+                    1 for row in ui.tool_log if row["result"].get("reverted")
+                )
 
-            elapsed = _time.perf_counter() - turn_started
-            row = LiveResult(
-                fixture=fixture_dir.name,
-                fixed=check_ok,
-                regressed=not guard_ok,
-                skipped=False,
-                finished=res.finished,
-                error=res.error,
-                iterations=res.iterations,
-                tool_calls=len(ui.tool_log),
-                edit_tool_errors=edit_errors,
-                reverted_edits=reverted,
-                elapsed_sec=round(elapsed, 2),
-                check_output=check_out[:300],
-                guard_output=guard_out[:300],
-            )
-            results.append(row)
-            print(
-                f"[edit-eval] {tag} run {run_idx + 1}/{runs} — "
-                f"fixed={check_ok} regress={not guard_ok} "
-                f"iters={res.iterations} tools={len(ui.tool_log)} "
-                f"reverted={reverted} edit_err={edit_errors}",
-                file=sys.stderr,
-                flush=True,
-            )
-            if on_run_complete:
-                on_run_complete(row)
+                elapsed = _time.perf_counter() - turn_started
+                effective_model = (model_override or model_id or "").strip()
+                row = LiveResult(
+                    fixture=fixture_dir.name,
+                    fixed=check_ok,
+                    regressed=not guard_ok,
+                    skipped=False,
+                    finished=res.finished,
+                    error=res.error,
+                    iterations=res.iterations,
+                    tool_calls=len(ui.tool_log),
+                    edit_tool_errors=edit_errors,
+                    reverted_edits=reverted,
+                    elapsed_sec=round(elapsed, 2),
+                    check_output=check_out[:300],
+                    guard_output=guard_out[:300],
+                    model=effective_model,
+                )
+                results.append(row)
+                print(
+                    f"[edit-eval] {tag} run {run_idx + 1}/{runs} — "
+                    f"fixed={check_ok} regress={not guard_ok} "
+                    f"iters={res.iterations} tools={len(ui.tool_log)} "
+                    f"reverted={reverted} edit_err={edit_errors}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                if on_run_complete:
+                    on_run_complete(row)
+    finally:
+        if prev_act_gate is None:
+            os.environ.pop("MAGENT_ACT_REPORT_GATE", None)
+        else:
+            os.environ["MAGENT_ACT_REPORT_GATE"] = prev_act_gate
+        _config.ACT_REPORT_GATE_ENABLED = os.environ.get(
+            "MAGENT_ACT_REPORT_GATE", "1"
+        ).lower() not in ("0", "false", "no")
     return results
 
 
@@ -348,6 +372,11 @@ def write_live_scores(
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
     path = BASELINES_DIR / "live_scores.json"
     resolved = resolve_eval_model(model)
+    if resolved in ("", "unknown"):
+        for r in rows:
+            if r.model:
+                resolved = r.model
+                break
     payload = {
         "recorded_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "runs_per_fixture": runs_per_fixture,

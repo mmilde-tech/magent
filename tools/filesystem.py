@@ -205,7 +205,18 @@ def looks_like_full_file_rewrite(old: str, new: str, file_text: str) -> bool:
     return False
 
 
-def _ok(data: dict) -> dict:
+def _ok(
+    data: dict,
+    *,
+    repair_path: str | None = None,
+    repair_text: str | None = None,
+) -> dict:
+    if repair_path and repair_text is not None:
+        from core.edit_repair_hints import repair_pattern_hints
+
+        hints = repair_pattern_hints(repair_path, repair_text)
+        if hints:
+            data = {**data, "repair_hints": hints}
     return {"success": True, **data}
 
 
@@ -463,7 +474,7 @@ def tool_write_file(
     }
     if backup_path:
         out["backup"] = str(backup_path)
-    return _ok(out)
+    return _ok(out, repair_path=path, repair_text=content)
 
 
 def tool_replace_lines(
@@ -622,7 +633,7 @@ def tool_edit_file(
                     }
                     if stripped_line_numbers:
                         payload["stripped_line_numbers"] = True
-                    return _ok(payload)
+                    return _ok(payload, repair_path=path, repair_text=updated)
         if config.EDIT_FILE_RELAXED_MATCH:
             relaxed = _apply_relaxed_replace(text_n, old_n, new_n, path=path)
             if relaxed:
@@ -656,7 +667,7 @@ def tool_edit_file(
                 }
                 if stripped_line_numbers:
                     payload["stripped_line_numbers"] = True
-                return _ok(payload)
+                return _ok(payload, repair_path=path, repair_text=updated)
         if looks_like_full_file_rewrite(old_n, new_n, text_n):
             return _err(
                 "old_string not found — this looks like a whole-file replace. "
@@ -748,7 +759,7 @@ def tool_edit_file(
         out["stripped_line_numbers"] = True
     if applied_as != "edit_file":
         out["applied_as"] = applied_as
-    return _ok(out)
+    return _ok(out, repair_path=path, repair_text=updated)
 
 
 def tool_apply_patch(
@@ -857,7 +868,7 @@ def tool_apply_patch(
     }
     if outcome.hunk_matches:
         payload["hunk_matches"] = outcome.hunk_matches
-    return _ok(payload)
+    return _ok(payload, repair_path=path, repair_text=updated)
 
 
 def tool_rename_file(
