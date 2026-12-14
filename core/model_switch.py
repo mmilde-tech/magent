@@ -112,7 +112,7 @@ def switch_session_model(session: AgentSession, model_id: str) -> str | None:
     session.model_id = new_id
     try:
         lmstudio.ensure_model_loaded(new_id)
-    except Exception:
-        pass
+    except Exception as exc:
+        return str(exc)
     session.persist()
     return None

@@ -220,16 +220,27 @@ def ensure_model_loaded(model_id: str) -> None:
     if any(m.id == model_id and m.loaded for m in llms):
         return
     if not any(m.id == model_id for m in llms):
-        raise ValueError(f"Model '{model_id}' is not installed in LM Studio.")
+        import config
+
+        raise ValueError(
+            f"Model '{model_id}' is not installed on {config.MODEL_SERVER_NAME}."
+        )
     load_model(model_id)
 
 
 def reconcile_model_choice(session_model_id: str) -> tuple[str, str | None]:
     """
-  Align agent model with LM Studio when the user ejects/switches outside `/model`.
+    Resolve the session model against the model server.
 
-  Returns (model_id_to_use, optional status message for the user).
+    When the user picks a model via `/model` or Desktop, keep that id and let
+    ensure_model_loaded() swap weights. Only fall back to a different id when the
+    session id is unknown to the server.
+
+    Returns (model_id_to_use, optional status message for the user).
     """
+    import config
+
+    server = config.MODEL_SERVER_NAME
     try:
         llms = list_llms()
     except Exception:
@@ -240,33 +251,28 @@ def reconcile_model_choice(session_model_id: str) -> tuple[str, str | None]:
         loaded = [m.id for m in llms if m.loaded]
         if len(loaded) == 1:
             return loaded[0], (
-                f"Agent model '{session_model_id}' is not on the server — "
+                f"Agent model '{session_model_id}' is not on {server} — "
                 f"switching to {loaded[0]}."
             )
         return session_model_id, (
-            f"Agent model '{session_model_id}' is not in LM Studio. "
+            f"Agent model '{session_model_id}' is not on {server}. "
             "Use `/model` to pick an installed model."
         )
 
     loaded = [m.id for m in llms if m.loaded]
-    if session_model_id in loaded:
+    if session_model_id in loaded or not loaded:
         return session_model_id, None
 
     if len(loaded) == 1:
         only = loaded[0]
-        return only, (
-            f"Agent was set to {session_model_id}, but only {only} is loaded "
-            f"in LM Studio — switching agent to match."
+        return session_model_id, (
+            f"Loading {session_model_id} (replacing {only} on {server})."
         )
-
-    if not loaded:
-        return session_model_id, None
 
     loaded_preview = ", ".join(loaded[:3])
     if len(loaded) > 3:
         loaded_preview += ", …"
     return session_model_id, (
-        f"Agent will use {session_model_id} (not loaded; {loaded_preview} are). "
-        f"LM Studio may load {session_model_id} for this request. "
-        "Use `/model qwen` or `/model sync` to align."
+        f"Loading {session_model_id} "
+        f"({loaded_preview} currently in memory on {server})."
     )
