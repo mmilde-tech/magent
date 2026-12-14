@@ -1,6 +1,14 @@
-.card .subtitle {
+.card .subtitle,
+.title {
   color: gray;
+}
+
+.card .subtitle {
   font-size: 0.9rem;
+}
+
+.header .title {
+  font-size: 2rem;
 }
 
 .header {

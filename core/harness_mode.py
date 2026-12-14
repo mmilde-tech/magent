@@ -59,4 +59,5 @@ def max_iterations_with_fix_plan(
     if open_n <= 0:
         return report_max
     extra = min(24, open_n * config.HARNESS_EDIT_STEPS_PER_ISSUE)
-    return min(config.MAX_AGENT_ITERATIONS, report_max + extra)
+    ceiling = min(config.MAX_AGENT_ITERATIONS, config.MAX_HARNESS_EDIT_ITERATIONS)
+    return min(ceiling, report_max + extra)

@@ -31,6 +31,7 @@ from core.stability_guidance import (
     extend_existing_suffix,
     revert_turn_suffix,
     snapshot_copy_turn_suffix,
+    usages_first_suffix,
 )
 from core.intent_signals import turn_scope_user_suffix
 from core.turn_mode import (
@@ -224,6 +225,9 @@ def build_user_message_content(
         snap = snapshot_copy_turn_suffix(user_text)
         if snap and snap not in user_content:
             user_content = user_content.rstrip() + snap
+        usages = usages_first_suffix(user_text)
+        if usages and usages not in user_content:
+            user_content = user_content.rstrip() + usages
         rev = revert_turn_suffix(user_text)
         if rev and rev not in user_content:
             user_content = user_content.rstrip() + rev

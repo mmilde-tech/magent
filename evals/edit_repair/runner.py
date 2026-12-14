@@ -40,14 +40,29 @@ def load_live_checkpoint() -> dict | None:
 
 
 def resolve_eval_model(model: str | None) -> str:
-    if model and str(model).strip():
+    if model and str(model).strip() and str(model).strip() != "unknown":
         return str(model).strip()
     import config
 
     mid = getattr(config, "MODEL_ID", None) or ""
-    if mid:
-        return str(mid)
-    return os.environ.get("MAGENT_MODEL", "").strip() or "unknown"
+    if mid and str(mid).strip() and str(mid).strip() != "unknown":
+        return str(mid).strip()
+    env_model = os.environ.get("MAGENT_MODEL", "").strip()
+    if env_model and env_model != "unknown":
+        return env_model
+    return "unknown"
+
+
+def recorded_eval_model(model: str | None, rows: list[LiveResult]) -> str:
+    """Prefer an explicit id, then the id stored on a live row. Never drop a known id."""
+    resolved = resolve_eval_model(model)
+    if resolved != "unknown":
+        return resolved
+    for row in rows:
+        mid = (getattr(row, "model", "") or "").strip()
+        if mid and mid != "unknown":
+            return mid
+    return "unknown"
 
 
 def save_live_checkpoint(
@@ -57,7 +72,7 @@ def save_live_checkpoint(
     model: str | None,
 ) -> Path:
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
-    resolved = resolve_eval_model(model)
+    resolved = recorded_eval_model(model, results)
     payload = {
         "runs_per_fixture": runs_per_fixture,
         "model": resolved,
@@ -287,7 +302,11 @@ def run_live_fixture(
                 )
 
                 elapsed = _time.perf_counter() - turn_started
-                effective_model = (model_override or model_id or "").strip()
+                effective_model = (
+                    getattr(session, "model_id", "") or model_override or model_id or ""
+                ).strip()
+                if not effective_model or effective_model == "unknown":
+                    effective_model = resolve_eval_model(None)
                 row = LiveResult(
                     fixture=fixture_dir.name,
                     fixed=check_ok,
@@ -371,12 +390,7 @@ def write_live_scores(
 ) -> Path:
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
     path = BASELINES_DIR / "live_scores.json"
-    resolved = resolve_eval_model(model)
-    if resolved in ("", "unknown"):
-        for r in rows:
-            if r.model:
-                resolved = r.model
-                break
+    resolved = recorded_eval_model(model, rows)
     payload = {
         "recorded_at": __import__("datetime").datetime.utcnow().isoformat() + "Z",
         "runs_per_fixture": runs_per_fixture,
@@ -401,7 +415,7 @@ def write_performance_review_md(
 
     BASELINES_DIR.mkdir(parents=True, exist_ok=True)
     path = BASELINES_DIR / "LIVE_EVAL_REVIEW.md"
-    resolved = resolve_eval_model(model)
+    resolved = recorded_eval_model(model, rows)
     meta = _llm_run_metadata(resolved)
     live = [r for r in rows if not r.skipped]
     fixed = sum(1 for r in live if r.fixed)
@@ -426,16 +440,17 @@ def write_performance_review_md(
         "",
         "## Per-run rows",
         "",
-        "| Fixture | Fixed | Regress | Iters | Tools | Edit err | Reverted | sec |",
-        "|---------|-------|---------|-------|-------|----------|----------|-----|",
+        "| Fixture | Model | Fixed | Regress | Iters | Tools | Edit err | Reverted | sec |",
+        "|---------|-------|-------|---------|-------|-------|----------|----------|-----|",
     ]
     for r in rows:
         if r.skipped:
-            lines.append(f"| {r.fixture} | skip | — | — | — | — | — | — |")
+            lines.append(f"| {r.fixture} | — | skip | — | — | — | — | — | — |")
             continue
         lines.append(
-            f"| {r.fixture} | {r.fixed} | {r.regressed} | {r.iterations} | "
-            f"{r.tool_calls} | {r.edit_tool_errors} | {r.reverted_edits} | {r.elapsed_sec} |"
+            f"| {r.fixture} | {r.model or resolved} | {r.fixed} | {r.regressed} | "
+            f"{r.iterations} | {r.tool_calls} | {r.edit_tool_errors} | "
+            f"{r.reverted_edits} | {r.elapsed_sec} |"
         )
     lines.extend(
         [

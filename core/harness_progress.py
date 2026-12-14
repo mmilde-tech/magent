@@ -21,7 +21,7 @@ def maybe_extend_step_budget(
     bonus = config.HARNESS_PROGRESS_STEP_BONUS
     if bonus <= 0:
         return iter_limit
-    cap = config.MAX_AGENT_ITERATIONS
+    cap = min(config.MAX_AGENT_ITERATIONS, config.MAX_HARNESS_EDIT_ITERATIONS)
     if iter_limit >= cap:
         return iter_limit
     new_limit = min(cap, iter_limit + bonus)

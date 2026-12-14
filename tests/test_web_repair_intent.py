@@ -51,7 +51,15 @@ class WebRepairIntentTests(unittest.TestCase):
             )
             report = build_turn_mode_report(msg, state, ask_mode=False)
             self.assertEqual(report.primary_mode, "web_repair")
-            self.assertGreaterEqual(report.max_iterations, 28)
+            import config
+
+            if config.HARNESS_SIMPLE_MODES:
+                self.assertEqual(
+                    report.max_iterations, config.MAX_HARNESS_EDIT_ITERATIONS
+                )
+                self.assertGreaterEqual(report.max_iterations, 20)
+            else:
+                self.assertGreaterEqual(report.max_iterations, 28)
 
     def test_form_control_repair_not_layout_edit(self) -> None:
         from core.intent_signals import user_layout_edit_turn

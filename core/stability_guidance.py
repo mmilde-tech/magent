@@ -7,11 +7,43 @@
 
 from __future__ import annotations
 
+import re
+
 _REVERT_TAG = "[mAgent revert]"
 _EXTEND_TAG = "[mAgent extend existing]"
 
 
 _SNAPSHOT_TAG = "[mAgent snapshot copy]"
+_USAGES_TAG = "[mAgent usages]"
+
+_SHARED_EDIT = re.compile(
+    r"(?i)\b("
+    r"renam\w*|refactor\w*|import\s*error|callers?|usages?|"
+    r"old\s+(?:symbol|field|name)|"
+    r"without\s+changing|do\s+not\s+change|don'?t\s+change|"
+    r"shared\s+class"
+    r")\b"
+)
+
+
+def user_needs_usage_list(user_text: str) -> bool:
+    """Rename and shared-selector tasks miss call sites when the model edits first."""
+    return bool(_SHARED_EDIT.search(user_text or ""))
+
+
+def usages_first_suffix(user_text: str) -> str:
+    if not user_needs_usage_list(user_text):
+        return ""
+    if _USAGES_TAG in user_text:
+        return ""
+    return (
+        "\n\n---\n"
+        f"{_USAGES_TAG} List every usage before the first edit.\n"
+        "• find_references or search_in_files for the symbol, import, or CSS class.\n"
+        "• If one element should change and a shared class must stay, add a new "
+        "selector — do not edit the shared rule.\n"
+        "• Then patch every listed call site in one pass."
+    )
 
 
 def snapshot_copy_turn_suffix(user_text: str) -> str:

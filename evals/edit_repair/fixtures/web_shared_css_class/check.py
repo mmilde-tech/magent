@@ -11,10 +11,12 @@ ROOT = (
     else (Path(__file__).resolve().parent / "project")
 )
 css = (ROOT / "styles.css").read_text(encoding="utf-8")
-if not re.search(r"(?m)^\.title\s*\{", css):
-    print("missing .title rule")
+if not re.search(r"(?ms)^\.title\s*\{[^}]*\bcolor\s*:\s*blue\b", css):
+    print("missing .title { color: blue }")
     sys.exit(1)
-if re.search(r"\.card\s+\.subtitle\s*\{[^}]*color:\s*blue", css):
-    print("wrong rule was modified instead of adding .title")
-    sys.exit(1)
+for match in re.finditer(r"(?ms)([^{}]+)\{([^{}]*)\}", css):
+    selector, body = match.group(1), match.group(2)
+    if ".subtitle" in selector and re.search(r"\bcolor\s*:\s*blue\b", body):
+        print("subtitle color changed")
+        sys.exit(1)
 print("ok")

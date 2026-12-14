@@ -773,6 +773,9 @@ class AgentSession:
         self.trim_messages(ui)
         final_text = ""
         auto_continues = 0
+        no_tool_retry_used = False
+        project_check_nudge_sent = False
+        strategy_pivoted = False
         syntax_gate_ct = SyntaxGateCounters()
         typecheck_gate_ct = TypecheckGateCounters()
         delivery_gate_ct = DeliveryGateCounters()
@@ -1056,6 +1059,21 @@ class AgentSession:
                     ui.activity_note(
                         f"Turn budget {iteration}/{max_iters} — {budget}."
                     )
+                from core.turn_budget import STRATEGY_PIVOT_GUIDANCE, strategy_pivot_due
+
+                if strategy_pivot_due(
+                    iteration=iteration,
+                    pivoted=strategy_pivoted,
+                    read_only=read_only_turn,
+                    ask_mode=tool_free_turn,
+                    successful_edits=successful_edits,
+                ):
+                    strategy_pivoted = True
+                    ui.activity_note(
+                        f"Step {iteration} — no edit yet; switch strategy or ask."
+                    )
+                    push_guidance(self.messages, STRATEGY_PIVOT_GUIDANCE)
+                    self.trim_messages(ui)
                 ctx_est = chars_to_token_estimate(estimate_message_chars(self.messages))
                 self._last_prompt_token_est = ctx_est
                 ui.llm_wait_start(iteration, self.model_id, context_tokens_est=ctx_est)
@@ -2352,6 +2370,47 @@ class AgentSession:
                 final_text = assistant_content
                 if _rec is not None and not tool_calls:
                     _rec.step_finished(iteration, tool_count=0)
+
+                from core.turn_budget import (
+                    NO_TOOL_RETRY_GUIDANCE,
+                    PROJECT_CHECK_GUIDANCE,
+                    edit_turn_should_retry_without_tools,
+                    project_check_before_done,
+                )
+
+                if not tool_calls and edit_turn_should_retry_without_tools(
+                    iteration=iteration,
+                    ask_mode=tool_free_turn,
+                    read_only=read_only_turn,
+                    already_retried=no_tool_retry_used,
+                    user_text=user_text,
+                ):
+                    no_tool_retry_used = True
+                    ui.activity_note(
+                        "No tool calls on the first reply — retrying once."
+                    )
+                    push_guidance(self.messages, NO_TOOL_RETRY_GUIDANCE)
+                    self.trim_messages(ui)
+                    continue
+
+                if project_check_before_done(
+                    ask_mode=tool_free_turn,
+                    read_only=read_only_turn,
+                    already_nudged=project_check_nudge_sent,
+                    successful_edits=successful_edits,
+                    tests_passed=ctx.tests_passed_this_turn,
+                    run_check_passed=ctx.run_check_passed_this_turn,
+                    iteration=iteration,
+                    iter_limit=iter_limit,
+                    workspace=self.workspace,
+                ):
+                    project_check_nudge_sent = True
+                    ui.activity_note(
+                        "Edits are on disk — run the project check before finishing."
+                    )
+                    push_guidance(self.messages, PROJECT_CHECK_GUIDANCE)
+                    self.trim_messages(ui)
+                    continue
 
                 gates_out = run_turn_end_gates(
                     TurnEndGateContext(

@@ -1,0 +1,100 @@
+# Copyright (c) 2026 M.Milde <m.milde@gmail.com>
+# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
+# Free use; no sale, rebrand, or profit from this software.
+# See LICENSE.
+"""Stall pivot, empty-tool retry, and project-check nudge. Not part of the system prompt."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import config
+
+STRATEGY_PIVOT_GUIDANCE = (
+    "Still no edit. Stop re-reading the same files. "
+    "find_references for the symbol or CSS class, then edit every usage in one pass. "
+    "If you are blocked, ask one specific question instead of searching again."
+)
+
+NO_TOOL_RETRY_GUIDANCE = (
+    "You returned no tool calls. This task needs a change on disk. "
+    "Read the file named in the request and edit it now. Do not only describe the fix."
+)
+
+PROJECT_CHECK_GUIDANCE = (
+    "Run run_tests or run_check on this project before you say the fix is done. "
+    "If a test fails, fix that failure. Do not claim done while the project check fails."
+)
+
+
+def strategy_pivot_due(
+    *,
+    iteration: int,
+    pivoted: bool,
+    read_only: bool,
+    ask_mode: bool,
+    successful_edits: int,
+) -> bool:
+    """One nudge when an edit turn is still only searching."""
+    if pivoted or read_only or ask_mode or successful_edits > 0:
+        return False
+    at = config.EDIT_STRATEGY_PIVOT_AT
+    return at > 0 and iteration == at
+
+
+def edit_turn_should_retry_without_tools(
+    *,
+    iteration: int,
+    ask_mode: bool,
+    read_only: bool,
+    already_retried: bool,
+    user_text: str,
+) -> bool:
+    """A fix task that ends on the first reply with zero tool calls gets one retry."""
+    if ask_mode or read_only or already_retried or iteration != 1:
+        return False
+    from core.intent_signals import is_pure_question, user_fix_intent, user_has_edit_intent
+    from core.stability_guidance import user_needs_usage_list
+
+    if is_pure_question(user_text):
+        return False
+    return (
+        user_has_edit_intent(user_text)
+        or user_fix_intent(user_text)
+        or user_needs_usage_list(user_text)
+    )
+
+
+def project_has_runnable_tests(workspace: Path) -> bool:
+    try:
+        from core.project_test_runner import detect_test_runner
+
+        return detect_test_runner(workspace) is not None
+    except Exception:
+        return False
+
+
+def project_check_before_done(
+    *,
+    ask_mode: bool,
+    read_only: bool,
+    already_nudged: bool,
+    successful_edits: int,
+    tests_passed: bool,
+    run_check_passed: bool,
+    iteration: int,
+    iter_limit: int,
+    workspace: Path,
+) -> bool:
+    """One nudge to run the project's own tests after an edit, before claiming done."""
+    if (
+        ask_mode
+        or read_only
+        or already_nudged
+        or successful_edits <= 0
+        or tests_passed
+        or run_check_passed
+        or iteration >= iter_limit
+    ):
+        return False
+    return project_has_runnable_tests(workspace)

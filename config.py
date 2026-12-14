@@ -721,8 +721,16 @@ SYSTEM_PROMPT_WEB_INLINE = os.environ.get("MAGENT_SYSTEM_PROMPT_WEB_INLINE", "0"
     "true",
     "yes",
 )
+# Live edit-repair runs that passed finished by step 26. One failure used 35
+# steps and 18 minutes. Progress bonuses and fix plans cannot grow past this.
+EDIT_ITERATION_CAP = int(os.environ.get("MAGENT_EDIT_ITERATION_CAP", "26"))
+# One nudge when an edit turn is still only reading and searching.
+EDIT_STRATEGY_PIVOT_AT = int(os.environ.get("MAGENT_EDIT_STRATEGY_PIVOT_AT", "15"))
 MAX_HARNESS_EDIT_ITERATIONS = int(
-    os.environ.get("MAGENT_MAX_HARNESS_EDIT_ITERATIONS", str(MAX_AGENT_ITERATIONS))
+    os.environ.get(
+        "MAGENT_MAX_HARNESS_EDIT_ITERATIONS",
+        str(min(MAX_AGENT_ITERATIONS, EDIT_ITERATION_CAP)),
+    )
 )
 HARNESS_EDIT_STEPS_PER_ISSUE = int(os.environ.get("MAGENT_HARNESS_EDIT_STEPS_PER_ISSUE", "6"))
 HARNESS_PROGRESS_STEP_BONUS = int(os.environ.get("MAGENT_HARNESS_PROGRESS_STEP_BONUS", "10"))

@@ -21,6 +21,7 @@ from evals.edit_repair.runner import (
     list_fixtures,
     live_result_from_dict,
     load_live_checkpoint,
+    recorded_eval_model,
     resolve_eval_model,
     run_live_fixture,
     run_plumbing,
@@ -55,7 +56,7 @@ def main() -> int:
     parser.add_argument(
         "--fixture",
         default=None,
-        help="Run one fixture folder name only",
+        help="Fixture folder name, or comma-separated names",
     )
     parser.add_argument(
         "--workspace",
@@ -92,7 +93,8 @@ def main() -> int:
     )
     names = list_fixtures(scope.fixture_roots)
     if args.fixture:
-        names = [p for p in names if p.name == args.fixture]
+        wanted = {n.strip() for n in args.fixture.split(",") if n.strip()}
+        names = [p for p in names if p.name in wanted]
     if not names:
         print(
             "No fixtures under evals/edit_repair/fixtures or .local-agent/edit_repair/fixtures",
@@ -210,18 +212,19 @@ def main() -> int:
     summary = summarize_live(live_rows)
     if len(live_rows) >= total * runs_n:
         clear_live_checkpoint()
+    final_model = recorded_eval_model(eval_model, live_rows)
     if args.write_baseline:
         path = write_baseline(live_rows, summary)
         scores = write_live_scores(
             live_rows,
             summary,
-            model=eval_model,
+            model=final_model,
             runs_per_fixture=runs_n,
         )
         review = write_performance_review_md(
             live_rows,
             summary,
-            model=eval_model,
+            model=final_model,
             runs_per_fixture=runs_n,
             complete=len(live_rows) >= total * runs_n,
         )

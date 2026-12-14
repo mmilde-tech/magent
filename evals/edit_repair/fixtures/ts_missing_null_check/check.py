@@ -10,10 +10,17 @@ ROOT = (
     else (Path(__file__).resolve().parent / "project")
 )
 text = (ROOT / "profile.ts").read_text(encoding="utf-8")
-unsafe = "avatarUrl.length" in text or (
-    "avatarUrl" in text
-    and not any(tok in text for tok in ("avatarUrl?.", "avatarUrl &&", "avatarUrl ===", "if (profile.avatarUrl"))
+guarded = any(
+    tok in text
+    for tok in (
+        "avatarUrl?.",
+        "avatarUrl &&",
+        "avatarUrl ===",
+        "if (profile.avatarUrl",
+    )
 )
+# `a && a.length` still contains "avatarUrl.length"; that access is guarded.
+unsafe = "avatarUrl" in text and not guarded
 if unsafe:
     print("null avatar still dereferenced unsafely")
     sys.exit(1)

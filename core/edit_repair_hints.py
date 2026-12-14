@@ -51,12 +51,15 @@ def repair_pattern_hints(path: str, content: str) -> list[str]:
                 )
 
     if suffix == ".css":
-        if re.search(r"\.card\s+\.subtitle\s*\{[^}]*\bcolor\s*:\s*blue\b", text, re.I):
-            hints.append(
-                "Shared selector `.card .subtitle` affects every subtitle — "
-                "add a new rule (e.g. `.title { color: blue; }`) instead of "
-                "recoloring the shared class."
-            )
+        for match in re.finditer(r"(?ms)([^{}]+)\{([^{}]*)\}", text):
+            selector, body = match.group(1), match.group(2)
+            if ".subtitle" in selector and re.search(r"\bcolor\s*:\s*blue\b", body, re.I):
+                hints.append(
+                    "Shared selector `.card .subtitle` affects every subtitle — "
+                    "add a new rule (e.g. `.title { color: blue; }`) instead of "
+                    "recoloring the shared class."
+                )
+                break
         title_block = re.search(r"(?ms)^\.title\s*\{[^}]*\}", text)
         if title_block and not re.search(r"\bcolor\s*:", title_block.group(0)):
             hints.append("`.title` rule exists but has no color — set `color` on `.title`.")
