@@ -10,7 +10,7 @@ Bundled **12** bug-fix tasks (4 Python, 3 Node, 2 TypeScript, 3 web) under `fixt
 python scripts/run_edit_evals.py --live --runs 3 --write-baseline
 ```
 
-That writes `baselines/live_scores.json` (commit this JSON only; not `live_run_*.txt`).
+That writes `baselines/live_scores.json` on your machine. The `baselines/` folder is gitignored — do not commit scores, logs, or review notes.
 
 Each fixture:
 

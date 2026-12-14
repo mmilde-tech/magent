@@ -8,7 +8,7 @@
 
 | Area | Pattern | Status |
 |------|---------|--------|
-| Transactional edits + baseline gates | Diff discipline + verification gates | **Done** — see `CURSOR_BRIEF_EDIT_RELIABILITY.md` harness |
+| Transactional edits + baseline gates | Diff discipline + verification gates | **Done** |
 | Fix ledger (`report_issues`) | Structured plan before edits | **Done** — `core/fix_plan.py` |
 | **Repo map** (ranked symbols) | Ranked workspace context | **Done** — `repo_map` + auto-inject |
 | Fix-plan first nudge on repair turns | Plan → act on repair turns | **Done** — `core/fix_plan_turn.py` |
@@ -81,6 +81,5 @@ After a **successful** turn with disk edits, optional `git add` touched paths + 
 
 ## References
 
-- [CURSOR_BRIEF_EDIT_RELIABILITY.md](CURSOR_BRIEF_EDIT_RELIABILITY.md)
 - [ROADMAP.md](ROADMAP.md)
 - [EVALS.md](EVALS.md)

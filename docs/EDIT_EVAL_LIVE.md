@@ -24,10 +24,13 @@ Stdout/stderr may also show Rich **edit diffs** from the eval UI — that is nor
 
 ## Outputs
 
+Written under `evals/edit_repair/baselines/` (gitignored — local only, not part of the repo):
+
 | File | Meaning |
 |------|---------|
-| `evals/edit_repair/baselines/latest.json` | Live scores (`fix_rate`, `regression_rate`, per run) |
-| `evals/edit_repair/baselines/plumbing.json` | Harness-only (`--plumbing-only`) |
+| `latest.json` | Live scores (`fix_rate`, `regression_rate`, per run) |
+| `plumbing.json` | Harness-only (`--plumbing-only`) |
+| `live_scores.json` | Machine-readable live summary |
 
 **Target:** fix_rate ≥ **0.70**, regression_rate ≤ **0.05** (`docs/EVALS.md`).
 

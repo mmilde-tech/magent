@@ -12,7 +12,7 @@ import config
 from config import PermissionMode
 from core.project_profile import ProjectKind, get_project_profile
 
-# ~15 tools for typical bug-fix turns (see MAGENT_REVIEW_6.md Phase 4).
+# Slim tool set for typical bug-fix turns.
 SLIM_ACT_TOOL_NAMES = frozenset(
     {
         "project_tree",
