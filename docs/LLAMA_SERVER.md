@@ -14,7 +14,10 @@ This is the **recommended** way to run mAgent. mAgent starts **llama-server** (l
 
 ## What you need
 
-- A PC with **at least 24 GB of RAM** (32 GB is better) for Qwen3-Coder-30B. With 16 GB, use a smaller model such as Qwen2.5-Coder-7B.
+- Pick a **coder GGUF** that fits your RAM/VRAM. mAgent is **model-agnostic**: any tool-friendly build llama.cpp loads can work; run **`/model audit`** after download. Common picks:
+  - **~16 GB:** [Qwen2.5-Coder-7B (GGUF)](https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGUF)
+  - **~24 GB+:** [Qwen3-Coder-30B (GGUF)](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF)
+  - **~24 GB (newer):** [Qwen4-35B-A3B UD-IQ4_XS](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) — download **both** split files; start llama with the `00001-of-00002` path
 - About **18 GB of free disk space** for the model file.
 - mAgent already installed (see [QUICKSTART.md](QUICKSTART.md)).
 
@@ -61,7 +64,7 @@ Download the coder `.gguf` into any folder (e.g. `E:\models\`).
 
 > mAgent only needs the **path** to the `.gguf` — LM Studio does not need to stay running.
 
-**Security:** download coder GGUFs from **known repos** (e.g. [unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF), Qwen official, or established quantizers). Avoid random “obliterated” merges for agent use. After setup, run **`/model audit`** in mAgent (metadata + optional SHA256 vs `security/model_fingerprints.json`). Keep llama on **127.0.0.1** — do not bind `0.0.0.0` unless you use authenticated remote access.
+**Security:** download coder GGUFs from **known repos** (e.g. [Qwen3 Coder](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF), [Qwen4-35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), Qwen official, or established quantizers). Avoid random “obliterated” merges for agent use. After setup, run **`/model audit`** in mAgent (metadata + optional SHA256 vs `security/model_fingerprints.json`). Keep llama on **127.0.0.1** — do not bind `0.0.0.0` unless you use authenticated remote access.
 
 ### Step 3 — Find where the model file is
 

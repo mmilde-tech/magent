@@ -161,7 +161,7 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 
 **Tools:** `read_file` accepts `start_line`, `end_line`, `line_numbers` for large files.
 
-**Figma Desktop (opencode-figma):** set `MAGENT_FIGMA_ROOT` to your [opencode-figma](https://github.com/mmilde-tech/opencode-figma) clone (e.g. `E:\work\oc-f-cli`), run `npm install` there, open Figma Desktop with a file. mAgent exposes the same `figma_*` tools as the OpenCode plugin (local CDP, no shell confirm). `/status` shows on/off. `MAGENT_FIGMA_TOOLS=0` disables. Load skill **figma-desktop** for workflow.
+**Figma Desktop (opencode-figma):** set `MAGENT_FIGMA_ROOT` to your [opencode-figma](https://github.com/mmilde-tech/opencode-figma) clone, run `npm install` there, open Figma Desktop with a file. mAgent exposes the same `figma_*` tools as the OpenCode plugin (local CDP, no shell confirm). `/status` shows on/off. `MAGENT_FIGMA_TOOLS=0` disables. Load skill **figma-desktop** for workflow.
 
 ## Contributing & CI
 

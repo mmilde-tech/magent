@@ -44,7 +44,7 @@ def invoke_figma_tool(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
             "success": False,
             "error": (
                 "Figma tools disabled. Set MAGENT_FIGMA_ROOT to your opencode-figma folder "
-                "(e.g. E:\\work\\oc-f-cli). MAGENT_FIGMA_TOOLS=0 to disable."
+                "(path to your opencode-figma clone). MAGENT_FIGMA_TOOLS=0 to disable."
             ),
         }
     issue = figma_install_issue()

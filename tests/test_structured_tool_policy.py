@@ -55,12 +55,16 @@ class StructuredToolPolicyTests(unittest.TestCase):
         self.assertIn("budget", text.lower())
 
     def test_grammar_file_loads(self) -> None:
+        import core.tool_grammar as tg
+
+        tg._cached = None
         g = load_tool_grammar()
         self.assertIsNotNone(g)
         self.assertTrue(grammar_available())
         self.assertGreater(grammar_byte_size(), 500)
         self.assertIn("edit_file", g or "")
         self.assertIn("apply_patch", g or "")
+        self.assertIn("copy_file", g or "")
 
 
 if __name__ == "__main__":

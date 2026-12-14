@@ -118,7 +118,7 @@
       <li class="path-phase">
         <span class="path-phase-label">Phase 1</span>
         <strong>Engine (required)</strong>
-        <p>Python 3.11+, mAgent repo, llama-server, Qwen3-Coder-30B (or 7B on 16&nbsp;GB RAM). Use the <b>Kit</b> below or classic <code>setx</code> paths.</p>
+        <p>Python 3.11+, mAgent repo, llama-server, and a <b>coder GGUF</b> (see <a href="#install">model picks</a>). Use the <b>Kit</b> below or classic <code>setx</code> paths.</p>
       </li>
       <li class="path-phase">
         <span class="path-phase-label">Phase 2</span>
@@ -133,11 +133,10 @@
     </ol>
 
     <ol class="path-checklist">
-      <li><b>Check hardware</b> — ~24&nbsp;GB RAM for Qwen3-Coder-30B; ~18&nbsp;GB disk for the GGUF; NVIDIA GPU + CUDA llama build recommended.</li>
-      <li><b>Kit (easiest)</b> — follow <a href="#install">Install</a>: <code>setup-kit.ps1</code>, <code>bootstrap-llama.ps1</code>, drop GGUF in <code>models\coder\</code>, <code>install-cli.bat</code>.</li>
-      <li><b>Prove it in terminal</b> — <code>cd C:\projects\my-app</code> → <code>magent</code> → ask for a real file listing (tool calls, not guesswork).</li>
-      <li><b>Add Desktop if you like</b> — <a href="#desktop">mAgent Desktop</a> installer; keep <code>MAGENT_CORE_PATH</code> pointing at your <code>magent</code> clone.</li>
-      <li><b>Daily habit</b> — terminal or Desktop from the <b>project</b> you are editing; quit with <b>Ctrl+Shift+Q</b> to free GPU memory.</li>
+      <li><b>Run the kit wizard</b> — <a href="#install">Install</a> walks through Python → clone → scripts → models → first launch (about 15–20&nbsp;min).</li>
+      <li><b>Prove it in terminal</b> — <code>cd</code> into your real project folder, run <code>magent</code>, ask for a file listing (you should see tool calls, not guesswork).</li>
+      <li><b>Add Desktop if you want a window</b> — <a href="#desktop">mAgent Desktop</a> installer after terminal works (same engine underneath).</li>
+      <li><b>Daily habit</b> — always launch from the <b>project you are editing</b>; quit with <b>Ctrl+Shift+Q</b> to free GPU memory.</li>
     </ol>
 
     <div class="tip"><b>Gentle rule:</b> if something fails in Desktop, fix it in terminal first (<code>/doctor</code>, <code>/serverlog</code>) — same core, easier to read errors.</div>
@@ -155,43 +154,130 @@
   </section>
 
   <section class="card" id="install">
-    <h2 class="card-title">Install — mAgent Kit (Phase 1 detail)</h2>
-    <p>Put mAgent, llama-server, and your model files in <b>one parent folder</b>. No <code>setx</code>. Use a path <b>without spaces</b> (e.g. <code>C:\tools\magent-kit</code>).</p>
+    <h2 class="card-title">Install — mAgent Kit (Phase 1)</h2>
+    <p class="lead-in">Everything lives in <b>one kit folder</b> you choose (no <code>setx</code>, no editing the Windows registry). We call it <code>KIT_ROOT</code> below — pick any drive and path <b>without spaces</b>, for example <code>D:\magent-kit</code>.</p>
 
-    <ul class="install-steps">
-      <li>
-        <b>Python 3.11+</b> — install from <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a> and tick <b>Add to PATH</b>. Check: <code>python --version</code>.
-      </li>
-      <li>
-        <b>Get mAgent</b> — clone or copy this repo into <code>magent-kit\magent\</code>.
-      </li>
-      <li>
-        <b>One-time kit scripts</b> (PowerShell, needs network for llama download):
-        <div class="code"><button type="button" class="copy">Copy</button><pre>cd C:\tools\magent-kit\magent
-.\kit\setup-kit.ps1
-.\kit\bootstrap-llama.ps1</pre></div>
-        Creates <code>magent-kit.json</code>, <code>Launch-Magent.cmd</code>, and <code>runtime\llama\</code>.
-      </li>
-      <li>
-        <b>CLI on PATH (once)</b> — from <code>magent\</code>: <code>.\install-cli.bat</code>. Open a <b>new</b> terminal so <code>magent</code> works in any folder.
-      </li>
-      <li>
-        <b>Models</b> — download GGUF files once (LM Studio or Hugging Face). Copy into:
-        <ul>
-          <li><code>magent-kit\models\coder\</code> — <b>Qwen3 Coder</b> (or Qwen2.5-Coder-7B if you have 16&nbsp;GB RAM)</li>
-          <li><code>magent-kit\models\vision\</code> — optional: <b>Qwen2.5-VL</b> + <code>mmproj-model-f16.gguf</code></li>
+    <div class="setup-map" aria-label="What you are building">
+      <div class="setup-map-col">
+        <p class="setup-map-label">You provide</p>
+        <ul class="setup-map-list">
+          <li>Python 3.11+</li>
+          <li>Disk space for models</li>
+          <li>A project folder to work in</li>
         </ul>
-        <p class="muted">~24&nbsp;GB RAM suggested for Qwen3-Coder-30B; ~18&nbsp;GB disk for the coder model.</p>
-      </li>
-      <li>
-        <b>First launch</b> — open a terminal in your <b>project</b> folder (creates <code>.venv</code> + Playwright once):
-        <div class="code"><button type="button" class="copy">Copy</button><pre>cd C:\projects\my-site
-magent</pre></div>
-        Wait for <i>Coder model ready.</i> Run <code>/doctor</code> — paths should show <b>OK</b>.
-      </li>
-    </ul>
+      </div>
+      <div class="setup-map-arrow" aria-hidden="true">→</div>
+      <div class="setup-map-col setup-map-col--highlight">
+        <p class="setup-map-label">Kit creates</p>
+        <ul class="setup-map-list">
+          <li><code>magent</code> app + CLI</li>
+          <li><code>llama-server</code> binary</li>
+          <li>Model folders + launcher</li>
+        </ul>
+      </div>
+      <div class="setup-map-arrow" aria-hidden="true">→</div>
+      <div class="setup-map-col">
+        <p class="setup-map-label">You run daily</p>
+        <ul class="setup-map-list">
+          <li><code>cd</code> → your project</li>
+          <li><code>magent</code></li>
+          <li>Describe the task</li>
+        </ul>
+      </div>
+    </div>
 
-    <div class="tip"><b>Quick test:</b> ask <i>List the top-level files in this project.</i> You should see real tool calls (<code>list_directory</code>), not a made-up file list.</div>
+    <figure class="kit-tree" aria-label="Folder layout after setup">
+      <figcaption>After steps 1–4, your disk looks like this (names are fixed; only <code>KIT_ROOT</code> is yours):</figcaption>
+      <pre>KIT_ROOT\                      ← you chose this path
+  magent-kit.json
+  Launch-Magent.cmd
+  magent\                      ← clone of github.com/mmilde-tech/magent
+  runtime\llama\               ← llama-server.exe (bootstrap script)
+  models\
+    coder\   …one Qwen Coder .gguf
+    vision\  …optional VLM + mmproj</pre>
+    </figure>
+
+    <p class="muted">mAgent is <b>not locked to one model</b>. Any tool-friendly <b>coder GGUF</b> that runs on your <code>llama-server</code> can work (Qwen, DeepSeek Coder, and others). The three below are common starting points we document and test; after download run <code>/model audit</code>.</p>
+
+    <div class="hw-tiers" aria-label="Pick a model size for your PC">
+      <div class="hw-tier">
+        <strong>~16&nbsp;GB RAM</strong>
+        <p><a href="https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGUF" target="_blank" rel="noopener">Qwen2.5-Coder-7B</a> — smaller, still supports tools and gates.</p>
+      </div>
+      <div class="hw-tier hw-tier--rec">
+        <strong>~24&nbsp;GB+ RAM</strong>
+        <p><a href="https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF" target="_blank" rel="noopener">Qwen3-Coder-30B</a> — long-standing default; ~18&nbsp;GB for a Q4 GGUF.</p>
+      </div>
+      <div class="hw-tier hw-tier--rec">
+        <strong>~24&nbsp;GB RAM/VRAM</strong>
+        <p><a href="https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS" target="_blank" rel="noopener">Qwen4-35B-A3B (UD-IQ4_XS)</a> — newer MoE coder; download <b>both</b> <code>…00001-of-00002</code> and <code>…00002-of-00002</code> into <code>models\coder\</code> (point <code>coder_model</code> at the <code>00001</code> file).</p>
+      </div>
+      <p class="hw-tier-note muted">Other quants and families are fine if llama.cpp loads them — set the path in <code>magent-kit.json</code> or env. NVIDIA GPU: bootstrap picks CUDA when available; otherwise Vulkan or CPU.</p>
+    </div>
+
+    <ol class="setup-flow">
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">1</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">Install Python</h3>
+          <p>Download <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">Python 3.11 or newer</a>. In the installer, enable <b>Add python.exe to PATH</b>.</p>
+          <p class="setup-flow-check">Check: <code>python --version</code> in a new PowerShell window.</p>
+        </div>
+      </li>
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">2</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">Clone mAgent into the kit</h3>
+          <p>Create <code>KIT_ROOT</code>, then clone this repo into <code>KIT_ROOT\magent</code> (replace <code>D:\magent-kit</code> with your path):</p>
+          <div class="code"><button type="button" class="copy">Copy</button><pre>mkdir D:\magent-kit
+git clone https://github.com/mmilde-tech/magent.git D:\magent-kit\magent
+cd D:\magent-kit\magent</pre></div>
+        </div>
+      </li>
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">3</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">Run kit scripts (once each)</h3>
+          <p>From <code>KIT_ROOT\magent</code> in PowerShell (internet required for llama binaries):</p>
+          <div class="code"><button type="button" class="copy">Copy</button><pre>.\kit\setup-kit.ps1
+.\kit\bootstrap-llama.ps1</pre></div>
+          <p class="muted">Writes <code>magent-kit.json</code>, <code>Launch-Magent.cmd</code> in <code>KIT_ROOT</code>, and <code>runtime\llama\</code>.</p>
+        </div>
+      </li>
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">4</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">Add the <code>magent</code> command</h3>
+          <p>Still in <code>KIT_ROOT\magent</code>:</p>
+          <p><code>.\install-cli.bat</code></p>
+          <p class="muted">Open a <b>new</b> terminal after this — PATH updates only in new windows.</p>
+        </div>
+      </li>
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">5</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">Drop model files in place</h3>
+          <p>Download GGUF weights once (LM Studio or Hugging Face — links in the tiers above). Copy into:</p>
+          <ul class="setup-flow-bullets">
+            <li><code>KIT_ROOT\models\coder\</code> — your <b>coder</b> <code>.gguf</code> (single file, or both shards for Qwen4 UD quant)</li>
+            <li><code>KIT_ROOT\models\vision\</code> — optional <b>Qwen2.5-VL</b> + <code>mmproj-model-f16.gguf</code> for screenshots</li>
+          </ul>
+        </div>
+      </li>
+      <li class="setup-flow-step">
+        <span class="setup-flow-num" aria-hidden="true">6</span>
+        <div class="setup-flow-body">
+          <h3 class="setup-flow-title">First launch from <em>your project</em></h3>
+          <p>The folder you <code>cd</code> into is the workspace — not the mAgent install folder.</p>
+          <div class="code"><button type="button" class="copy">Copy</button><pre>cd D:\projects\my-app
+magent</pre></div>
+          <p>Wait for <i>Coder model ready</i>, then <code>/doctor</code> — every path should read <b>OK</b>.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="tip"><b>Quick test:</b> ask <i>List the top-level files in this project.</i> You should see real tool calls (<code>list_directory</code>), not an invented file list.</div>
 
     <div class="doc-links">
       <a href="#doc" class="doc-link" data-doc="docs/MAGENT_KIT.md">Full kit guide</a>
@@ -204,7 +290,7 @@ magent</pre></div>
     <p><b>mAgent Desktop</b> is a separate installable app — same agent core, same llama setup, Cursor-style chat UI (sessions, Monaco file peek, command palette). Install it <b>after</b> <a href="#start-here">Phase 1–2</a> work in terminal. It does <b>not</b> replace terminal <code>magent</code>.</p>
     <ul class="install-steps">
       <li><b>Repo:</b> <a href="https://github.com/mmilde-tech/magent-desktop" target="_blank" rel="noopener">github.com/mmilde-tech/magent-desktop</a></li>
-      <li><b>Still need:</b> this <b>magent</b> repo + models (Kit or <code>setx</code> above) — Desktop loads core via <code>MAGENT_CORE_PATH</code>.</li>
+      <li><b>Still need:</b> terminal mAgent working first (Kit steps above) — same llama models; Desktop is only the window.</li>
       <li><b>Install:</b> run <code>mAgent-Desktop-Setup-&lt;version&gt;.exe</code> from <code>release\</code> (no PowerShell for end users).</li>
       <li><b>Run:</b> Start menu <b>mAgent Desktop</b> → pick workspace folder → chat.</li>
     </ul>

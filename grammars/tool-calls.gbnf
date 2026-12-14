@@ -23,10 +23,11 @@ edit-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"old_strin
 patch-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"patch\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
 replace-lines-args ::= "{" ws "\"path\"" ws ":" ws required-string ws "," ws "\"start_line\"" ws ":" ws integer ws "," ws "\"end_line\"" ws ":" ws integer ws "," ws "\"content\"" ws ":" ws string ( ws "," ws pair )* ws "}"
 
-# --- move / rename ---
-move-rename-call ::= rename-call | move-call
+# --- move / rename / copy ---
+move-rename-call ::= rename-call | move-call | copy-call
 rename-call ::= "{" ws "\"name\"" ws ":" ws "\"rename_file\"" ws "," ws "\"arguments\"" ws ":" ws rename-args ws "}"
 move-call ::= "{" ws "\"name\"" ws ":" ws "\"move_file\"" ws "," ws "\"arguments\"" ws ":" ws move-args ws "}"
+copy-call ::= "{" ws "\"name\"" ws ":" ws "\"copy_file\"" ws "," ws "\"arguments\"" ws ":" ws move-args ws "}"
 rename-args ::= "{" ws "\"old_path\"" ws ":" ws required-string ws "," ws "\"new_path\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
 move-args ::= "{" ws "\"source_path\"" ws ":" ws required-string ws "," ws "\"destination_path\"" ws ":" ws required-string ( ws "," ws pair )* ws "}"
 

@@ -25,6 +25,7 @@ SLIM_ACT_TOOL_NAMES = frozenset(
         "write_file",
         "create_directory",
         "move_file",
+        "copy_file",
         "rename_file",
         "delete_file",
         "run_tests",

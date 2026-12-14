@@ -26,6 +26,9 @@ def _tool_path_candidates(name: str, args: dict) -> list[str]:
     elif name == "move_file":
         paths.append(str(args.get("source_path", "") or ""))
         paths.append(str(args.get("destination_path", "") or ""))
+    elif name == "copy_file":
+        paths.append(str(args.get("source_path", "") or ""))
+        paths.append(str(args.get("destination_path", "") or ""))
     return [p for p in paths if p.strip()]
 
 

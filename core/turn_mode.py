@@ -18,6 +18,7 @@ from core.intent_signals import (
     user_layout_edit_turn,
     user_ui_feature_turn,
     user_minimal_edit_scope,
+    user_pure_snapshot_copy_turn,
     user_read_only_intent,
     user_scoped_edit_turn,
     user_smoke_fixup_turn,
@@ -45,6 +46,7 @@ class TurnModeState:
     layout_edit_turn: bool = False
     ui_feature_turn: bool = False
     file_scope_turn: bool = False
+    snapshot_copy_turn: bool = False
 
     def as_dict(self) -> dict[str, bool]:
         return {k: bool(v) for k, v in self.__dict__.items()}
@@ -85,6 +87,11 @@ TURN_MODE_HINTS: tuple[TurnModeHint, ...] = (
         "read_only",
         "Read/explain request — no file edits this turn (ask for a change to edit)",
         lambda s, _ask: s.read_only_turn,
+    ),
+    TurnModeHint(
+        "snapshot_copy",
+        "Snapshot copy — copy_file bytes to a backup folder (do not read then rewrite)",
+        lambda s, _ask: s.snapshot_copy_turn,
     ),
     TurnModeHint(
         "smoke_fixup",
@@ -159,6 +166,9 @@ def compute_turn_mode_state(
             and user_read_only_intent(user_text, workspace)
         )
         read_only_turn = (ask_mode or keyword_read_only) and not vision_qa_turn
+    snapshot_copy_turn = (not ask_mode) and user_pure_snapshot_copy_turn(user_text)
+    if snapshot_copy_turn:
+        read_only_turn = False
     tool_free_turn = ask_mode or read_only_turn or vision_qa_turn
     smoke_fixup_turn = user_smoke_fixup_turn(user_text)
     ui_feature_turn = user_ui_feature_turn(user_text, workspace)
@@ -184,6 +194,7 @@ def compute_turn_mode_state(
         contrast_edit_turn=user_contrast_edit_task(user_text, workspace)
         and not web_repair_turn,
         file_scope_turn=file_scope_active,
+        snapshot_copy_turn=snapshot_copy_turn,
     )
 
 
@@ -209,6 +220,8 @@ def turn_activity_note(
         note = harness_activity_note(mode, max_iterations=budget)
         if state.visual_recreate_turn and mode != "explore":
             note += " · visual recreate"
+        if state.snapshot_copy_turn and mode != "explore":
+            note += " · copy_file snapshot"
         if state.file_scope_turn and file_scope_summary:
             return f"FILE SCOPE ACTIVE — {file_scope_summary} (this turn only)"
         return note

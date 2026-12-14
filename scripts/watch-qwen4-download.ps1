@@ -1,18 +1,27 @@
-# Live progress for Qwen4 UD-IQ2_XXS download (hf CLI + partial files)
+# Live progress for Qwen4 UD download (hf CLI + partial files). Optional dev helper.
+param(
+    [string]$CoderDir = "",
+    [string]$QuantFolder = "UD-IQ4_XS"
+)
 $ErrorActionPreference = "SilentlyContinue"
-$dir = "E:\work\magent\models\coder\Qwen4-35B-A3B-GGUF"
-$shard1 = 11876524128
-$shard2 = 11520258240
+if (-not $CoderDir) {
+    $kitCoder = if ($env:MAGENT_KIT_ROOT) { Join-Path $env:MAGENT_KIT_ROOT "models\coder\Qwen4-35B-A3B-GGUF" } else { $null }
+    $CoderDir = if ($kitCoder -and (Test-Path $kitCoder)) { $kitCoder } else { Join-Path (Split-Path $PSScriptRoot -Parent) "models\coder\Qwen4-35B-A3B-GGUF" }
+}
+$dir = $CoderDir
+# UD-IQ4_XS shard sizes (bytes, approximate); override -QuantFolder for other quants
+$shard1 = 20532286592
+$shard2 = 12348030976
 $total = $shard1 + $shard2
 $prev = -1
 $prevTime = Get-Date
 
 function Get-DownloadedBytes {
     $sum = [int64]0
-    Get-ChildItem "$dir\UD-IQ2_XXS\*.gguf" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem "$dir\$QuantFolder\*.gguf" -ErrorAction SilentlyContinue | ForEach-Object {
         $sum += $_.Length
     }
-    Get-ChildItem "$dir\.cache\huggingface\download\UD-IQ2_XXS\*.incomplete" -ErrorAction SilentlyContinue | ForEach-Object {
+    Get-ChildItem "$dir\.cache\huggingface\download\$QuantFolder\*.incomplete" -ErrorAction SilentlyContinue | ForEach-Object {
         $sum += $_.Length
     }
     return $sum
@@ -47,7 +56,7 @@ while ($true) {
     Write-Host ("`r" + $line.PadRight(90)) -NoNewline
 
     if ($bytes -ge $total) {
-        Write-Host "`n`nBoth shards ready under UD-IQ2_XXS. Restart mAgent and run /server restart" -ForegroundColor Green
+        Write-Host "`n`nBoth shards ready under $QuantFolder. Restart mAgent and run /server restart" -ForegroundColor Green
         break
     }
     $prev = $bytes

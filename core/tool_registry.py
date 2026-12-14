@@ -212,7 +212,8 @@ def _build_tool_schemas() -> list[dict]:
                     "Create a new file or overwrite a small file (backs up existing first). "
                     "Path must include the extension (e.g. index.html). "
                     "Do not use for large existing files (>8KB) — use apply_patch, edit_file, "
-                    "or replace_block instead (whole-file JSON often truncates on local models)."
+                    "or replace_block instead (whole-file JSON often truncates on local models). "
+                    "Do not duplicate existing files — use copy_file."
                 ),
                 "parameters": {
                     "type": "object",
@@ -430,6 +431,36 @@ def _build_tool_schemas() -> list[dict]:
                     "properties": {
                         "source_path": {"type": "string"},
                         "destination_path": {"type": "string", "description": "Target folder or full new path."},
+                    },
+                    "required": ["source_path", "destination_path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "copy_file",
+                "description": (
+                    "Byte-copy a file or folder in the workspace. Use for backups/snapshots — "
+                    "never read_file then write_file."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "source_path": {"type": "string"},
+                        "destination_path": {"type": "string"},
+                        "glob": {
+                            "type": "string",
+                            "description": (
+                                "When source is a folder, only matching files "
+                                "(e.g. '*.html,*.css,*.js' or '*.{html,css,js}')."
+                            ),
+                        },
+                        "overwrite": {
+                            "type": "boolean",
+                            "default": False,
+                            "description": "Replace existing destination files.",
+                        },
                     },
                     "required": ["source_path", "destination_path"],
                 },
@@ -1010,6 +1041,28 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             "error": "MCP tools need ACT mode (external side effects). Use /act then retry.",
         }
 
+    from core.intent_signals import user_pure_snapshot_copy_turn
+
+    if ctx.user_text and user_pure_snapshot_copy_turn(ctx.user_text):
+        if name in (
+            "read_file",
+            "write_file",
+            "edit_file",
+            "apply_patch",
+            "replace_lines",
+            "replace_block",
+            "read_block",
+        ):
+            return {
+                "success": False,
+                "error": (
+                    "Snapshot/backup turns must use copy_file (byte copy on disk). "
+                    "Do not read_file or write_file file contents — that wastes tokens. "
+                    "create_directory if needed, then copy_file(source_path, destination_path); "
+                    "for html/css/js use glob '*.html,*.css,*.js' or '*.{html,css,js}'."
+                ),
+            }
+
     from core.tool_args_required import missing_required_tool_args, required_args_error
 
     missing = missing_required_tool_args(name, args)
@@ -1320,6 +1373,16 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "move_file":
             return fs_tools.tool_move_file(
                 ws, args["source_path"], args["destination_path"], perm, backups
+            )
+        if name == "copy_file":
+            return fs_tools.tool_copy_file(
+                ws,
+                args["source_path"],
+                args["destination_path"],
+                perm,
+                backups,
+                glob=args.get("glob"),
+                overwrite=bool(args.get("overwrite", False)),
             )
         if name == "delete_file":
             return fs_tools.tool_delete_file(ws, args["path"], perm, backups)

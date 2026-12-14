@@ -11,6 +11,25 @@ _REVERT_TAG = "[mAgent revert]"
 _EXTEND_TAG = "[mAgent extend existing]"
 
 
+_SNAPSHOT_TAG = "[mAgent snapshot copy]"
+
+
+def snapshot_copy_turn_suffix(user_text: str) -> str:
+    from core.intent_signals import user_snapshot_copy_turn
+
+    if not user_snapshot_copy_turn(user_text):
+        return ""
+    if _SNAPSHOT_TAG in user_text:
+        return ""
+    return (
+        "\n\n---\n"
+        f"{_SNAPSHOT_TAG} Copy files with copy_file — do not read_file then write_file.\n"
+        "• create_directory for the backup folder if needed.\n"
+        "• copy_file(source_path, destination_path); glob '*.html,*.css,*.js' for web files.\n"
+        "• Summarize copied paths. Do not paste file contents into tool arguments."
+    )
+
+
 def revert_turn_suffix(user_text: str) -> str:
     from core.intent_signals import user_revert_turn
 

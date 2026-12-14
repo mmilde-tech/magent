@@ -31,6 +31,17 @@ from tools.text_encoding import (
 
 MAX_READ_BYTES = 512_000
 MAX_LIST_ENTRIES = 200
+MAX_COPY_FILES = 200
+_COPY_SKIP_DIRS = {
+    ".git",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".local-agent",
+    ".pytest_cache",
+    ".ruff_cache",
+}
 
 
 def _normalize_newlines(text: str) -> str:
@@ -202,6 +213,60 @@ def looks_like_full_file_rewrite(old: str, new: str, file_text: str) -> bool:
         400, int(0.5 * flen)
     ):
         return True
+    return False
+
+
+def expand_copy_globs(raw: str) -> list[str]:
+    """Split comma-separated globs and expand one-level braces: *.{html,css} → *.html, *.css."""
+    text = (raw or "").strip()
+    if not text:
+        return []
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in text:
+        if ch == "{":
+            depth += 1
+            buf.append(ch)
+        elif ch == "}":
+            depth = max(0, depth - 1)
+            buf.append(ch)
+        elif ch == "," and depth == 0:
+            piece = "".join(buf).strip()
+            if piece:
+                parts.append(piece)
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    out: list[str] = []
+    brace = re.compile(r"\{([^{}]+)\}")
+    for pat in parts:
+        m = brace.search(pat)
+        if not m:
+            out.append(pat)
+            continue
+        for alt in m.group(1).split(","):
+            alt = alt.strip()
+            if alt:
+                out.append(pat[: m.start()] + alt + pat[m.end() :])
+    return out
+
+
+def _matches_copy_glob(rel_posix: str, name: str, patterns: list[str]) -> bool:
+    if not patterns:
+        return True
+    posix = rel_posix.replace("\\", "/")
+    for pat in patterns:
+        if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(posix, pat):
+            return True
+        try:
+            if Path(posix).match(pat):
+                return True
+        except (ValueError, OSError):
+            pass
     return False
 
 
@@ -940,6 +1005,169 @@ def tool_move_file(
             return _err(str(e))
         return _ok({"from": source_path, "to": destination_path, "moved": True})
     return _err("Unsupported source type.")
+
+
+def tool_copy_file(
+    workspace: Path,
+    source_path: str,
+    destination_path: str,
+    permission: PermissionMode = PermissionMode.EDIT,
+    backups: BackupStore | None = None,
+    *,
+    glob: str | None = None,
+    overwrite: bool = False,
+) -> dict:
+    """Byte-copy a file or folder inside the workspace (no content in the LLM)."""
+    if not can_write(permission):
+        return _err("Write denied: current permission mode is read-only.")
+    try:
+        src = resolve_in_workspace(workspace, source_path)
+        dst = resolve_in_workspace(workspace, destination_path)
+    except PermissionError as e:
+        return _err(str(e))
+    patterns = expand_copy_globs(glob or "")
+    if not src.exists():
+        return _err(f"Source not found: {source_path}")
+    try:
+        if src.resolve() == dst.resolve():
+            return _err("Source and destination are the same path.")
+    except OSError as e:
+        return _err(str(e))
+
+    dest_reason = protected_path_reason_resolved(workspace, destination_path)
+    if dest_reason:
+        return _err(dest_reason)
+
+    copied: list[dict[str, Any]] = []
+    skipped: list[dict[str, str]] = []
+    truncated = False
+
+    def _rel(path: Path) -> str:
+        return os.path.relpath(path, workspace.resolve()).replace("\\", "/")
+
+    def _copy_one(from_path: Path, to_path: Path) -> None:
+        nonlocal truncated
+        if truncated:
+            return
+        rel_from = _rel(from_path)
+        rel_to = _rel(to_path)
+        src_block = protected_path_reason(rel_from)
+        if src_block:
+            skipped.append({"path": rel_from, "reason": "protected"})
+            return
+        dst_block = protected_path_reason(rel_to)
+        if dst_block:
+            skipped.append({"path": rel_to, "reason": "protected destination"})
+            return
+        if to_path.exists() and not overwrite:
+            skipped.append({"path": rel_to, "reason": "exists (set overwrite true to replace)"})
+            return
+        if len(copied) >= MAX_COPY_FILES:
+            truncated = True
+            return
+        try:
+            to_path.parent.mkdir(parents=True, exist_ok=True)
+            created = not to_path.exists()
+            if to_path.is_file() and backups:
+                backups.backup_before_write(to_path, rel_to, "copy_file", created=False)
+            shutil.copy2(from_path, to_path)
+            size = 0
+            try:
+                size = int(to_path.stat().st_size)
+            except OSError:
+                pass
+            if backups and created:
+                backups.record_created_file(rel_to)
+            copied.append({"from": rel_from, "to": rel_to, "bytes": size})
+        except OSError as e:
+            skipped.append({"path": rel_from, "reason": str(e)})
+
+    if src.is_file():
+        if patterns:
+            return _err("glob applies only when source_path is a directory.")
+        target = dst
+        if dst.is_dir() or str(destination_path).replace("\\", "/").endswith("/"):
+            target = dst / src.name
+        _copy_one(src, target)
+        if truncated:
+            return _err("Copy cap reached before finishing (max 200 files).")
+        if not copied and skipped:
+            return _err(
+                skipped[0].get("reason", "Copy skipped."),
+                skipped=skipped,
+            )
+        return _ok(
+            {
+                "copied": copied,
+                "count": len(copied),
+                "skipped": skipped,
+                "truncated": False,
+            }
+        )
+
+    if not src.is_dir():
+        return _err("Unsupported source type.")
+
+    dest_root = dst
+    dest_root.mkdir(parents=True, exist_ok=True)
+    dest_resolved = dest_root.resolve()
+    src_resolved = src.resolve()
+
+    for dirpath, dirnames, filenames in os.walk(src):
+        current = Path(dirpath)
+        try:
+            current_res = current.resolve()
+        except OSError:
+            continue
+        try:
+            current_res.relative_to(dest_resolved)
+            # Skip the destination tree if it sits inside the source walk.
+            if dest_resolved != src_resolved and (
+                current_res == dest_resolved or dest_resolved in current_res.parents
+            ):
+                dirnames[:] = []
+                continue
+        except ValueError:
+            pass
+        dirnames[:] = [d for d in dirnames if d not in _COPY_SKIP_DIRS]
+        rel_dir = os.path.relpath(current, src)
+        for name in filenames:
+            from_path = current / name
+            if not from_path.is_file():
+                continue
+            rel_from_src = (
+                name if rel_dir == "." else str(Path(rel_dir) / name)
+            ).replace("\\", "/")
+            if not _matches_copy_glob(rel_from_src, name, patterns):
+                continue
+            to_path = dest_root / rel_from_src
+            _copy_one(from_path, to_path)
+            if truncated:
+                break
+        if truncated:
+            break
+
+    hint = None
+    if not copied:
+        hint = (
+            "No files copied. Check source_path and glob "
+            "(example glob: '*.html,*.css,*.js' or '*.{html,css,js}')."
+        )
+    payload: dict[str, Any] = {
+        "copied": copied,
+        "count": len(copied),
+        "skipped": skipped,
+        "truncated": truncated,
+        "from": source_path,
+        "to": destination_path,
+    }
+    if hint:
+        payload["hint"] = hint
+    if truncated:
+        payload["hint"] = (
+            f"Stopped after {MAX_COPY_FILES} files. Narrow glob or copy a subfolder."
+        )
+    return _ok(payload)
 
 
 def tool_create_directory(

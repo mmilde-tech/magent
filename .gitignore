@@ -8,6 +8,10 @@ logs/
 .ruff_cache/
 *.log
 evals/edit_repair/baselines/live_run_*.txt
+evals/edit_repair/baselines/*.log
+evals/edit_repair/baselines/LIVE_EVAL_REVIEW.md
+evals/edit_repair/baselines/live_scores.json
+**/overnight_eval.log
 
 # Python
 .venv/

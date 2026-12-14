@@ -1,18 +1,18 @@
 # mAgent Kit (portable install)
 
-**Goal:** one folder on disk, no `setx`, movable USB paths. Drop GGUF files in known places, run **`magent`** from any project directory (after one-time `install-cli.bat`).
+**Goal:** one folder on disk (**`KIT_ROOT`** — you choose the path), no `setx`, movable USB drives OK. Drop GGUF files in known subfolders, run **`magent`** from any **project** directory (after one-time `install-cli.bat`).
 
-mAgent was built with substantial help from **Cursor AI** ([Cursor](https://cursor.com) editor).
+Visual step-by-step: [`SETUP_GUIDE.html#install`](../SETUP_GUIDE.html#install).
 
 ## Layout
 
-After `kit\setup-kit.ps1` (run once from the magent repo):
+After `kit\setup-kit.ps1` (run once from `KIT_ROOT\magent`):
 
 ```text
-C:\tools\magent-kit\          ← kit root (no spaces recommended)
+KIT_ROOT\                     ← e.g. D:\magent-kit (no spaces in path)
   magent-kit.json
   Launch-Magent.cmd
-  magent\                     ← git clone / copy of this repo
+  magent\                     ← git clone of this repo
   runtime\
     llama\
       llama-server.exe        ← kit\bootstrap-llama.ps1
@@ -26,36 +26,51 @@ C:\tools\magent-kit\          ← kit root (no spaces recommended)
 
 ## One-time setup
 
-1. **Python 3.11+** on PATH.
-2. Clone or copy mAgent into `magent-kit\magent\`.
-3. From PowerShell:
+1. **Python 3.11+** on PATH ([python.org](https://www.python.org/downloads/) — tick **Add to PATH**).
+2. Clone mAgent into `KIT_ROOT\magent\` (example):
 
    ```powershell
-   cd C:\tools\magent-kit\magent
+   mkdir D:\magent-kit
+   git clone https://github.com/mmilde-tech/magent.git D:\magent-kit\magent
+   cd D:\magent-kit\magent
+   ```
+
+3. **Kit layout** — from that folder:
+
+   ```powershell
    .\kit\setup-kit.ps1
    ```
 
-   Creates `..\magent-kit.json`, folders, and `Launch-Magent.cmd` in the kit root.
+   Creates `KIT_ROOT\magent-kit.json`, model folders, and `Launch-Magent.cmd`.
 
 4. **llama.cpp binaries** (needs network):
 
    ```powershell
-   cd C:\tools\magent-kit\magent
    .\kit\bootstrap-llama.ps1
    ```
 
    Picks **CUDA** when `nvidia-smi` works, else **Vulkan**. Override: `-Variant cpu`.
 
-5. **Models** — copy GGUF files into `models\coder\` and `models\vision\` (LM Studio or Hugging Face downloads). You can also set full file paths in `magent-kit.json` instead of folders.
+5. **Models** — copy GGUF files into `KIT_ROOT\models\coder\` and optionally `KIT_ROOT\models\vision\` (LM Studio or Hugging Face). You can also set full file paths in `magent-kit.json` instead of folders.
 
-6. From `magent\`, run **`.\install-cli.bat`** once (adds `magent` to your user PATH). Open a **new** terminal.
+6. Run **`.\install-cli.bat`** once (adds `magent` to your user PATH). Open a **new** terminal.
 
-7. First **`magent`** from a project folder creates `.venv`, installs deps, and starts both llama servers when vision files are present.
+7. First **`magent`** from a **project** folder creates `.venv`, installs deps, and starts both llama servers when vision files are present.
+
+**Coder model (you choose):** mAgent works with any tool-capable **coder GGUF** your `llama-server` can load — not only the names below. Documented starting points (Hugging Face):
+
+| RAM (rough) | Model | Download |
+|-------------|--------|----------|
+| ~16 GB | [Qwen2.5-Coder-7B](https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGUF) | Single `.gguf` |
+| ~24 GB+ | [Qwen3-Coder-30B](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF) | Single Q4 (~18 GB disk) |
+| ~24 GB RAM/VRAM | [Qwen4-35B-A3B UD-IQ4_XS](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) | **Two** shards (`00001-of-00002` + `00002-of-00002`); point kit at the `00001` file |
+
+Other quants (DeepSeek Coder, etc.) are fine — set `coder_model` in `magent-kit.json` or `MAGENT_LLAMA_MODEL`. Run **`/model audit`** after download.
 
 ## Daily use
 
 ```bat
-cd C:\projects\my-site
+cd D:\projects\my-app
 magent
 ```
 

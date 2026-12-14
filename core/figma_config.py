@@ -53,7 +53,7 @@ def figma_install_issue() -> str | None:
     if root is None:
         return (
             "Set MAGENT_FIGMA_ROOT to your opencode-figma folder "
-            "(e.g. E:\\work\\oc-f-cli) and run npm install there."
+            "(path to your opencode-figma clone) and run npm install there."
         )
     if not (root / "node_modules").is_dir():
         return f"Run npm install in {root}"

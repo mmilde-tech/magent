@@ -111,9 +111,25 @@ def augment_user_text_for_visual_recreate(user_text: str) -> str:
         return user_text
     return user_text.rstrip() + VISUAL_RECREATE_USER_SUFFIX
 
+
+SNAPSHOT_COPY_USER_SUFFIX = """
+
+---
+[mAgent snapshot copy] The user asked to backup/copy files — not to edit them.
+- Do NOT read_file or write_file file contents (that is slow and wastes tokens).
+- create_directory for the backup folder if needed.
+- copy_file(source_path, destination_path). For html/css/js: glob '*.html,*.css,*.js' or '*.{html,css,js}'.
+- copy_file copies bytes on disk. Summarize the copied paths and stop."""
+
+
+def augment_user_text_for_snapshot_copy(user_text: str) -> str:
+    if SNAPSHOT_COPY_USER_SUFFIX.strip() in user_text:
+        return user_text
+    return user_text.rstrip() + SNAPSHOT_COPY_USER_SUFFIX
+
 COMPACT_CORE_RULES = """Rules:
 - Keep calling tools until the task is done or blocked; end with a clear done summary.
-- Disk changes only via edit_file or write_file — not chat-only diffs.
+- Disk edits via edit_file or write_file — not chat-only diffs. Backups/snapshots/duplicates: copy_file (byte copy) — never read_file then write_file the same contents.
 - Workflow: search_in_files → read_file(start_line,end) around the hit → edit_file. Read whole files only when under ~200 lines.
 - read_file before editing that path (session); use line_numbers.
 - On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
@@ -143,6 +159,7 @@ ACT_MODE_ADDON = "Bug-fix method (ACT turns):\n" + BUG_FIX_PROCEDURE
 WEB_PROJECT_RULES = """
 - Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file then edit_file only — never guess contents.
 - Extending an existing app: read the full files you will change before multi-hunk edits; one concern per batch; validate_syntax after each file.
+- Snapshot/backup of current files: copy_file into a new folder (optional glob *.html,*.css,*.js). Do not read then rewrite.
 - Revert/rollback (user said revert, undo, rollback): list_file_backups + restore_file or /undo — not for generic "broken/fix" tasks (patch instead).
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
 - Static pages (HTML/CSS/JS): matching open/close tags; exactly one </body> and one main script bundle. After HTML edits, validate_syntax on index.html and linked css/js.

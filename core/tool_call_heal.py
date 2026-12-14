@@ -69,6 +69,14 @@ _TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
 }
 
 
+_NAME_ALIASES = {
+    "copy": "copy_file",
+    "copy_files": "copy_file",
+    "copyfile": "copy_file",
+    "cp": "copy_file",
+}
+
+
 def _coerce_tool_name(raw: str, allowed: set[str]) -> str:
     name = (raw or "").strip()
     if name in allowed:
@@ -77,6 +85,9 @@ def _coerce_tool_name(raw: str, allowed: set[str]) -> str:
     for n in allowed:
         if n.lower() == low:
             return n
+    alias = _NAME_ALIASES.get(low)
+    if alias and alias in allowed:
+        return alias
     return name
 
 

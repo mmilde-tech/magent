@@ -25,6 +25,7 @@ class ToolTierTests(unittest.TestCase):
                     )
                 }
                 self.assertIn("edit_file", names)
+                self.assertIn("copy_file", names)
                 self.assertNotIn("apply_patch", names)
                 self.assertNotIn("replace_lines", names)
         finally:

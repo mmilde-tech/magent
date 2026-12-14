@@ -62,6 +62,14 @@ class ProtectedPathTests(unittest.TestCase):
         self.assertTrue(needs)
         self.assertTrue(reason)
 
+    def test_copy_to_env_requires_confirm(self) -> None:
+        args = json.dumps(
+            {"source_path": "secrets.txt", "destination_path": ".env"}
+        )
+        needs, reason, _ = tool_needs_confirmation("copy_file", args)
+        self.assertTrue(needs)
+        self.assertTrue(reason)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -327,6 +327,8 @@ def user_read_only_intent(user_text: str, workspace: Path | None = None) -> bool
     if not user_text:
         return False
     part = user_message_part(user_text)
+    if user_snapshot_copy_turn(part):
+        return False
     if user_visual_recreate_intent(part):
         return False
     if user_defer_edit_intent(part):
@@ -352,6 +354,8 @@ def user_has_edit_intent(user_text: str, workspace: Path | None = None) -> bool:
     if not user_text:
         return False
     user_part = user_message_part(user_text)
+    if user_snapshot_copy_turn(user_part):
+        return True
     if user_visual_recreate_intent(user_part):
         return True
     if user_vision_qa_intent(user_part, workspace=workspace):
@@ -641,6 +645,48 @@ _EXTEND_EXISTING = re.compile(
     r"without\s+breaking|keep\s+existing"
     r")\b"
 )
+
+
+_SNAPSHOT_COPY = re.compile(
+    r"(?iu)("
+    r"\b(back\s*up|backup)\b.{0,100}\b(state|files?|project|code|app|page|folder|html|css|js|current)\b|"
+    r"\b(back\s*up|backup)\s+(the\s+)?(current|all|everything|project|files?)\b|"
+    r"\bmake\s+(a\s+)?(back\s*up|backup|snapshot)\b|"
+    r"\b(create|save)\s+(a\s+)?(back\s*up|backup|snapshot)\b|"
+    r"\bsnapshot\b.{0,60}\b(files?|state|project|html|css|js|current)\b|"
+    r"\b(save|make)\s+(a\s+)?copy\s+of\b.{0,60}\b(files?|project|state|html|css|js|folder)\b|"
+    r"\bcopy\s+(all\s+)?(the\s+)?(current\s+)?(files?|html|css|js)\b.{0,80}\b(backup|folder|director)"
+    r")"
+)
+
+
+def user_snapshot_copy_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """User wants a disk snapshot of files — copy bytes, do not read then rewrite."""
+    if not user_text:
+        return False
+    part = user_message_part(user_text)
+    if not part:
+        return False
+    if user_visual_recreate_intent(part) or _IMAGE_REFERENCE.search(part):
+        return False
+    if user_revert_turn(part) and not re.search(
+        r"(?iu)\b(make|create|save)\s+(a\s+)?(back\s*up|backup|snapshot)\b",
+        part,
+    ):
+        return False
+    return bool(_SNAPSHOT_COPY.search(part))
+
+
+def user_pure_snapshot_copy_turn(user_text: str, workspace: Path | None = None) -> bool:
+    """Backup/copy-only — not mixed with a fix/edit or inspect request."""
+    if not user_snapshot_copy_turn(user_text, workspace):
+        return False
+    if user_fix_intent(user_text):
+        return False
+    part = user_message_part(user_text)
+    if _I18N_READ.search(part):
+        return False
+    return True
 
 
 def user_revert_turn(user_text: str, workspace: Path | None = None) -> bool:

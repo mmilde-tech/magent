@@ -13,7 +13,7 @@ Desktop does **not** replace or modify the `magent` CLI. You can use both; avoid
 
 ## Prerequisites (same as terminal)
 
-1. **Python 3.11+** and a working **mAgent** clone (e.g. `E:\work\magent` with `.venv`).
+1. **Python 3.11+** and a working **mAgent** clone with `.venv` (Kit or manual install).
 2. **Qwen Coder** on **llama-server :8080** (mAgent Kit, `setx`, or env in `.local-agent`) — see [MAGENT_KIT.md](MAGENT_KIT.md) and [LLAMA_SERVER.md](LLAMA_SERVER.md).
 3. Optional **vision** model on **:8081** for image attach — same as terminal.
 
@@ -29,14 +29,16 @@ Full walkthrough: [magent-desktop SETUP_GUIDE.html](https://github.com/mmilde-te
 
 ## Developers — layout
 
-```
-E:\work\
+Clone both repos as siblings on disk (names are up to you):
+
+```text
+your-dev-folder\
   magent\           ← terminal CLI + agent core (this repo)
-  magent-desktop\   ← Electron + bridge source; build installer here
+  magent-desktop\  ← Electron + bridge; build the installer here
 ```
 
 ```powershell
-cd E:\work\magent-desktop
+cd path\to\magent-desktop
 .\scripts\setup.ps1          # once — uses ..\magent\.venv when present
 npm run dev                  # hot reload
 .\scripts\Build-Installer.ps1  # → release\mAgent-Desktop-Setup-*.exe

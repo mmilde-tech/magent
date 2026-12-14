@@ -493,6 +493,237 @@ code {
   line-height: var(--lh-body);
 }
 
+/* —— Visual install flow (#install) —— */
+.setup-map {
+  display: grid;
+  gap: var(--space-3);
+  align-items: stretch;
+  margin: var(--space-5) 0 var(--space-6);
+}
+
+@media (min-width: 720px) {
+  .setup-map {
+    grid-template-columns: 1fr auto 1fr auto 1fr;
+    gap: var(--space-4);
+  }
+}
+
+.setup-map-col {
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-lift);
+}
+
+.setup-map-col--highlight {
+  border-color: rgba(196, 165, 116, 0.35);
+  background:
+    linear-gradient(168deg, rgba(196, 165, 116, 0.07) 0%, transparent 55%),
+    var(--bg-lift);
+}
+
+.setup-map-label {
+  margin: 0 0 var(--space-3);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.setup-map-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--fg-soft);
+  font-size: var(--text-sm);
+  line-height: var(--lh-body);
+}
+
+.setup-map-list li { margin: var(--space-2) 0; }
+
+.setup-map-arrow {
+  display: none;
+  align-self: center;
+  font-family: var(--mono);
+  font-size: 1.25rem;
+  color: var(--faint);
+}
+
+@media (min-width: 720px) {
+  .setup-map-arrow { display: block; }
+}
+
+.kit-tree {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-4) var(--space-5);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.kit-tree figcaption {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: var(--lh-body);
+}
+
+.kit-tree pre {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  color: var(--fg-soft);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.hw-tiers {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-6);
+}
+
+@media (min-width: 560px) {
+  .hw-tiers {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 960px) {
+  .hw-tiers {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+.hw-tier {
+  padding: var(--space-4);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--fill);
+}
+
+.hw-tier--rec {
+  border-color: rgba(196, 165, 116, 0.32);
+}
+
+.hw-tier strong {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--fg);
+}
+
+.hw-tier p {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: var(--lh-body);
+}
+
+.hw-tier a {
+  color: var(--fg-soft);
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
+}
+
+.hw-tier a:hover { color: var(--fg); }
+
+.hw-tier-note {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 560px) {
+  .hw-tier-note { grid-column: 1 / -1; }
+}
+
+.setup-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: setup-step;
+}
+
+.setup-flow-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-5);
+  padding: var(--space-5);
+  border-radius: var(--r);
+  border: 1px solid var(--line);
+  background: var(--bg-lift);
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .setup-flow-step:not(:last-child)::after {
+    content: "↓";
+    position: absolute;
+    left: 1.65rem;
+    bottom: calc(-1 * var(--space-5) - 0.15rem);
+    font-family: var(--mono);
+    font-size: 1rem;
+    color: var(--faint);
+    line-height: 1;
+  }
+}
+
+.setup-flow-num {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--fg);
+  background: var(--fill);
+  border: 1px solid var(--line-strong);
+  flex-shrink: 0;
+}
+
+.setup-flow-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: var(--track-tight);
+  color: var(--fg);
+  line-height: var(--lh-tight);
+}
+
+.setup-flow-body p {
+  margin: 0 0 var(--space-3);
+  color: var(--fg-soft);
+  font-size: var(--text-base);
+  line-height: var(--lh-body);
+}
+
+.setup-flow-body p:last-child {
+  margin-bottom: 0;
+}
+
+.setup-flow-check {
+  font-family: var(--mono);
+  font-size: var(--text-sm) !important;
+  color: var(--muted) !important;
+}
+
+.setup-flow-bullets {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--fg-soft);
+}
+
+.setup-flow-bullets li {
+  margin: var(--space-2) 0;
+}
+
 .tip,
 .note,
 .warn {

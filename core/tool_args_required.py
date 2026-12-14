@@ -22,6 +22,7 @@ _REQUIRED: dict[str, tuple[str, ...]] = {
     "git_commit": ("message",),
     "rename_file": ("old_path", "new_path"),
     "move_file": ("source_path", "destination_path"),
+    "copy_file": ("source_path", "destination_path"),
     "delete_file": ("path",),
     "create_directory": ("path",),
     "validate_syntax": ("path",),
