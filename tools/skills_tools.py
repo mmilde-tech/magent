@@ -49,6 +49,40 @@ def _plan_path(workspace: Path) -> Path:
     return workspace.resolve() / PLAN_REL
 
 
+_PLAN_TEXT_KEYS = (
+    "text",
+    "content",
+    "body",
+    "plan",
+    "markdown",
+    "checklist",
+    "steps",
+    "items",
+)
+
+
+def coalesce_plan_text(args: dict) -> str:
+    """Models often send content/body/plan instead of the required text field."""
+    for key in _PLAN_TEXT_KEYS:
+        val = args.get(key)
+        if isinstance(val, str) and val.strip():
+            return val
+    return str(args.get("text", "") or "")
+
+
+def normalize_update_plan_args(args: dict) -> tuple[str, str]:
+    """Return (action, text) for update_plan after local healing."""
+    raw_action = str(args.get("action", "") or "").strip().lower()
+    text = coalesce_plan_text(args)
+    if raw_action in ("read", "set", "append", "clear"):
+        action = raw_action
+    elif text.strip():
+        action = "set"
+    else:
+        action = "read"
+    return action, text
+
+
 def tool_update_plan(workspace: Path, action: str, *, text: str = "") -> dict:
     path = _plan_path(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)

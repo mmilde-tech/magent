@@ -65,7 +65,6 @@ _TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
     "run_web_smoke": {},
     "ensure_runtime_verify": {},
     "verify_runtime": {"page": "index.html", "steps": []},
-    "update_plan": {"action": "read"},
 }
 
 
@@ -154,6 +153,11 @@ def _heal_one_call(
     args = _parse_args_loose(before)
     args = _apply_aliases(args)
     args = _apply_defaults(name, args)
+    if name == "update_plan":
+        from tools.skills_tools import normalize_update_plan_args
+
+        action, plan_text = normalize_update_plan_args(args)
+        args = {"action": action, "text": plan_text}
     for key in ("patch", "old_string", "new_string", "content", "expected_old"):
         if not isinstance(args.get(key), str):
             continue

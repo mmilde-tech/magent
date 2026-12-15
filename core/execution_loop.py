@@ -1862,7 +1862,16 @@ class AgentSession:
                                     )
                                 elif not result.get("success"):
                                     err = str(result.get("error", ""))
-                                    if "ACT" in err or "PLAN mode" in err:
+                                    if "text is required" in err.lower():
+                                        batch_guidance.attach_hint(
+                                            result,
+                                            "update_plan set/append needs a markdown checklist in "
+                                            'the text argument, e.g. '
+                                            '{"action":"set","text":"- [ ] scaffold\\n- [ ] UI"}. '
+                                            "Use content/body only if text is missing — mAgent maps "
+                                            "those too. Do not repeat the same empty call.",
+                                        )
+                                    elif "ACT" in err or "PLAN mode" in err:
                                         batch_guidance.attach_hint(
                                             result,
                                             "update_plan write blocked by mode. User should send "

@@ -9,7 +9,12 @@ import unittest
 from pathlib import Path
 
 from core.skills import discover_skills, ensure_skills_dirs, load_skill_body, seed_starter_skills
-from tools.skills_tools import tool_list_skills, tool_load_skill, tool_update_plan
+from tools.skills_tools import (
+    normalize_update_plan_args,
+    tool_list_skills,
+    tool_load_skill,
+    tool_update_plan,
+)
 
 
 class SkillsTests(unittest.TestCase):
@@ -44,6 +49,34 @@ class SkillsTests(unittest.TestCase):
             self.assertTrue(r["success"])
             r2 = tool_update_plan(ws, "read")
             self.assertIn("one", r2["content"])
+
+    def test_normalize_plan_content_alias(self) -> None:
+        action, text = normalize_update_plan_args(
+            {"action": "set", "content": "- [ ] build solitaire"}
+        )
+        self.assertEqual(action, "set")
+        self.assertIn("solitaire", text)
+
+    def test_update_plan_via_registry_content_alias(self) -> None:
+        from core.tool_registry import ToolContext, execute_tool
+        from config import PermissionMode
+
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            ctx = ToolContext(
+                workspace=ws,
+                permission=PermissionMode.EDIT,
+                agent_ask_mode=False,
+                planning_mode=False,
+            )
+            out = execute_tool(
+                "update_plan",
+                __import__("json").dumps(
+                    {"action": "set", "body": "- [ ] animations"}
+                ),
+                ctx,
+            )
+            self.assertTrue(out["success"])
 
 
 if __name__ == "__main__":

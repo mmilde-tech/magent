@@ -1565,11 +1565,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                             "update_plan write needs edit permission (/permissions → edit or full)."
                         ),
                     }
-            return tool_update_plan(
-                ws,
-                action,
-                text=str(args.get("text", "") or ""),
-            )
+            from tools.skills_tools import normalize_update_plan_args
+
+            action, plan_text = normalize_update_plan_args(args)
+            return tool_update_plan(ws, action, text=plan_text)
         if name == "mcp_status":
             from core.mcp_hub import tool_mcp_status
 

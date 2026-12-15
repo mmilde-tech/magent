@@ -21,6 +21,7 @@ _SCHEMAS = [
     {"type": "function", "function": {"name": "create_directory"}},
     {"type": "function", "function": {"name": "read_file"}},
     {"type": "function", "function": {"name": "write_file"}},
+    {"type": "function", "function": {"name": "update_plan"}},
 ]
 
 
@@ -103,6 +104,27 @@ class ToolCallHealTests(unittest.TestCase):
         self.assertTrue(ok)
         self.assertIn("hello", healed.tool_calls[0].function.arguments)
         self.assertNotIn("body", healed.tool_calls[0].function.arguments)
+
+    def test_update_plan_content_maps_to_text(self) -> None:
+        msg = ChatCompletionMessage(
+            role="assistant",
+            content="",
+            tool_calls=[
+                ChatCompletionMessageToolCall(
+                    id="6",
+                    type="function",
+                    function=Function(
+                        name="update_plan",
+                        arguments='{"action": "set", "content": "- [ ] UI"}',
+                    ),
+                )
+            ],
+        )
+        healed, ok, _ = heal_message_tool_calls(msg, _SCHEMAS)
+        self.assertTrue(ok)
+        args = healed.tool_calls[0].function.arguments
+        self.assertIn("UI", args)
+        self.assertIn('"text"', args)
 
     def test_still_retry_when_path_missing(self) -> None:
         msg = ChatCompletionMessage(
