@@ -267,6 +267,11 @@ def empty_reply_should_auto_continue(
     return user_fix_intent(user_text)
 
 
+def reply_truncated_while_thinking(progress: object) -> bool:
+    """True when the model hit max_tokens (finish_reason=length) - typically all reasoning."""
+    return getattr(progress, "finish_reason", None) == "length"
+
+
 @dataclass
 class AgentRunResult:
     finished: bool
@@ -773,6 +778,8 @@ class AgentSession:
         self.trim_messages(ui)
         final_text = ""
         auto_continues = 0
+        # After a reply truncated mid-reasoning, run the next call with thinking off.
+        thinking_off_next = False
         no_tool_retry_used = False
         project_check_nudge_sent = False
         strategy_pivoted = False
@@ -1108,7 +1115,9 @@ class AgentSession:
                         should_cancel=self.cancel_event.is_set,
                         temperature=edit_turn_temp,
                         workspace=self.workspace,
+                        thinking=False if thinking_off_next else None,
                     )
+                    thinking_off_next = False
                     if self.cancel_event.is_set():
                         self.messages = sanitize_tool_history(self.messages)
                         self.messages = repair_orphan_tool_calls(self.messages)
@@ -2472,6 +2481,28 @@ class AgentSession:
                     continue
 
                 empty_no_tools = not tool_calls and not assistant_content.strip()
+                if (
+                    empty_no_tools
+                    and reply_truncated_while_thinking(llm_progress)
+                    and auto_continues < MAX_AUTO_CONTINUE
+                    and not tool_free_turn
+                ):
+                    auto_continues += 1
+                    thinking_off_next = True
+                    ui.status(
+                        "Model used its whole output budget thinking and produced no action — "
+                        "retrying with thinking off…"
+                    )
+                    ui.activity_note("Auto-continue (reasoning hit max_tokens)")
+                    push_guidance(
+                        self.messages,
+                        "Your last reply ran out of output tokens while still reasoning, so no "
+                        "tool call was made. Do not re-plan from scratch. Reply now with the "
+                        "single next tool call (e.g. read_file or edit_file); keep any text "
+                        "to one short sentence.",
+                    )
+                    self.trim_messages(ui)
+                    continue
                 if (
                     empty_no_tools
                     and auto_continues < MAX_AUTO_CONTINUE

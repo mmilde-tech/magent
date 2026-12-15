@@ -57,6 +57,8 @@ class StreamProgress:
     prompt_cached: int | None = None
     prompt_time_ms: float | None = None
     reasoning_chars: int = 0
+    # "length" with no content/tools = output budget spent (often all on reasoning).
+    finish_reason: str | None = None
     prompt_n: int | None = None
     cache_n: int | None = None
     prompt_ms: float | None = None

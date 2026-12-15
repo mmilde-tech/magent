@@ -62,6 +62,8 @@ def on_llm_call(progress: Any) -> None:
             "prompt_ms": getattr(progress, "prompt_ms", None),
             "completion_tokens": getattr(progress, "completion_tokens", None),
             "tokens_per_sec": getattr(progress, "tokens_per_sec", None),
+            "reasoning_tokens_est": (getattr(progress, "reasoning_chars", 0) or 0) // 4,
+            "finish_reason": getattr(progress, "finish_reason", None),
         }
     )
 

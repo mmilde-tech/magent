@@ -122,10 +122,12 @@ def complete_chat(
     should_cancel: CancelCheck = None,
     temperature: float | None = None,
     workspace: Path | None = None,
+    thinking: bool | None = None,
 ) -> tuple[ChatCompletionMessage | None, str | None, StreamProgress]:
     """
     Returns (message, error, progress). message matches non-streaming shape.
     on_live receives periodic preview strings during streaming.
+    thinking=False asks the chat template to skip reasoning (Qwen `enable_thinking`).
     """
     kwargs: dict[str, Any] = {
         "model": model,
@@ -158,6 +160,8 @@ def complete_chat(
             kwargs["top_k"] = LLM_TOP_K
         if LLM_REPEAT_PENALTY is not None:
             kwargs["repeat_penalty"] = LLM_REPEAT_PENALTY
+        if thinking is False:
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
 
     def _emit(hint: str) -> None:
         if on_live:
@@ -177,6 +181,7 @@ def complete_chat(
         progress.elapsed_sec = time.monotonic() - started
         apply_usage(progress, getattr(response, "usage", None))
         msg = response.choices[0].message
+        progress.finish_reason = getattr(response.choices[0], "finish_reason", None)
         raw = msg.content or ""
         progress.output_chars = len(raw)
         if progress.completion_tokens is None:
@@ -190,7 +195,11 @@ def complete_chat(
         kwargs["stream_options"] = {"include_usage": True}
     if LLAMA_SERVER_ENABLED:
         # cache_prompt: reuse the KV cache for the unchanged prompt prefix between steps.
-        kwargs["extra_body"] = {"return_progress": True, "cache_prompt": True}
+        kwargs["extra_body"] = {
+            **(kwargs.get("extra_body") or {}),
+            "return_progress": True,
+            "cache_prompt": True,
+        }
     try:
         stream_resp = call_with_llm_retries(_create_once)
     except Exception as e:
@@ -239,6 +248,8 @@ def complete_chat(
                     _emit(hint)
             if not chunk.choices:
                 continue
+            if chunk.choices[0].finish_reason:
+                progress.finish_reason = chunk.choices[0].finish_reason
             delta = chunk.choices[0].delta
             dextra = getattr(delta, "model_extra", None) or {}
             rtxt = dextra.get("reasoning_content") or dextra.get("reasoning")
