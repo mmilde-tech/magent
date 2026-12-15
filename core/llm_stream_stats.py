@@ -53,6 +53,13 @@ class StreamProgress:
     prompt_processed: int | None = None
     prompt_per_sec: float | None = None
     server_timings: bool = False
+    # Prompt-cache diagnostics (llama-server `timings`): tokens evaluated vs reused.
+    prompt_cached: int | None = None
+    prompt_time_ms: float | None = None
+    reasoning_chars: int = 0
+    prompt_n: int | None = None
+    cache_n: int | None = None
+    prompt_ms: float | None = None
 
     def prompt_percent(self) -> int | None:
         if not self.prompt_total or self.prompt_processed is None:
@@ -116,6 +123,12 @@ def apply_prompt_progress(progress: StreamProgress, data: Any) -> bool:
     total, processed = data.get("total"), data.get("processed")
     if not isinstance(total, int) or not isinstance(processed, int) or total <= 0:
         return False
+    cache = data.get("cache")
+    if isinstance(cache, int) and cache >= 0:
+        progress.prompt_cached = cache
+    tm = data.get("time_ms")
+    if isinstance(tm, (int, float)) and tm >= 0:
+        progress.prompt_time_ms = float(tm)
     progress.prompt_total = total
     progress.prompt_processed = processed
     progress.prompt_tokens = total
@@ -133,6 +146,13 @@ def apply_server_timings(progress: StreamProgress, data: Any) -> None:
     if isinstance(gps, (int, float)) and gps > 0:
         progress.tokens_per_sec = float(gps)
         progress.server_timings = True
+    for key, attr in (("prompt_n", "prompt_n"), ("cache_n", "cache_n")):
+        val = data.get(key)
+        if isinstance(val, int) and val >= 0:
+            setattr(progress, attr, val)
+    pms = data.get("prompt_ms")
+    if isinstance(pms, (int, float)) and pms >= 0:
+        progress.prompt_ms = float(pms)
     predicted = data.get("predicted_n")
     if isinstance(predicted, int) and predicted > 0:
         progress.completion_tokens = predicted
@@ -142,11 +162,27 @@ def prompt_progress_hint(progress: StreamProgress) -> str | None:
     pct = progress.prompt_percent()
     if pct is None:
         return None
-    return (
-        f"Reading prompt {pct}% "
-        f"({format_token_count(progress.prompt_processed or 0)}/"
-        f"{format_token_count(progress.prompt_total or 0)} tok)"
-    )
+    total = progress.prompt_total or 0
+    done = progress.prompt_processed or 0
+    cached = progress.prompt_cached or 0
+    bits = [f"Reading prompt {pct}% ({format_token_count(done)}/{format_token_count(total)} tok"]
+    if cached:
+        bits[0] += f", {format_token_count(cached)} cached"
+    bits[0] += ")"
+    ms = progress.prompt_time_ms
+    new_done = max(0, done - cached)
+    if ms and ms > 500 and new_done > 0 and done < total:
+        rate = new_done / (ms / 1000.0)
+        eta = (total - done) / rate if rate > 0 else 0
+        bits.append(f"~{int(eta)}s left")
+    elif done >= total:
+        bits.append("model is thinking…")
+    return " · ".join(bits)
+
+
+def reasoning_hint(progress: StreamProgress, elapsed_since_prompt: float) -> str:
+    tok = max(1, progress.reasoning_chars // 4)
+    return f"Thinking… ~{format_token_count(tok)} tok · {int(elapsed_since_prompt)}s"
 
 
 @dataclass

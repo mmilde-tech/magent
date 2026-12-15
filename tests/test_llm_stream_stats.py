@@ -56,7 +56,13 @@ class LlmStreamStatsTests(unittest.TestCase):
         self.assertTrue(
             apply_prompt_progress(p, {"total": 6900, "cache": 0, "processed": 3105, "time_ms": 9000})
         )
-        self.assertEqual(prompt_progress_hint(p), "Reading prompt 45% (3.1k/6.9k tok)")
+        self.assertEqual(prompt_progress_hint(p), "Reading prompt 45% (3.1k/6.9k tok) · ~11s left")
+        done = StreamProgress()
+        apply_prompt_progress(done, {"total": 1000, "cache": 400, "processed": 1000, "time_ms": 100})
+        self.assertEqual(
+            prompt_progress_hint(done),
+            "Reading prompt 100% (1.0k/1.0k tok, 400 cached) · model is thinking…",
+        )
         self.assertFalse(apply_prompt_progress(StreamProgress(), None))
 
     def test_llama_timings_win_over_elapsed_speed(self) -> None:

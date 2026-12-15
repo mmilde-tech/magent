@@ -210,6 +210,10 @@ def run_detected_tests(
     cmd_display = " ".join(argv)
     timeout = max(30, min(int(timeout_sec), 600))
     cwd = spec.cwd or workspace.resolve()
+    # Windows: npm/pnpm/yarn are .cmd shims; CreateProcess needs the resolved path.
+    resolved = shutil.which(argv[0])
+    if resolved:
+        argv[0] = resolved
     try:
         completed = subprocess.run(
             argv,
@@ -228,6 +232,15 @@ def run_detected_tests(
             exit_code=-1,
             errors=[f"Tests timed out after {timeout}s"],
             output_tail="",
+        )
+    except OSError as exc:
+        return TestRunOutcome(
+            success=False,
+            runner=spec.runner,
+            command=cmd_display,
+            exit_code=-1,
+            skipped=True,
+            skip_reason=f"Could not start test runner: {exc}",
         )
     stdout = completed.stdout or ""
     stderr = completed.stderr or ""

@@ -42,6 +42,31 @@ def global_skills_dir() -> Path:
     return config.STATE_DIR / "skills"
 
 
+_SEED_IGNORE = ("evals", "__pycache__", "*.pyc")
+
+
+def _sync_skill_dir(src: Path, dest: Path) -> None:
+    """Copy src over dest in place, skipping unchanged files.
+
+    No delete-then-copy: on Windows rmtree can fail on open files and a following
+    copytree then raises WinError 183 (also races with concurrent bridge requests).
+    """
+    ignore = shutil.ignore_patterns(*_SEED_IGNORE)
+    dest.mkdir(parents=True, exist_ok=True)
+    ignored = set(ignore(str(src), [p.name for p in src.iterdir()]))
+    for item in src.iterdir():
+        if item.name in ignored:
+            continue
+        target = dest / item.name
+        try:
+            if item.is_dir():
+                _sync_skill_dir(item, target)
+            elif not target.is_file() or target.read_bytes() != item.read_bytes():
+                shutil.copy2(item, target)
+        except OSError:
+            continue  # best effort: a locked file keeps its previous content
+
+
 def seed_starter_skills(*targets: Path) -> None:
     """Copy bundled starter-skills into each target dir (same name replaces)."""
     src = _starter_skills_dir()
@@ -56,9 +81,7 @@ def seed_starter_skills(*targets: Path) -> None:
             if not skill_file.is_file():
                 continue
             dest = target / child.name
-            if dest.exists():
-                shutil.rmtree(dest, ignore_errors=True)
-            shutil.copytree(child, dest, ignore=shutil.ignore_patterns("evals", "__pycache__", "*.pyc"))
+            _sync_skill_dir(child, dest)
 
 
 def ensure_skills_dirs(workspace: Path) -> None:

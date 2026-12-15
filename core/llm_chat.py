@@ -189,7 +189,8 @@ def complete_chat(
     if LLM_STREAM_INCLUDE_USAGE:
         kwargs["stream_options"] = {"include_usage": True}
     if LLAMA_SERVER_ENABLED:
-        kwargs["extra_body"] = {"return_progress": True}
+        # cache_prompt: reuse the KV cache for the unchanged prompt prefix between steps.
+        kwargs["extra_body"] = {"return_progress": True, "cache_prompt": True}
     try:
         stream_resp = call_with_llm_retries(_create_once)
     except Exception as e:
@@ -239,6 +240,17 @@ def complete_chat(
             if not chunk.choices:
                 continue
             delta = chunk.choices[0].delta
+            dextra = getattr(delta, "model_extra", None) or {}
+            rtxt = dextra.get("reasoning_content") or dextra.get("reasoning")
+            if isinstance(rtxt, str) and rtxt:
+                progress.reasoning_chars += len(rtxt)
+                if on_live:
+                    now = time.monotonic()
+                    if now - last_live_at >= 0.5:
+                        last_live_at = now
+                        from core.llm_stream_stats import reasoning_hint
+
+                        _emit(reasoning_hint(progress, progress.elapsed_sec))
             if delta.content:
                 if progress.first_token_sec is None:
                     progress.first_token_sec = progress.elapsed_sec
@@ -329,6 +341,12 @@ def complete_chat(
         progress.completion_est = chars_to_token_estimate(progress.output_chars)
     if progress.completion_tokens and progress.elapsed_sec > 0 and not progress.server_timings:
         progress.tokens_per_sec = progress.completion_tokens / progress.elapsed_sec
+    try:
+        from core.step_trace import on_llm_call
+
+        on_llm_call(progress)
+    except Exception:
+        pass
     if on_live:
         hint = live_preview_text(content_buf) or (
             f"Preparing tool(s): {', '.join(_tool_names_from_acc(tool_acc))}"

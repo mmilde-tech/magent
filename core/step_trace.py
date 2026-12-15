@@ -47,6 +47,25 @@ def on_guidance(text: str, *, trigger: str = "") -> None:
         rec.guidance(text, trigger=trigger)
 
 
+def on_llm_call(progress: Any) -> None:
+    """Log per-call timing and prompt-cache reuse (cache_n vs prompt_n) to step-events.jsonl."""
+    rec = _active.get()
+    _write_event(
+        {
+            "event": "llm_call",
+            "trace_id": rec.trace_id if rec else None,
+            "elapsed_sec": round(float(getattr(progress, "elapsed_sec", 0.0) or 0.0), 2),
+            "first_token_sec": getattr(progress, "first_token_sec", None),
+            "prompt_tokens": getattr(progress, "prompt_tokens", None),
+            "prompt_n": getattr(progress, "prompt_n", None),
+            "cache_n": getattr(progress, "cache_n", None),
+            "prompt_ms": getattr(progress, "prompt_ms", None),
+            "completion_tokens": getattr(progress, "completion_tokens", None),
+            "tokens_per_sec": getattr(progress, "tokens_per_sec", None),
+        }
+    )
+
+
 def loop_reflection_message(tool_name: str, streak: int) -> str:
     if tool_name == "restore_file":
         return (
