@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
+from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Any
 
 import config
+from security.protected_paths import normalize_rel_path
 from security.workspace_guard import resolve_in_workspace
 
 WRITE_FILE_SHRINK_MIN_BYTES = 2048
@@ -58,7 +62,124 @@ def write_file_stream_hint(workspace: Path | None, raw_arguments_json: str) -> s
     )
 
 
-def write_file_truncated_recovery_hint(path: str | None = None) -> str:
+_CONTENT_KEY = re.compile(r'"content"\s*:\s*"')
+_APPEND_KEY = re.compile(r'"append"\s*:\s*(?:true|"true")', re.I)
+_JSON_STRING_BODY = re.compile(r'(?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*')
+
+
+@dataclass(frozen=True)
+class SalvagedWrite:
+    path: str
+    content: str
+    append: bool
+    complete: bool  # content string was closed; only the JSON after it was cut off
+
+
+def salvage_truncated_write(raw_arguments_json: str) -> SalvagedWrite | None:
+    """Recover path and content from write_file JSON cut off by the reply limit.
+
+    Unfinished content is cut back to its last full line so the model can continue cleanly.
+    """
+    raw = raw_arguments_json or ""
+    try:
+        json.loads(raw)
+        return None
+    except json.JSONDecodeError:
+        pass
+    path = peek_write_file_path(raw)
+    key = _CONTENT_KEY.search(raw)
+    if not path or key is None:
+        return None
+    body = _JSON_STRING_BODY.match(raw, key.end())
+    rest = raw[body.end() :]
+    complete = rest.startswith('"')
+    if not complete and len(rest) > 5:
+        return None  # malformed, not merely cut off
+    try:
+        content = json.loads(f'"{body.group(0)}"', strict=False)
+    except json.JSONDecodeError:
+        return None
+    if not complete:
+        content = content[: content.rfind("\n") + 1]
+    if not content.strip():
+        return None
+    outside = raw[: key.start()] + (rest if complete else "")
+    return SalvagedWrite(path, content, bool(_APPEND_KEY.search(outside)), complete)
+
+
+def salvage_truncated_write_call(
+    workspace: Path, message: Any, incomplete_paths: Collection[str] = ()
+) -> tuple[str, SalvagedWrite] | None:
+    """Make a cut-off write_file call valid in place; returns (call id, salvage).
+
+    Never turns a partial reply into an overwrite: an existing file is only appended to.
+    """
+    calls = getattr(message, "tool_calls", None) or []
+    if not calls or calls[-1].function.name != "write_file":
+        return None  # only the last call can be cut off
+    call = calls[-1]
+    got = salvage_truncated_write(call.function.arguments or "")
+    if got is None:
+        return None
+    try:
+        target = resolve_in_workspace(workspace, got.path)
+        existing = (
+            target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
+        )
+    except (OSError, ValueError):
+        return None
+    append = got.append
+    if existing and not append and not got.complete:
+        # Continuing an unfinished file, unless the reply starts the file over.
+        restarted = got.content.lstrip().split("\n", 1)[0] == existing.lstrip().split("\n", 1)[0]
+        if write_path_key(got.path) not in incomplete_paths or restarted:
+            return None
+        append = True
+    args: dict[str, Any] = {"path": got.path}
+    if append:
+        args["append"] = True
+    args["content"] = got.content
+    call.function.arguments = json.dumps(args, ensure_ascii=False)
+    return call.id, replace(got, append=append)
+
+
+def write_path_key(path: str) -> str:
+    return normalize_rel_path(path).lower()
+
+
+def drop_repeated_lines(existing: str, addition: str, max_lines: int = 40) -> str:
+    """Drop leading lines of a continuation that repeat the end of the file."""
+    old = existing.rstrip("\n").split("\n")
+    new = addition.split("\n")
+    for n in range(min(len(old), len(new), max_lines), 0, -1):
+        # A short repeat such as a lone "}" can be intended.
+        if old[-n:] == new[:n] and len("".join(new[:n]).strip()) >= 20:
+            return "\n".join(new[n:])
+    return addition
+
+
+def write_file_continue_hint(path: str, content: str) -> str:
+    tail = "\n".join(content.rstrip("\n").split("\n")[-5:])
+    return (
+        f"Your reply hit the length limit, so {path} is saved but INCOMPLETE. "
+        f"Continue with write_file(path={path!r}, append=true, content=<only what comes next>). "
+        "Do not resend what is already saved. The file now ends with:\n" + tail[-600:]
+    )
+
+
+def write_file_truncated_recovery_hint(
+    path: str | None = None, workspace: Path | None = None
+) -> str:
+    if path and workspace is not None:
+        try:
+            exists = resolve_in_workspace(workspace, path).is_file()
+        except (OSError, ValueError):
+            exists = True
+        if not exists:
+            return (
+                f"{path} does not exist yet: write_file a short first part, then add one "
+                "section per call with write_file append=true."
+            )
     where = f" for {path}" if path else ""
     return (
         "read_file then apply_patch / edit_file / replace_block in small hunks"

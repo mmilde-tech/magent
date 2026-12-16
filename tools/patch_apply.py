@@ -11,7 +11,11 @@ import re
 from dataclasses import dataclass, field
 
 import config
-from core.edit_string_normalize import denormalize_llm_tool_string, patch_lines_equivalent
+from core.edit_string_normalize import (
+    denormalize_llm_tool_string,
+    loose_match_key,
+    patch_lines_equivalent,
+)
 
 @dataclass
 class _Hunk:
@@ -35,13 +39,13 @@ def _normalize_line_for_match(line: str) -> str:
 
 
 def _line_equal(a: str, b: str, *, allow_css_shorthand: bool = True) -> bool:
-    na = _normalize_line_for_match(denormalize_llm_tool_string(a))
-    nb = _normalize_line_for_match(b)
-    if na == nb:
+    if _normalize_line_for_match(a) == _normalize_line_for_match(b):
         return True
-    return patch_lines_equivalent(
-        denormalize_llm_tool_string(a), b, allow_css_shorthand=allow_css_shorthand
-    )
+    if _normalize_line_for_match(loose_match_key(a)) == _normalize_line_for_match(
+        loose_match_key(b)
+    ):
+        return True
+    return patch_lines_equivalent(a, b, allow_css_shorthand=allow_css_shorthand)
 
 
 def _strict_line_equal(a: str, b: str) -> bool:
@@ -52,8 +56,13 @@ def _hunk_context_line_count(hunk: _Hunk) -> int:
     return sum(1 for raw in hunk.lines if raw.startswith(" ") and len(raw) > 1 and raw[1:].strip())
 
 
-def _normalize_patch(patch: str) -> str:
-    patch = denormalize_llm_tool_string(patch)
+def _normalize_patch(patch: str, disk_text: str = "") -> str:
+    disk_lines = {ln.strip() for ln in disk_text.splitlines() if "\\" in ln}
+    quoted_as_on_disk = any(
+        ln[:1] in (" ", "-") and ln[1:].strip() in disk_lines for ln in patch.splitlines()
+    )
+    if not quoted_as_on_disk:
+        patch = denormalize_llm_tool_string(patch)
     lines = patch.replace("\r\n", "\n").strip().split("\n")
     out: list[str] = []
     for ln in lines:
@@ -120,6 +129,30 @@ def _hunk_old_new_slices(hunk: _Hunk) -> tuple[list[str], list[str]]:
         elif prefix == "+":
             new_slice.append(text)
     return old_slice, new_slice
+
+
+def _new_slice_with_disk_context(hunk: _Hunk, segment: list[str]) -> list[str]:
+    """New lines for a matched hunk; context lines are copied from the file, not the patch.
+
+    Matching is loose (escapes, tabs), so the patch's own context text may differ slightly.
+    """
+    out: list[str] = []
+    pos = 0
+    for raw in hunk.lines:
+        if not raw:
+            continue
+        prefix, text = raw[0], raw[1:]
+        if prefix == "+":
+            out.append(text)
+            continue
+        if prefix not in (" ", "-"):
+            continue
+        at = next((i for i in range(pos, len(segment)) if _line_equal(segment[i], text)), None)
+        if at is not None:
+            pos = at + 1
+        if prefix == " ":
+            out.append(text if at is None else segment[at])
+    return out
 
 
 def _consume_old_slice(
@@ -495,7 +528,7 @@ def _apply_hunks(
     offset = 0
     hunk_matches: list[dict] = []
     for hunk in hunks:
-        old_slice, new_slice = _hunk_old_new_slices(hunk)
+        old_slice, _ = _hunk_old_new_slices(hunk)
         hint = hunk.old_start + offset
         found = _find_hunk_start(
             out, old_slice, hint, hunk=hunk, read_window=read_window
@@ -531,6 +564,7 @@ def _apply_hunks(
                 "mode": match.mode,
             }
         )
+        new_slice = _new_slice_with_disk_context(hunk, out[start : start + consumed])
         del out[start : start + consumed]
         delta = len(new_slice) - consumed
         for j, inserted in enumerate(new_slice):
@@ -562,7 +596,7 @@ def apply_unified_patch_to_text(
     Flexible blank lines and wrong @@ lines; refuses ambiguous multi-match hunks unless
     read_window (prior read_file slice, same turn) overlaps exactly one match.
     """
-    patch = _normalize_patch(patch).strip()
+    patch = _normalize_patch(patch, original).strip()
     if not patch:
         return PatchApplyOutcome(error="empty patch")
     hunks = _parse_hunks(patch)

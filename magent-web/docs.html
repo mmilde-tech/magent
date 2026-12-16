@@ -24,6 +24,7 @@
         </a>
         <ul class="nav-links">
           <li><a href="index.html#capabilities">Capabilities</a></li>
+          <li><a href="index.html#desktop">Desktop</a></li>
           <li><a class="keep" href="docs.html">Docs</a></li>
           <li><a class="ghost keep" href="https://github.com/mmilde-tech/magent" rel="noopener">GitHub</a></li>
           <li><a class="btn btn-solid" href="index.html#start">Get started</a></li>
@@ -49,38 +50,86 @@
         </p>
       </section>
 
-      <section class="doc-block">
+      <section class="doc-block" id="install">
         <h2>Install — mAgent Kit (Windows)</h2>
-        <p>One portable folder. No <code>setx</code>. Models live beside the repo, not inside git.</p>
-        <ol>
-          <li>Clone <a href="https://github.com/mmilde-tech/magent">github.com/mmilde-tech/magent</a> into a path without spaces, e.g. <code>C:\tools\magent-kit\magent</code>.</li>
-          <li>From that folder: <code>.\kit\setup-kit.ps1</code> then <code>.\kit\bootstrap-llama.ps1</code>.</li>
-          <li>Drop a Qwen Coder GGUF into <code>models\coder\</code>. Optional: Qwen2.5-VL + <code>mmproj</code> into <code>models\vision\</code>.</li>
-          <li>Once from <code>magent\</code>: <code>.\install-cli.bat</code> — then from any project folder, only <code>magent</code>.</li>
-        </ol>
-        <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="git clone https://github.com/mmilde-tech/magent.git&#10;cd magent&#10;.\kit\setup-kit.ps1&#10;.\kit\bootstrap-llama.ps1">copy</button>git clone https://github.com/mmilde-tech/magent.git
-cd magent
-.\kit\setup-kit.ps1
+        <p>Pick one folder on disk — <strong>KIT_ROOT</strong> — with <strong>no spaces</strong> in the path (for example <code>D:\magent-kit</code>). The kit holds mAgent, llama-server, and your model files. No <code>setx</code>.</p>
+
+        <div class="setup-map" aria-label="Install overview">
+          <div class="setup-map-col">
+            <p class="setup-map-label">You provide</p>
+            <ul class="setup-map-list">
+              <li>Python 3.11+</li>
+              <li>GGUF model files</li>
+              <li>A project to work on</li>
+            </ul>
+          </div>
+          <div class="setup-map-arrow" aria-hidden="true">→</div>
+          <div class="setup-map-col setup-map-col--highlight">
+            <p class="setup-map-label">Kit scripts</p>
+            <ul class="setup-map-list">
+              <li><code>setup-kit.ps1</code></li>
+              <li><code>bootstrap-llama.ps1</code></li>
+              <li><code>install-cli.bat</code></li>
+            </ul>
+          </div>
+          <div class="setup-map-arrow" aria-hidden="true">→</div>
+          <div class="setup-map-col">
+            <p class="setup-map-label">Daily</p>
+            <ul class="setup-map-list">
+              <li><code>cd</code> your project</li>
+              <li><code>magent</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="note">Full walkthrough with folder diagram and numbered steps: <a href="https://github.com/mmilde-tech/magent/blob/main/SETUP_GUIDE.html#install">SETUP_GUIDE.html → Install</a>.</p>
+
+        <ol class="setup-flow setup-flow--compact">
+          <li class="setup-flow-step">
+            <span class="setup-flow-num" aria-hidden="true">1</span>
+            <div class="setup-flow-body">
+              <h3 class="setup-flow-title">Clone into the kit</h3>
+              <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="mkdir D:\magent-kit&#10;git clone https://github.com/mmilde-tech/magent.git D:\magent-kit\magent&#10;cd D:\magent-kit\magent">copy</button>mkdir D:\magent-kit
+git clone https://github.com/mmilde-tech/magent.git D:\magent-kit\magent
+cd D:\magent-kit\magent</pre>
+            </div>
+          </li>
+          <li class="setup-flow-step">
+            <span class="setup-flow-num" aria-hidden="true">2</span>
+            <div class="setup-flow-body">
+              <h3 class="setup-flow-title">One-time scripts</h3>
+              <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy=".\kit\setup-kit.ps1&#10;.\kit\bootstrap-llama.ps1">copy</button>.\kit\setup-kit.ps1
 .\kit\bootstrap-llama.ps1</pre>
-        <p class="note">llama-server is the default. Qwen Coder tool calls match mAgent. LM Studio on <code>:1234</code> is a fallback if llama env vars are unset.</p>
+            </div>
+          </li>
+          <li class="setup-flow-step">
+            <span class="setup-flow-num" aria-hidden="true">3</span>
+            <div class="setup-flow-body">
+              <h3 class="setup-flow-title">CLI + models + launch</h3>
+              <p><code>.\install-cli.bat</code> once, then copy a coder <code>.gguf</code> into <code>KIT_ROOT\models\coder\</code> (see <a href="https://github.com/mmilde-tech/magent/blob/main/SETUP_GUIDE.html#install">SETUP_GUIDE model tiers</a> — Qwen2.5-7B, Qwen3-30B, or Qwen4-35B; other GGUFs OK). Open a new terminal in <strong>your project</strong> and run <code>magent</code>.</p>
+            </div>
+          </li>
+        </ol>
+        <p class="note">llama-server is the default. LM Studio on <code>:1234</code> is only a fallback when llama env vars are unset.</p>
       </section>
 
       <section class="doc-block">
         <h2>Daily command</h2>
-        <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd C:\projects\my-site&#10;magent">copy</button>cd C:\projects\my-site
+        <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd D:\projects\my-app&#10;magent">copy</button>cd D:\projects\my-app
 magent</pre>
-        <p>Stay in the project directory — that path is the workspace. Optional: <code>magent -w "C:\path\to\project"</code> from elsewhere. <code>--classic</code> for the inline UI. <code>--resume ID</code> to restore a session.</p>
+        <p>Stay in the project directory — that path is the workspace. Optional: <code>magent -w "D:\path\to\project"</code> from elsewhere. <code>--classic</code> for the inline UI. <code>--resume ID</code> to restore a session.</p>
         <table class="commands">
           <thead>
             <tr><th>You run</th><th>Workspace (files the agent edits)</th></tr>
           </thead>
           <tbody>
-            <tr><td><code>cd C:\projects\my-site</code> → <code>magent</code></td><td><code>C:\projects\my-site</code></td></tr>
-            <tr><td><code>cd E:\work\magent</code> → <code>magent</code></td><td>The mAgent install (usually wrong for app work)</td></tr>
-            <tr><td><code>magent -w E:\work\my-site</code></td><td>Path you pass</td></tr>
+            <tr><td><code>cd D:\projects\my-app</code> → <code>magent</code></td><td><code>D:\projects\my-app</code></td></tr>
+            <tr><td><code>cd</code> into the mAgent clone → <code>magent</code></td><td>The install folder (usually wrong for app work)</td></tr>
+            <tr><td><code>magent -w D:\projects\my-app</code></td><td>Path you pass</td></tr>
           </tbody>
         </table>
         <p class="note">Confirm with <code>/workspace</code> or <code>/status</code>. Chat sessions and file-edit backups live under <code>magent/.local-agent/</code> (override with <code>MAGENT_STATE_DIR</code>). Project memory scans stay under <code>&lt;workspace&gt;/.local-agent/</code>.</p>
+        <p class="note">Name a folder or file outside the workspace and mAgent asks before reading it. Allow covers that folder and everything in it, or just that file, until you quit. It cannot change files there; use <code>/workspace path</code> to switch project.</p>
       </section>
 
       <section class="doc-block">
@@ -97,6 +146,7 @@ magent</pre>
             <tr><td>/doctor · /server · /serverlog</td><td>Coder :8080 online/offline; model trust summary; restart without quit; tail llama logs (<code>vision</code> for :8081).</td></tr>
             <tr><td>/model · /model sync · /model audit</td><td>Switch coder alias; <code>audit</code> = GGUF trust check (<code>quick</code> skips SHA256).</td></tr>
             <tr><td>/attach · F2 · Ctrl+Shift+V</td><td>Screenshot. Quoted <code>"C:\…\shot.png"</code> in the task also works.</td></tr>
+            <tr><td>/mcp</td><td>MCP servers: list, add, sign in, approve, switch off. <code>/mcp help</code> shows all forms.</td></tr>
             <tr><td>/smoke</td><td>Playwright smoke — load, JS errors, DOM, contrast (gradient NOTE vs FAIL).</td></tr>
             <tr><td>/undo · /rollback path</td><td>Revert the last turn’s writes, or one file from backup.</td></tr>
             <tr><td>/settings · /verbose</td><td>Toggle gates and smoke; log streaming detail (<code>stream_verbose</code>, on by default). Saved in <code>magent/.local-agent/ui_settings.json</code>.</td></tr>
@@ -116,7 +166,8 @@ magent</pre>
         <p>
           The agent loop does not use a cloud API: coder (and optional VLM) on <code>127.0.0.1</code>.
           Run <code>/model audit</code> after downloading a GGUF (metadata, chat template, optional SHA256).
-          Tools refuse to read <code>.env</code>. In FULL permission, shell commands prompt Allow/Deny;
+          Tools refuse to read <code>.env</code>, and reading outside the workspace needs your approval.
+          A remote MCP server you add receives what its tools are called with. In FULL permission, shell commands prompt Allow/Deny;
           an <strong>exfil guard</strong> blocks or warns on curl/wget combined with secrets — deny unless you wrote the command.
           See <code>SHELL_SAFETY.md</code> and <code>TRUST_AND_VERIFICATION.md</code> in the repo.
         </p>
@@ -127,27 +178,38 @@ magent</pre>
         <p>
           Fix turns use a simpler <strong>EDIT</strong> vs <strong>EXPLORE</strong> harness
           (<code>MAGENT_HARNESS_SIMPLE_MODES=1</code>): one edit step budget
-          (<code>MAGENT_MAX_HARNESS_EDIT_ITERATIONS</code>, default 28), read/explore uses the read budget.
+          (<code>MAGENT_MAX_HARNESS_EDIT_ITERATIONS</code>, default 26), read/explore uses the read budget.
           The system prompt is compact by default (<code>MAGENT_COMPACT_SYSTEM_PROMPT=1</code>); load skills for web specifics.
         </p>
         <ul>
           <li><code>repo_map</code> — ranked files/symbols (auto on fix turns; <code>MAGENT_REPO_MAP_AUTO</code>).</li>
           <li><code>report_issues</code> — structured fix plan (one issue at a time).</li>
           <li><code>read_block</code> / <code>replace_block</code> — symbol-scoped reads and rewrites.</li>
+          <li>Long files — one reply can hold up to 16384 tokens (<code>MAGENT_LLM_MAX_TOKENS</code>). A new file cut off there keeps its finished lines and the model continues; an existing file is left as it was.</li>
           <li>Transactional edits — syntax regression can revert the file; gate <strong>baseline</strong> ignores pre-existing smoke/syntax noise.</li>
           <li>Optional <code>MAGENT_GIT_AUTO_SNAPSHOT=1</code> — commit touched files after a successful turn.</li>
         </ul>
         <p class="note">Maintainer roadmap: <code>docs/ROADMAP.md</code> and <code>docs/NEXT_IMPROVEMENT_PLAN.md</code> in the repo.</p>
       </section>
 
-      <section class="doc-block">
-        <h2>Optional MCP</h2>
+      <section class="doc-block" id="mcp">
+        <h2>Connect other apps (MCP)</h2>
         <p>
-          Off by default. Set <code>MAGENT_MCP=1</code> and add <code>.local-agent/mcp.json</code> (stdio servers, standard <code>mcpServers</code> JSON).
-          Tools appear as <code>mcp__server__tool</code>; use <code>mcp_status</code> in ACT mode.
-          Confirm dialogs unless listed in server <code>autoApprove</code>. Not available in ASK.
-          Full detail: <code>docs/MCP.md</code>.
+          MCP servers give the agent tools from other apps: issue trackers, databases, design tools.
+          Nothing runs until you add one. In Desktop: Settings → <strong>MCP</strong> → <strong>Add server</strong>, or paste the JSON you use in Cursor or Claude Code. In the terminal:
         </p>
+        <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="/mcp add linear https://mcp.linear.app/mcp&#10;/mcp login linear">copy</button>/mcp add linear https://mcp.linear.app/mcp
+/mcp login linear</pre>
+        <p>A server that runs on your own computer:</p>
+        <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="/mcp add memory -- npx -y @modelcontextprotocol/server-memory">copy</button>/mcp add memory -- npx -y @modelcontextprotocol/server-memory</pre>
+        <ul>
+          <li>Every tool call asks first. <code>/mcp approve name tool</code> lets one tool run without asking.</li>
+          <li>Servers that come with a project stay off until you approve them, and ask again if their definition changes.</li>
+          <li>ASK mode and read-only permission offer only tools the server marks as read-only.</li>
+          <li>The model gets at most 32 tools. Switch off the ones you do not need: <code>/mcp disable name tool</code>.</li>
+          <li>Add <code>--project</code> to keep a server in this workspace only (<code>.local-agent/mcp.json</code>).</li>
+        </ul>
+        <p class="note">All commands, config fields, and limits: <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MCP.md">docs/MCP.md</a>.</p>
       </section>
 
       <section class="doc-block">
@@ -204,6 +266,10 @@ magent</pre>
             <tr><td>Connection error / stream dies</td><td><code>/doctor</code> → if offline, <code>/server</code> → wait for online → resend.</td></tr>
             <tr><td>Red <code>run_terminal</code> after Allow</td><td>Command ran but failed (PowerShell syntax, missing tools). See SHELL_SAFETY in the repo.</td></tr>
             <tr><td><strong>EXFIL RISK</strong> shell dialog</td><td>Network + secrets pattern — Deny unless intentional. Exfil guard (<code>MAGENT_SHELL_EXFIL_GUARD</code>).</td></tr>
+            <tr><td>“Reply hit the length limit”</td><td>Finished lines of a new file are kept and the model continues. If it happens often, ask for smaller files or raise <code>MAGENT_LLM_MAX_TOKENS</code>.</td></tr>
+            <tr><td>“Path is outside workspace”</td><td>Reading needs your Allow. To change files there, switch with <code>/workspace path</code>.</td></tr>
+            <tr><td>MCP server needs approval or sign-in</td><td><code>/mcp enable name</code> after reviewing it · <code>/mcp login name</code>.</td></tr>
+            <tr><td>Page is blank when opened by double-click</td><td>Browsers block local ES modules there. Ask mAgent to make the page work by double-click.</td></tr>
             <tr><td>Smoke passes, UI still wrong</td><td>Add <code>runtime-verify.yaml</code> or use <code>verify_runtime</code> — RUNTIME_VERIFY.md.</td></tr>
           </tbody>
         </table>

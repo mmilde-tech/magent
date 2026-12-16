@@ -4,7 +4,7 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import config
-from core import llama_server
+from core import coder_model_catalog, llama_server
 
 
 class LlamaPortParseTests(unittest.TestCase):
@@ -30,6 +30,8 @@ class LlamaServerStartTests(unittest.TestCase):
             patch.object(config, "LM_STUDIO_HOST", "http://127.0.0.1:8080"),
             patch.object(config, "VISION_LLAMA_ENABLED", False),
             patch.object(config, "AGENT_STATE_DIR", root),
+            patch.object(coder_model_catalog, "ACTIVE_FILE", root / "active_coder_model.json"),
+            patch.object(llama_server, "_runtime_coder_model", ""),
             patch.object(llama_server, "LOG_PATH", root / "llama-server.log"),
             patch.object(llama_server, "_kill_with_parent"),
             patch.object(llama_server.atexit, "register"),

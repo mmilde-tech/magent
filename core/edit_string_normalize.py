@@ -17,7 +17,29 @@ _CSS_SINGLE_VALUE_SHORTHAND: tuple[tuple[str, str], ...] = (
 
 
 def denormalize_llm_tool_string(text: str) -> str:
-    """Undo extra JSON escaping in patch/edit strings before matching disk text."""
+    """Undo extra JSON escaping, only where the text itself shows it.
+
+    Escaped quotes are normal in code ("say \"hi\""). They are a mistake when the text has no
+    bare quote of that kind at all (class=\"card\").
+    """
+    if not text or "\\" not in text:
+        return text
+    for quote in ('"', "'"):
+        runs = re.findall(r"(\\*)" + quote, text)
+        if runs and all(len(run) % 2 for run in runs):
+            text = re.sub(
+                r"(\\+)" + quote, lambda m: "\\" * (len(m.group(1)) // 2) + quote, text
+            )
+    return text
+
+
+def unescape_one_level(text: str) -> str:
+    """Remove one level of escaping. Only for text known to be over-escaped."""
+    return re.sub(r"""\\(["'\\])""", r"\1", text)
+
+
+def loose_match_key(text: str) -> str:
+    """Escaping-insensitive form for comparing with disk text. Never write this to a file."""
     if not text or "\\" not in text:
         return text
     out = text
@@ -77,13 +99,19 @@ def resolve_edit_quotes_for_match(
     new_string: str,
 ) -> tuple[str, str, str, bool]:
     """Pick old/new normalized quotes: exact disk text first, then read_file line prefixes."""
-    raw_old = _normalize_edit_lines(denormalize_llm_tool_string(old_string))
-    raw_new = _normalize_edit_lines(denormalize_llm_tool_string(new_string))
+    raw_old = _normalize_edit_lines(old_string)
+    raw_new = _normalize_edit_lines(new_string)
     if raw_old in text_n:
+        # Quotes that match the file as sent show the model is not over-escaping.
+        if '"' not in raw_old and "'" not in raw_old:
+            raw_new = denormalize_llm_tool_string(raw_new)
         return raw_old, raw_new, "exact", False
+    for unescape in (unescape_one_level, loose_match_key):
+        if unescape(raw_old) in text_n:
+            return unescape(raw_old), unescape_one_level(raw_new), "exact", False
 
-    plain_old = denormalize_llm_tool_string(old_string)
-    plain_new = denormalize_llm_tool_string(new_string)
+    plain_old = raw_old = denormalize_llm_tool_string(raw_old)
+    plain_new = raw_new = denormalize_llm_tool_string(raw_new)
     stripped_old, did_o = strip_copied_read_file_line_numbers(plain_old)
     stripped_new, did_n = strip_copied_read_file_line_numbers(plain_new)
     if did_o:
@@ -106,9 +134,8 @@ def patch_lines_equivalent(
     allow_css_shorthand: bool = True,
 ) -> bool:
     """True if patch context line matches file line (escapes + optional CSS shorthand)."""
-    a = denormalize_llm_tool_string(expected)
-    b = actual.replace("\t", "    ").rstrip()
-    a = a.replace("\t", "    ").rstrip()
+    a = loose_match_key(expected).replace("\t", "    ").rstrip()
+    b = loose_match_key(actual).replace("\t", "    ").rstrip()
     if a == b:
         return True
     if not allow_css_shorthand:

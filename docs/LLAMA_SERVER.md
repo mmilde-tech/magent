@@ -160,6 +160,12 @@ Open a new window after changing it.
 
 mAgent sizes how much conversation + tool output it keeps from the server’s **n_ctx** (read from llama-server `/props`). With **24k** `n_ctx`, expect about **~19k tokens** of chat budget automatically (no env var needed). Override with `MAGENT_PROMPT_BUDGET_TOKENS` only if you want a fixed cap.
 
+### Longest reply
+
+One model reply may use up to a quarter of the context, at least 8192 and at most **16384** tokens. Below about 40k context it is an eighth. `MAGENT_LLM_MAX_TOKENS` changes the upper limit; raising it only helps when the context is large enough.
+
+When a reply hits the limit while writing a **new** file, the finished lines are saved and the model continues the file. An existing file is left as it was.
+
 ### Power profile (long edits, Qwen Coder on 32 GB RAM)
 
 Turn on larger defaults (50 tool steps per turn, **32k** server context, wider tool output before trim):

@@ -4,6 +4,7 @@
 # See LICENSE.
 
 import unittest
+from unittest.mock import patch
 
 from core.context_meter import context_memory_meter_markup, snapshot_context_memory
 from core.turn_guidance import CONTEXT_COMPACT_MARKER
@@ -17,7 +18,8 @@ class ContextMeterTests(unittest.TestCase):
 
     def test_large_history_high_band(self) -> None:
         big = [{"role": "user", "content": "x" * 105_000}]
-        snap = snapshot_context_memory(big, model_id=None)
+        with patch("core.llm_limits.CONTEXT_LIMIT_CHARS", 120_000):
+            snap = snapshot_context_memory(big, model_id=None)
         self.assertGreaterEqual(snap.ratio, 0.85)
         self.assertIn(snap.band, ("high", "full"))
 

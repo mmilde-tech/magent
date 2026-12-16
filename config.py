@@ -323,7 +323,10 @@ LLM_TIMEOUT_SEC = int(os.environ.get("MAGENT_LLM_TIMEOUT_SEC", "900"))
 TOOL_READ_FILE_MAX_CHARS = int(os.environ.get("MAGENT_READ_FILE_MAX_CHARS", "12000"))
 # Keep newest N backup timestamp folders per workspace; older dirs are pruned on write.
 BACKUP_RETENTION_DIRS = int(os.environ.get("MAGENT_BACKUP_RETENTION", "120"))
-LLM_MAX_TOKENS = int(os.environ.get("MAGENT_LLM_MAX_TOKENS", "8192"))
+# Reply cap when the loaded context is large (core/llm_limits.py scales it to a quarter of context).
+LLM_MAX_TOKENS = int(os.environ.get("MAGENT_LLM_MAX_TOKENS", "16384"))
+# Reply cap when the server does not report its context size.
+LLM_MAX_TOKENS_UNKNOWN_CTX = int(os.environ.get("MAGENT_LLM_MAX_TOKENS", "8192"))
 LLM_TEMPERATURE = float(os.environ.get("MAGENT_LLM_TEMPERATURE", "0.3"))
 LLM_TOP_P: float | None = (
     float(os.environ["MAGENT_LLM_TOP_P"]) if os.environ.get("MAGENT_LLM_TOP_P") else None

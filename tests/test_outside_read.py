@@ -51,6 +51,35 @@ class OutsideReadTests(unittest.TestCase):
         self.assertFalse(self._needs("list_directory")[0])
         self.assertFalse(self._needs("read_file", path="../nope.js")[0])
 
+    def test_mcp_token_file_is_never_opened(self) -> None:
+        for folder in (self.ws, self.parent):
+            state = folder / ".local-agent"
+            state.mkdir()
+            (state / "mcp_auth.json").write_text('{"widget": "sign-in-value"}', encoding="utf-8")
+        self.ctx.read_grants.add(self.parent)
+        for base in (".local-agent", "../.local-agent"):
+            path = f"{base}/mcp_auth.json"
+            for name, args in (
+                ("read_file", {"path": path}),
+                ("read_file", {"path": f"{base}/MCP_AUTH.json"}),
+                ("read_file", {"path": f"{path}::$DATA"}),
+                ("read_block", {"path": path, "selector": "widget"}),
+                ("search_in_files", {"path": base, "query": "widget"}),
+                ("search_in_files", {"path": path, "query": "widget"}),
+                ("find_references", {"path": base, "symbol": "widget"}),
+                ("copy_file", {"source_path": path, "destination_path": "copy.txt"}),
+                ("rename_file", {"old_path": path, "new_path": "copy.txt"}),
+                ("move_file", {"source_path": path, "destination_path": "copy.txt"}),
+            ):
+                with self.subTest(name, **args):
+                    self.assertNotIn("sign-in-value", json.dumps(self._run(name, **args)))
+                    self.assertFalse((self.ws / "copy.txt").exists())
+        out = self._run("read_file", path="../.local-agent/mcp_auth.json")
+        self.assertFalse(out["success"])
+        self.assertIn("sign-in tokens", out["error"])
+        self.ctx.read_grants.clear()
+        self.assertFalse(self._needs("read_file", path="../.local-agent/mcp_auth.json")[0])
+
     def test_blocked_without_grant(self) -> None:
         for name, args in (
             ("list_directory", {"path": ".."}),

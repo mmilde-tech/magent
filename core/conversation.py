@@ -135,6 +135,7 @@ COMPACT_CORE_RULES = """Rules:
 - On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
 - validate_syntax on touched files before claiming done; edit only inside the workspace.
 - When the user points to another folder (parent, sibling, absolute path), read it with the read/list/search tools (e.g. path ".."); mAgent asks the user for permission.
+- New long file (over ~250 lines): write_file a first part, then one section per call with append=true — a single huge write can be cut off.
 - Smallest change that satisfies the user; use correct file extensions for each language.
 - run_tests / run_check reproduce fixes; run_terminal needs FULL permission; git_commit only when asked.
 - Follow the user's current message — project memory and old tool output may be stale.

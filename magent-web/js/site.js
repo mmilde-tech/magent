@@ -140,7 +140,7 @@
         cwd: "~/projects/site",
         cmd: "Tighten the hero. No full rewrite.",
         steps: [
-          { ms: 420, line: "<span class=\"dim\">Harness EDIT — step budget 28</span>" },
+          { ms: 420, line: "<span class=\"dim\">Harness EDIT — step budget 26</span>" },
           { ms: 480, line: "repo_map      (task)          6 files ranked" },
           { ms: 500, line: "read_block    index.html      .stage", gate: { work: ["Work-claim", "read seen"] } },
           { ms: 620, line: "apply_patch   index.html      <span class=\"ok\">@@ fuzzy  +6  −4</span>", gate: { file: ["index.html", "patched"] } },

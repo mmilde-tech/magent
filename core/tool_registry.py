@@ -47,6 +47,9 @@ class ToolContext:
     should_cancel: Callable[[], bool] | None = None
     # Outside paths the user approved for reading (shared with AgentSession).
     read_grants: set[Path] = field(default_factory=set)
+    # Files whose last write was cut off by the reply limit, and whether this call is one.
+    incomplete_paths: set[str] = field(default_factory=set)
+    write_cut_off: bool = False
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -226,7 +229,8 @@ def _build_tool_schemas() -> list[dict]:
             "function": {
                 "name": "write_file",
                 "description": (
-                    "Create a new file or overwrite a small file (backs up existing first). "
+                    "Create a file or overwrite a small one. Long file: write a first part, "
+                    "then add each section with append=true. Existing files are backed up. "
                     "Path must include the extension (e.g. index.html). "
                     "Do not use for large existing files (>8KB) — use apply_patch, edit_file, "
                     "or replace_block instead (whole-file JSON often truncates on local models). "
@@ -236,6 +240,11 @@ def _build_tool_schemas() -> list[dict]:
                     "type": "object",
                     "properties": {
                         "path": {"type": "string"},
+                        "append": {
+                            "type": "boolean",
+                            "default": False,
+                            "description": "Add content to the end of the file instead of replacing it",
+                        },
                         "content": {"type": "string"},
                     },
                     "required": ["path", "content"],
@@ -1257,9 +1266,30 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "write_file":
+            from tools.write_file_guard import write_path_key
+
+            append = bool(args.get("append"))
+            path_key = write_path_key(str(args["path"]))
             result = _record_budget_on_ok(
-                fs_tools.tool_write_file(ws, args["path"], args["content"], perm, backups)
+                fs_tools.tool_write_file(
+                    ws,
+                    args["path"],
+                    args["content"],
+                    perm,
+                    backups,
+                    append=append,
+                    continuing=path_key in ctx.incomplete_paths,
+                )
             )
+            if result.get("success"):
+                if ctx.write_cut_off:
+                    # Half a file never parses; check it once the rest has been written.
+                    ctx.incomplete_paths.add(path_key)
+                    return result
+                ctx.incomplete_paths.discard(path_key)
+            if append:
+                # Report syntax, but do not revert: a section may only parse with the next one.
+                return _attach_syntax_check(ws, result, args["path"], backups=backups)
             return _finish_write_tool_result(
                 ws,
                 args.get("path", ""),

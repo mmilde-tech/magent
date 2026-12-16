@@ -84,6 +84,8 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Model control** — `/model`, `/model sync` (llama alias or LM Studio load)
 - **Package install prompts** — explicit Allow/Deny before `pip` / `npm` / etc.
 - **MCP servers** — connect other apps (local or remote, browser sign-in) with `/mcp` or Desktop Settings → MCP; see [docs/MCP.md](docs/MCP.md)
+- **Reading outside the project** — point mAgent at another folder or file and it asks first; approval covers that folder tree (or that one file) until you quit. Changes stay inside the workspace — [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md#reading-outside-the-workspace)
+- **Long files survive the reply limit** — a new file cut off mid-write keeps its finished lines and the model continues from there; an existing file is never replaced by a partial reply
 - **Workspace profile** — `.local-agent/magent.profile.yaml` for MCP, repo_map, gates (env `MAGENT_*` wins)
 - **Harness Phase 3** — default **EDIT / EXPLORE** step budgets (`MAGENT_HARNESS_SIMPLE_MODES`); compact system prompt (`MAGENT_COMPACT_SYSTEM_PROMPT`); legacy per-mode caps when `MAGENT_HARNESS_SIMPLE_MODES=0`
 - **Project memory** — scans manifests/README into `<workspace>/.local-agent/project_memory/`
@@ -100,10 +102,10 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
 - **Context trim** — shrinks old tool output; **auto LLM compaction** when near limit (summarize old turns, keep recent steps); `/clear` for a hard reset; `MAGENT_LLM_CONTEXT_COMPACT=0` to disable
 - **Backups log** — file backups + `backups/…/changes.jsonl` so `/history` works after restart; **`/undo`** reverts the last turn
-- **Privacy** — coder/VLM default to **127.0.0.1**; no outbound prompt upload for normal use
+- **Privacy** — coder/VLM default to **127.0.0.1**; no outbound prompt upload for normal use. Remote MCP servers are the exception you add yourself: they receive what their tools are called with
 - **Model trust** — GGUF metadata + chat-template heuristics + optional SHA256 catalog; **`/model audit`**, **`/doctor`** — [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) (Model trust)
 - **FULL shell** — confirm each new command (allow once → skip repeats this session); **exfil guard** blocks/warns on curl+wget+secrets patterns; Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](docs/SHELL_SAFETY.md)
-- **Protected paths** — agent tools refuse to read/write `.env`, `.git`, and related paths without explicit intent
+- **Protected paths** — the file tools refuse to read `.env` files, inside or outside the workspace, and refuse to change `.env`, `.git`, or the project's MCP and verify files
 - **Mid-session llama recovery** — **`/server`** / **`/server restart`** when coder **:8080** dies; one automatic recover on connection errors; **`/new`** clears chat only — see [docs/LLAMA_SERVER.md](docs/LLAMA_SERVER.md)
 - **Runtime data** — mAgent install state under **`magent/.local-agent/`** (sessions, backups, logs, llama logs); workspace still uses **`<project>/.local-agent/`** for project memory — `scripts/clean_dev_state.ps1` for legacy clutter at repo root
 
@@ -157,7 +159,7 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
-**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`, `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default `120`, `0` off — caps line churn per file per turn). **Context:** `MAGENT_TOOL_SCHEMA_COMPACT` (default on), `MAGENT_TOOL_SCHEMA_MAX_DESC` (~120), `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (doctor-style budget ~2000 est. tokens); estimate: `python scripts/prompt_token_estimate.py`.
+**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_LLM_MAX_TOKENS` (longest single reply, default `16384`), `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **MCP:** `MAGENT_MCP`, `MAGENT_MCP_CONFIRM`, `MAGENT_MCP_MAX_TOOLS` ([docs/MCP.md](docs/MCP.md)). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`, `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default `120`, `0` off — caps line churn per file per turn). **Context:** `MAGENT_TOOL_SCHEMA_COMPACT` (default on), `MAGENT_TOOL_SCHEMA_MAX_DESC` (~120), `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (doctor-style budget ~2000 est. tokens); estimate: `python scripts/prompt_token_estimate.py`.
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 
@@ -206,7 +208,8 @@ docs/RELIABLE_STATIC_WEB.md     # Static HTML/CSS/JS on small GPU
 docs/RUNTIME_VERIFY.md          # Behavioral Playwright checks (preview/DOM)
 docs/PLAYWRIGHT_VERIFY.md       # Built-in web smoke + contrast policy
 docs/LLAMA_SERVER.md            # Primary setup: llama + optional dual VLM
-docs/SHELL_SAFETY.md            # FULL shell, Allow vs exit code, Windows PowerShell
+docs/SHELL_SAFETY.md            # FULL shell, Allow vs exit code, reads outside the workspace
+docs/MCP.md                     # MCP servers: add, sign in, approve, config files
 docs/MAGENT_KIT.md              # Portable kit layout + bootstrap scripts
 kit/                            # setup-kit.ps1, bootstrap-llama.ps1, Launch-Magent.cmd
 ```

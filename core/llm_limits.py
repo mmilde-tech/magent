@@ -11,6 +11,7 @@ from config import (
     CONTEXT_RESERVE_TOKENS,
     LLAMA_SERVER_ENABLED,
     LLM_MAX_TOKENS,
+    LLM_MAX_TOKENS_UNKNOWN_CTX,
     PROMPT_BUDGET_TOKENS,
 )
 
@@ -39,9 +40,9 @@ def effective_llm_max_tokens(model_id: str | None) -> int:
     """Cap completion tokens — agent steps rarely need a huge max_tokens."""
     ctx = loaded_context_tokens(model_id)
     if not ctx:
-        return LLM_MAX_TOKENS
+        return LLM_MAX_TOKENS_UNKNOWN_CTX
     if ctx >= 40960:
-        cap = min(LLM_MAX_TOKENS, max(8192, ctx // 6))
+        cap = min(LLM_MAX_TOKENS, max(8192, ctx // 4))
     else:
         cap = min(LLM_MAX_TOKENS, max(512, ctx // 8))
     return cap

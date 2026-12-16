@@ -68,7 +68,7 @@ See **[NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md)** (maintainer phases 
 |------|--------|
 | **1a** | `repo_map` tool + auto-inject; fix-plan turn suffix; optional `MAGENT_GIT_AUTO_SNAPSHOT` |
 | **1b** | Live edit-repair baselines (`--live --write-baseline`) |
-| **2** | MCP stdio client + profile YAML — [MCP.md](MCP.md) |
+| **2** | MCP servers (local + remote, browser sign-in, Desktop panel) + profile YAML — shipped, [MCP.md](MCP.md) |
 | **3** | Harness EDIT/EXPLORE + compact prompt — shipped (`MAGENT_HARNESS_SIMPLE_MODES`) |
 | **3b** | Live edit-repair baseline after Phase 3 |
 

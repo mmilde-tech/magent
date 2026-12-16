@@ -52,6 +52,8 @@ See magent-desktop **docs/ARCHITECTURE.md**, **docs/CORE_SYNC.md**, **docs/INSTA
 - **Sessions sidebar**, workspace filter, **incognito** (`priv-*` sessions).
 - **Files + Monaco** peek, **Ctrl+K** command palette, **Shift+Enter** multiline prompt.
 - **Settings** — essential + advanced (`SETTING_REGISTRY`), shared with terminal via `.local-agent/ui_settings.json`.
+- **Settings → MCP** — add servers with a form or by pasting JSON from Cursor / Claude Code, sign in through the browser, and switch single tools on or off. Same servers as `/mcp` in the terminal — [MCP.md](MCP.md).
+- **Reading outside the workspace** — the same Allow/Deny prompt as the terminal, with the full path.
 - **Stop** cancels the turn; bridge serializes one turn at a time (no overlap with recovery).
 
 ## When to use which edition
@@ -62,4 +64,4 @@ See magent-desktop **docs/ARCHITECTURE.md**, **docs/CORE_SYNC.md**, **docs/INSTA
 | Windows Terminal + Textual | Monaco, file tree, familiar “IDE chat” layout |
 | Always in a shell already | Want Start menu app without opening PowerShell |
 
-Updates: `git pull` **magent** for core behavior; reinstall or run a newer **Desktop setup exe** for UI/bridge changes.
+Updates: `git pull` **magent** for core behavior; reinstall or run a newer **Desktop setup exe** for UI/bridge changes. The MCP panel needs both: a current **magent** folder and a Desktop build that has the panel (0.3.53 or newer).

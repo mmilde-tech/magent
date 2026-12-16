@@ -504,7 +504,11 @@ def tool_write_file(
     content: str,
     permission: PermissionMode = PermissionMode.EDIT,
     backups: BackupStore | None = None,
+    *,
+    append: bool = False,
+    continuing: bool = False,
 ) -> dict:
+    """Create or overwrite a file; append adds to its end (continuing: after a cut-off write)."""
     if not can_write(permission):
         return _err("Write denied: current permission mode is read-only.")
     blocked = protected_path_reason_resolved(workspace, path)
@@ -519,6 +523,7 @@ def tool_write_file(
     created = not target.is_file()
     encoding = "utf-8"
     write_bom = False
+    newline = "\n"
     if target.is_file():
         existing = read_workspace_text_file(target)
         if isinstance(existing, TextReadFailure):
@@ -527,14 +532,26 @@ def tool_write_file(
         write_bom = existing.had_bom
         from tools.write_file_guard import write_file_overwrite_blocked
 
-        block = write_file_overwrite_blocked(content, existing.text)
+        block = write_file_overwrite_blocked(content, "" if append else existing.text)
         if block:
             return _err(block, path=path)
+        if append:
+            from tools.write_file_guard import drop_repeated_lines
+
+            before = _normalize_newlines(existing.text)
+            addition = _normalize_newlines(content)
+            if continuing:
+                addition = drop_repeated_lines(before, addition)
+            if before and not before.endswith("\n"):
+                before += "\n"
+            content = before + addition
+            if "\r\n" in existing.text:
+                newline = "\r\n"
     if backups and not created:
         backup_path = backups.backup_before_write(target, rel, "write_file", created=False)
     try:
         _atomic_write_text(
-            target, content, newline="\n", encoding=encoding, write_bom=write_bom
+            target, content, newline=newline, encoding=encoding, write_bom=write_bom
         )
         enc = "utf-8" if encoding == "utf-8-sig" else encoding
         written = len(content.encode(enc))
@@ -548,6 +565,8 @@ def tool_write_file(
         "created_or_updated": True,
         "encoding": encoding,
     }
+    if append:
+        out["appended"] = True
     if backup_path:
         out["backup"] = str(backup_path)
     return _ok(out, repair_path=path, repair_text=content)
@@ -590,11 +609,12 @@ def tool_replace_lines(
     span = lines[s - 1 : e]
     span_text = "\n".join(span)
     if expected_old is not None:
-        from core.edit_string_normalize import denormalize_llm_tool_string
+        from core.edit_string_normalize import loose_match_key
 
-        exp = denormalize_llm_tool_string(expected_old)
-        exp = _normalize_newlines(exp)
-        if exp != span_text and exp.rstrip() != span_text.rstrip():
+        exp = _normalize_newlines(expected_old).rstrip()
+        if exp != span_text.rstrip() and loose_match_key(exp) != loose_match_key(
+            span_text.rstrip()
+        ):
             preview = span_text[:400] + ("…" if len(span_text) > 400 else "")
             return _err(
                 "replace_lines expected_old does not match the file at "
@@ -867,10 +887,9 @@ def tool_apply_patch(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from core.edit_string_normalize import denormalize_llm_tool_string
     from tools.patch_apply import _parse_hunks, apply_unified_patch_to_text
 
-    patch = denormalize_llm_tool_string(patch or "")
+    patch = patch or ""
     max_hunks = getattr(config, "APPLY_PATCH_MAX_HUNKS", 6)
     hunks = _parse_hunks(patch)
     if len(hunks) > max_hunks:

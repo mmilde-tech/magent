@@ -158,10 +158,9 @@ def _heal_one_call(
 
         action, plan_text = normalize_update_plan_args(args)
         args = {"action": action, "text": plan_text}
-    for key in ("patch", "old_string", "new_string", "content", "expected_old"):
-        if not isinstance(args.get(key), str):
-            continue
-        args[key] = denormalize_llm_tool_string(args[key])
+    # Patches and edit strings are un-escaped by their tools, which can compare with the file.
+    if isinstance(args.get("content"), str):
+        args["content"] = denormalize_llm_tool_string(args["content"])
     after = json.dumps(args, ensure_ascii=False)
     if after != before:
         notes.append(f"{name}: normalized arguments")

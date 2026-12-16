@@ -27,6 +27,7 @@
         </a>
         <ul class="nav-links">
           <li><a href="#capabilities">Capabilities</a></li>
+          <li><a href="#desktop">Desktop</a></li>
           <li><a href="#why">Why</a></li>
           <li><a class="keep" href="docs.html">Docs</a></li>
           <li><a class="ghost keep" href="https://github.com/mmilde-tech/magent" rel="noopener">GitHub</a></li>
@@ -84,7 +85,7 @@
           <span><b>apply_patch</b> fuzzy</span>
           <span><b>replace_block</b></span>
           <span><b>/undo</b> last turn</span>
-          <span><b>MCP</b> opt-in</span>
+          <span><b>MCP</b> servers</span>
           <span><b>/server</b> :8080</span>
           <span><b>vision</b> :8081</span>
         </p>
@@ -126,7 +127,7 @@
           <article class="cell span">
             <dl class="specs">
               <dt>Workspace</dt>
-              <dd>read, write, edit, <code>apply_patch</code>, <code>replace_block</code>, <code>read_block</code>, <code>repo_map</code>, tree, search, git — confined to the project folder. Rules from <code>AGENTS.md</code> or <code>.local-agent/rules.md</code>.</dd>
+              <dd>read, write, edit, <code>apply_patch</code>, <code>replace_block</code>, <code>read_block</code>, <code>repo_map</code>, tree, search, git. Changes stay inside the project folder; reading another folder asks you first. Rules from <code>AGENTS.md</code> or <code>.local-agent/rules.md</code>.</dd>
               <dt>Modes</dt>
               <dd>PLAN (no tools), ASK (read-only), ACT (edits + shell at FULL permission). Default harness: <strong>EDIT</strong> vs <strong>EXPLORE</strong> step budgets (<code>MAGENT_HARNESS_SIMPLE_MODES</code>).</dd>
               <dt>Fix turns</dt>
@@ -134,17 +135,17 @@
               <dt>Gates</dt>
               <dd>syntax, delivery, work-claim, typecheck when TS is touched, HTML/DOM smoke, ESLint when configured, optional runtime verify from <code>.local-agent/runtime-verify.yaml</code>.</dd>
               <dt>Extensibility</dt>
-              <dd>Optional stdio <strong>MCP</strong> (<code>.local-agent/mcp.json</code>, <code>MAGENT_MCP=1</code>). Workspace profile <code>magent.profile.yaml</code> for repo_map, gates, MCP (env <code>MAGENT_*</code> wins).</dd>
+              <dd><strong>MCP</strong> servers, local or remote with browser sign-in: <code>/mcp add</code> in the terminal, Settings → MCP in Desktop. Nothing runs until you add one, and each call asks first. Workspace profile <code>magent.profile.yaml</code> for repo_map, gates, MCP (env <code>MAGENT_*</code> wins).</dd>
               <dt>Vision</dt>
               <dd>Paste a screenshot or a quoted path. Describe stays Q&amp;A. “Fix this” becomes edits from the still.</dd>
               <dt>Privacy</dt>
-              <dd>Loopback llama only by default. Prompts and edits stay local — no tenant API for the agent to run.</dd>
+              <dd>Loopback llama only by default. Prompts and edits stay local — no tenant API for the agent to run. A remote MCP server you add receives what its tools are called with.</dd>
               <dt>Security</dt>
               <dd><code>/model audit</code> (GGUF metadata + template heuristics), protected <code>.env</code>, shell Allow/Deny, exfil guard on risky curl/wget, package prompts, backups, <code>/undo</code>.</dd>
               <dt>State</dt>
               <dd>Sessions and backups under <code>magent/.local-agent/</code>; project memory under <code>&lt;workspace&gt;/.local-agent/</code>. Use <code>-w</code> so you are not editing the install folder by mistake.</dd>
               <dt>Context</dt>
-              <dd>Mechanical trim plus optional LLM compaction on long chats; <code>/clear</code> for a hard reset.</dd>
+              <dd>Mechanical trim plus optional LLM compaction on long chats; <code>/clear</code> for a hard reset. A new file cut off by the reply limit keeps its finished lines, and the model continues from there.</dd>
               <dt>Hardware</dt>
               <dd>Honest 4&nbsp;GB playbook. Dual llama when VRAM allows. LM Studio remains a fallback, not the default.</dd>
             </dl>
@@ -215,7 +216,7 @@
                 <article class="why-card" data-why="0">
                   <span class="why-tag">privacy first</span>
                   <h3>Private by architecture</h3>
-                  <p>Coder and optional VLM on <code>127.0.0.1</code>. No API key, no tenant, no prompt upload. Model audit, protected <code>.env</code>, and shell exfil guard for agent risk.</p>
+                  <p>Coder and optional VLM on <code>127.0.0.1</code>. No API key, no tenant, no prompt upload by the agent itself. Model audit, protected <code>.env</code>, and shell exfil guard for agent risk.</p>
                 </article>
                 <article class="why-card" data-why="1">
                   <span class="why-tag">verified disk</span>
@@ -261,7 +262,7 @@ cd magent</pre>
           <article class="step">
             <h3>Launch</h3>
             <p>Open a terminal in the folder you are building — only type <code>magent</code>.</p>
-            <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd C:\projects\my-site&#10;magent">copy</button>cd C:\projects\my-site
+            <pre class="code"><button class="btn btn-ghost btn-tiny copy" type="button" data-copy="cd D:\projects\my-app&#10;magent">copy</button>cd D:\projects\my-app
 magent</pre>
           </article>
         </div>
@@ -276,6 +277,7 @@ magent</pre>
             <tr><td>/attach · F2 · Ctrl+Shift+V</td><td>Screenshot in, or quoted <code>"C:\…\shot.png"</code> in the task. Describe = Q&amp;A; fix = edits.</td></tr>
             <tr><td>/doctor · /server</td><td>Coder health on :8080; restart llama without quitting mAgent.</td></tr>
             <tr><td>/model · sync</td><td>Switch or reload the local coder model.</td></tr>
+            <tr><td>/mcp</td><td>Connect other apps as tools: add, sign in, approve, or switch off servers.</td></tr>
             <tr><td>/smoke</td><td>Playwright smoke in the mAgent venv (gradient-safe contrast rules).</td></tr>
             <tr><td>/undo · /rollback</td><td>Revert the last turn’s writes, or one file from backup.</td></tr>
             <tr><td>/diff path</td><td>Unified diff for any workspace file.</td></tr>
@@ -294,12 +296,50 @@ magent</pre>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/TRUST_AND_VERIFICATION.md">Trust &amp; verification</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/RUNTIME_VERIFY.md">Runtime verify</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/PLAYWRIGHT_VERIFY.md">Playwright smoke</a>
-          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MCP.md">MCP (optional)</a>
+          <a href="https://github.com/mmilde-tech/magent/blob/main/docs/MCP.md">MCP servers</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/EDIT_EVAL_LIVE.md">Edit-repair evals</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/SETUP_GUIDE.html">Full setup guide</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/docs/DESKTOP_EDITION.md">mAgent Desktop</a>
           <a href="https://github.com/mmilde-tech/magent-desktop/blob/main/SETUP_GUIDE.html">Desktop setup guide</a>
         </p>
+      </section>
+
+      <section class="section wrap desktop-banner" id="desktop" aria-labelledby="desktop-heading">
+        <figure class="stage stage--desktop" aria-label="mAgent Desktop for Windows">
+          <div class="horizon" aria-hidden="true"></div>
+          <div class="windows windows--desktop">
+            <div class="window window--desktop-copy">
+              <div class="win-bar">
+                <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="win-title">mAgent Desktop · Windows</span>
+              </div>
+              <div class="desktop-card">
+                <p class="kicker">Windows app · same core</p>
+                <h2 id="desktop-heading">Install from the Start menu.</h2>
+                <p class="desktop-card__lead">
+                  The same gated agent loop as terminal mAgent, in an Electron shell:
+                  Monaco file peek, command palette, sessions sidebar, MCP servers in Settings — no cloud API.
+                  Double-click the setup wizard; llama-server on <code>:8080</code> stays the same.
+                </p>
+                <div class="hero-actions desktop-card__actions">
+                  <a class="btn btn-solid" href="https://github.com/mmilde-tech/magent-desktop/releases/latest" rel="noopener">Download installer ↗</a>
+                  <a class="btn btn-ghost" href="https://github.com/mmilde-tech/magent-desktop/blob/main/SETUP_GUIDE.html" rel="noopener">Desktop setup guide</a>
+                  <a class="btn btn-ghost" href="https://github.com/mmilde-tech/magent/blob/main/docs/DESKTOP_EDITION.md" rel="noopener">Edition compare</a>
+                </div>
+              </div>
+            </div>
+            <aside class="window window-float window--desktop-aside">
+              <div class="gate-card">
+                <h3>Desktop</h3>
+                <div class="gate-row is-ok"><span>Agent · Ask · Plan</span><span>same modes</span></div>
+                <div class="gate-row is-ok"><span>Monaco + file tree</span><span>in app</span></div>
+                <div class="gate-row is-ok"><span>MCP servers</span><span>Settings</span></div>
+                <div class="gate-row is-ok"><span>.local-agent</span><span>shared</span></div>
+                <p class="gate-pass"><span class="dim">Core via MAGENT_CORE_PATH — not duplicated in the installer.</span></p>
+              </div>
+            </aside>
+          </div>
+        </figure>
       </section>
 
       <section class="close wrap">
@@ -317,6 +357,7 @@ magent</pre>
         <span>© <span id="y">2026</span> M.Milde · Free Use License v1.0 · Built with help from <a href="https://cursor.com" rel="noopener">Cursor AI</a></span>
         <nav>
           <a href="https://github.com/mmilde-tech/magent" rel="noopener">GitHub</a>
+          <a href="https://github.com/mmilde-tech/magent-desktop" rel="noopener">Desktop</a>
           <a href="docs.html">Docs</a>
           <a href="https://github.com/mmilde-tech/magent/blob/main/LICENSE">License</a>
         </nav>

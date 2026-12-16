@@ -81,6 +81,7 @@
       <a href="#desktop">mAgent Desktop</a>
       <a href="#daily">Every day</a>
       <a href="#security">Privacy &amp; security</a>
+      <a href="#mcp">Connect other apps (MCP)</a>
       <a href="#screenshots">Screenshots (optional)</a>
       <a href="#more">More help</a>
       <div class="toc-group">
@@ -92,7 +93,7 @@
         <a href="#doc" class="toc-indent doc-link" data-doc="README.md">README</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/STABILIZATION.md">STABILIZATION</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/SHELL_SAFETY.md">SHELL_SAFETY</a>
-        <a href="#doc" class="toc-indent doc-link" data-doc="docs/MCP.md">MCP (optional)</a>
+        <a href="#doc" class="toc-indent doc-link" data-doc="docs/MCP.md">MCP servers</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/PLAYWRIGHT_VERIFY.md">Web smoke</a>
         <a href="#doc" class="toc-indent doc-link" data-doc="docs/RUNTIME_VERIFY.md">Runtime verify</a>
@@ -305,19 +306,33 @@ magent</pre></div>
       <li>Describe what you want in plain language, or use <code>/help</code> for slash commands.</li>
       <li>Quit <b>Ctrl+Shift+Q</b> — llama-server stops and frees memory.</li>
     </ol>
-    <p class="muted">Keys: <b>F2</b> / <code>/attach</code> screenshot · <b>F3</b> sidebar · <code>/permissions</code> for shell · <code>/workspace path</code> to switch project. Default harness: <b>EDIT</b>/<b>EXPLORE</b> budgets; <code>repo_map</code> on fix turns. Optional MCP: <code>MAGENT_MCP=1</code> + <code>.local-agent/mcp.json</code>. If the model stops answering: <code>/doctor</code> then <code>/server</code> (does not require quitting mAgent).</p>
+    <p class="muted">Keys: <b>F2</b> / <code>/attach</code> screenshot · <b>F3</b> sidebar · <code>/permissions</code> for shell · <code>/workspace path</code> to switch project. Default harness: <b>EDIT</b>/<b>EXPLORE</b> budgets; <code>repo_map</code> on fix turns. Other apps: <a href="#mcp"><code>/mcp</code></a>. If the model stops answering: <code>/doctor</code> then <code>/server</code> (does not require quitting mAgent).</p>
   </section>
 
   <section class="card" id="security">
     <h2 class="card-title">Privacy &amp; security</h2>
-    <p>mAgent is built <b>local-first</b>: the coder (and optional VLM) talk to <code>127.0.0.1</code> — your prompts and code are not sent to a cloud API for the agent to work.</p>
+    <p>mAgent is built <b>local-first</b>: the coder (and optional VLM) talk to <code>127.0.0.1</code> — your prompts and code are not sent to a cloud API for the agent to work. If you add a remote MCP server, that service receives what its tools are called with.</p>
     <ul>
       <li><b>Model trust</b> — <code>/model audit</code> reads GGUF metadata, scans the chat template, and can check SHA256. <code>/doctor</code> shows a short summary.</li>
       <li><b>Secrets</b> — tools refuse to read <code>.env</code>; keep API keys outside the workspace when you can.</li>
+      <li><b>Other folders</b> — mAgent asks before it reads anything outside the workspace. Allow covers that folder tree, or that one file, until you quit. Changes stay inside the workspace.</li>
       <li><b>Shell (FULL)</b> — each new command asks Allow/Deny; <b>exfil guard</b> blocks or warns on curl/wget + secret patterns.</li>
       <li><b>GGUF choice</b> — prefer Qwen/unsloth/bartowski/lmstudio-community; skip unknown “obliterated” merges for agent mode.</li>
     </ul>
     <p class="muted">Details: <code>docs/TRUST_AND_VERIFICATION.md</code> · <code>docs/SHELL_SAFETY.md</code></p>
+  </section>
+
+  <section class="card" id="mcp">
+    <h2 class="card-title">Connect other apps (MCP)</h2>
+    <p>MCP servers give the agent tools from other apps: issue trackers, databases, design tools. Nothing runs until you add one.</p>
+    <ul>
+      <li><b>Remote server:</b> <code>/mcp add linear https://mcp.linear.app/mcp</code>, then <code>/mcp login linear</code> to sign in through your browser.</li>
+      <li><b>Local server:</b> <code>/mcp add memory -- npx -y @modelcontextprotocol/server-memory</code></li>
+      <li><b>Desktop:</b> Settings → <b>MCP</b> → <b>Add server</b>, or paste the JSON you already use in Cursor or Claude Code.</li>
+      <li><b>Check:</b> <code>/mcp</code> shows status and errors · <code>/mcp tools &lt;name&gt;</code> lists the tools.</li>
+    </ul>
+    <p>mAgent asks before every tool call unless you approve a tool with <code>/mcp approve &lt;name&gt; &lt;tool&gt;</code>. Servers that come with a project stay off until you enable them.</p>
+    <p class="muted">All commands, config files, and limits: <a href="#doc" class="doc-link" data-doc="docs/MCP.md">MCP servers</a></p>
   </section>
 
   <section class="card" id="screenshots">
@@ -340,7 +355,7 @@ magent</pre></div>
       <a href="#doc" class="doc-link" data-doc="docs/QUICKSTART.md">QUICKSTART</a>
       <a href="#doc" class="doc-link" data-doc="docs/DESKTOP_EDITION.md">Desktop edition</a>
       <a href="#doc" class="doc-link" data-doc="README.md">README</a>
-      <a href="#doc" class="doc-link" data-doc="docs/MCP.md">MCP (optional)</a>
+      <a href="#doc" class="doc-link" data-doc="docs/MCP.md">MCP servers</a>
       <a href="#doc" class="doc-link" data-doc="docs/TRUST_AND_VERIFICATION.md">Trust gates</a>
       <a href="#doc" class="doc-link" data-doc="docs/STABILIZATION.md">Reliability updates</a>
       <a href="#doc" class="doc-link" data-doc="docs/SHELL_SAFETY.md">Shell safety</a>
@@ -400,6 +415,10 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
           <tr><td>Cannot reach server / offline after long turn</td><td><code>/doctor</code> · <code>/server</code> or <code>/server restart</code> · <code>/serverlog</code> · coder <code>:8080</code> · vision <code>:8081</code></td></tr>
           <tr><td>Shell failed after Allow</td><td>Usually exit code ≠ 0 (PowerShell syntax) — see <code>docs/SHELL_SAFETY.md</code></td></tr>
           <tr><td>Agent edits mAgent repo instead of your app</td><td>Run <code>magent</code> from <b>your project</b> folder or <code>magent -w path</code> · <code>/workspace</code></td></tr>
+          <tr><td>“Reply hit the length limit”</td><td>Finished lines of a new file are kept and the model continues. If it happens often: ask for smaller files, or raise <code>MAGENT_LLM_MAX_TOKENS</code></td></tr>
+          <tr><td>“Path is outside workspace”</td><td>Reading needs your Allow; to change files there, switch with <code>/workspace path</code></td></tr>
+          <tr><td>MCP server needs approval or sign-in</td><td><code>/mcp enable &lt;name&gt;</code> after reviewing it · <code>/mcp login &lt;name&gt;</code></td></tr>
+          <tr><td>Page is blank when opened by double-click</td><td>Browsers block local ES modules there — ask mAgent to make the page work by double-click</td></tr>
           <tr><td>Syntax/smoke pass but preview/UI wrong</td><td><code>docs/RUNTIME_VERIFY.md</code> — <code>verify_runtime</code> or <code>runtime-verify.yaml</code></td></tr>
           <tr><td>Smoke “heading contrast” on gradients</td><td>Often <b>NOTE — not measured</b>, not a hard FAIL — <code>docs/PLAYWRIGHT_VERIFY.md</code></td></tr>
         </table></div>
@@ -409,7 +428,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
     <details class="more" id="commands">
       <summary>Slash commands &amp; permissions</summary>
       <div class="details-body">
-        <p><code>/help</code> · <code>/doctor</code> · <code>/model audit</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/verbose</code> · <code>/smoke</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
+        <p><code>/help</code> · <code>/doctor</code> · <code>/model audit</code> · <code>/server</code> · <code>/status</code> · <code>/model</code> · <code>/settings</code> · <code>/mcp</code> · <code>/verbose</code> · <code>/smoke</code> · <code>/undo</code> · <code>/serverlog</code> (and <code>vision</code>)</p>
         <p><b>Permissions:</b> read_only → edit (default) → full (PowerShell in workspace, with confirmations).</p>
         <p>Sessions + backups under <code>magent\.local-agent\</code> (<code>sessions\</code>, <code>backups\</code>, logs) · resume with <code>--resume ID</code>. Project memory stays in <code>&lt;your-project&gt;\.local-agent\</code>.</p>
       </div>

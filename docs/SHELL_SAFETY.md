@@ -15,6 +15,17 @@ On Windows without PowerShell 7, mAgent rewrites `&&` to `;` for common model mi
 
 Set `MAGENT_SHELL_CONFIRM_EVERY=0` in the environment to disable per-command confirm (risky installs still prompt).
 
+## Reading outside the workspace
+
+The read, list, and search tools may look at a folder or file outside the workspace after you allow it:
+
+- The prompt shows the full path. Allowing a folder covers everything in it; allowing a file covers only that file.
+- The approval lasts until you quit mAgent. It is not saved.
+- Writing, editing, copying, moving, and deleting outside the workspace stay blocked by the file tools.
+- `.env` files and the MCP sign-in tokens are refused there too. Other files in an approved folder can be read, so allow only what the task needs.
+
+This applies to the file tools. A shell command in FULL mode can reach any path your account can, so read the command before you allow it.
+
 ## Windows notes
 
 - **`run_terminal` cwd** is already the workspace root; leading `cd` is usually unnecessary.

@@ -1,6 +1,6 @@
 # mAgent — developer reference (Claude Code)
 
-**Last oriented:** December 2025 · **Branch:** `main` on [mmilde-tech/magent](https://github.com/mmilde-tech/magent)
+**Last oriented:** December 2026 · **Branch:** `main` on [mmilde-tech/magent](https://github.com/mmilde-tech/magent)
 
 This document describes **how mAgent is built today**: runtime architecture, modules, tools, trust gates, configuration, evals, and Desktop integration. Use it as the single source of truth when continuing development with Claude Code or any other agent.
 
@@ -180,6 +180,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 
 - **Schemas:** `tool_registry.tool_schemas(...)` — OpenAI function definitions.
 - **Execute:** `execute_tool(name, arguments_json, ToolContext)` → `tools/*`.
+- **Cut-off writes:** when a reply hits the length limit inside `write_file`, `salvage_truncated_write_call` (`tools/write_file_guard.py`) saves the finished lines of a new file and asks the model to continue with `append=true`. Existing files are never overwritten by a partial reply.
 - **Context:** `ToolContext` carries permission, backups, digests, fix plan, ask/plan flags.
 
 ### 8.2 Tool catalog (bundled)
@@ -191,7 +192,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Write / edit** | `write_file`, `edit_file`, `apply_patch`, `replace_block`, `replace_lines` |
 | **Filesystem** | `create_directory`, `rename_file`, `move_file`, `copy_file`, `delete_file` |
 | **Project checks** | `run_tests`, `run_check`, `validate_syntax`, `verify_file` |
-| **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors` |
+| **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors`, `inline_scripts` (make a page work from `file://`) |
 | **Shell / git** | `run_terminal`, `git_status`, `git_diff`, `git_log`, `git_commit` |
 | **Planning** | `report_issues`, `update_plan` |
 | **Skills** | `list_skills`, `load_skill` |
@@ -213,6 +214,7 @@ Before a structured LLM repair pass, mAgent fixes weak JSON:
 
 - **`edit_file`:** exact / relaxed match; line-number strip; batch edits with syntax-gate rollback.
 - **`apply_patch`:** fuzzy hunks; failure ladder nudges to `read_file` + `edit_file`.
+- **Backslashes and quotes** in edit text are kept as the model sent them unless the text is clearly over-escaped, e.g. `class=\"card\"` with no bare quote (`core/edit_string_normalize.py`). Patch context lines are always kept from disk.
 - **`copy_file`:** single copy for snapshots (no read/write round-trip).
 - **Post-edit `repair_hints`** for nullable TS, event delegation, shared CSS (`core/edit_repair_hints.py`).
 
@@ -288,6 +290,7 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 - `backups/` — per-workspace edit backups
 - `logs/` — audit, turn trace, step events (`MAGENT_STEP_TRACE`)
 - `ui_settings.json` — `/settings` toggles (mirrors many `MAGENT_*` envs)
+- `mcp_servers.json` — user MCP servers; `mcp_auth.json` — sign-in tokens (unencrypted)
 - Llama logs when auto-started
 
 Override: `MAGENT_STATE_DIR`.
@@ -297,6 +300,7 @@ Override: `MAGENT_STATE_DIR`.
 - `project_memory/` — analyzer output
 - `skills/`, `plan.md`, `rules.md`, `verify.yaml`, `runtime-verify.yaml`
 - `magent.profile.yaml` — optional MCP/repo_map profile
+- `mcp.json` — project MCP servers (need user approval)
 - `edit_repair/fixtures/` — optional local eval fixtures
 
 **Sessions:** saved after each completed turn and on exit — no `/save` command.
@@ -306,7 +310,7 @@ Override: `MAGENT_STATE_DIR`.
 ## 13. Security
 
 - **Protected paths:** `.env`, `.git`, etc. — `security/workspace_guard.py`, `security/protected_paths.py`
-- **Reads outside the workspace:** read/list/search tools ask first (`outside_read_request` in `security/confirm.py`); approval covers that file or folder tree for the session (`AgentSession.read_grants`). Write tools always use the strict `resolve_in_workspace`.
+- **Reads outside the workspace:** read/list/search tools ask first (`outside_read_request` in `security/confirm.py`); approval covers that file or folder tree for the session (`AgentSession.read_grants`). Write tools always use the strict `resolve_in_workspace`. `mcp_auth.json` is refused by both.
 - **Shell:** FULL permission + confirm; PowerShell on Windows; exfil patterns — [SHELL_SAFETY.md](SHELL_SAFETY.md)
 - **Package installs:** detected and confirmed — `security/package_install.py`
 - **Read-only / ask:** write tools blocked at registry
@@ -399,6 +403,7 @@ python -m unittest discover -s tests -q
 | `MAGENT_EDIT_ITERATION_CAP` | Hard ceiling for edit budget (26) |
 | `MAGENT_EDIT_STRATEGY_PIVOT_AT` | Stall pivot step (15) |
 | `MAGENT_MAX_AGENT_ITERATIONS` | Absolute ceiling (legacy modes) |
+| `MAGENT_LLM_MAX_TOKENS` | Longest single reply (16384; 8192 when the context size is unknown) |
 | `MAGENT_COMPACT_SYSTEM_PROMPT` | Shorter system prompt |
 | `MAGENT_TOOL_TIER` | `slim` / full |
 | `MAGENT_STREAM_VERBOSE` | Full streaming in log |
@@ -419,6 +424,9 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 | User-message hints | `core/turn_setup.py`, `core/stability_guidance.py`, `core/edit_turn_guidance.py` |
 | System prompt | `core/conversation.py` |
 | Slash command | `interface/commands.py` |
+| MCP servers | `core/mcp_config.py`, `core/mcp_client.py`, `core/mcp_hub.py`, `core/mcp_oauth.py`, `interface/mcp_commands.py` |
+| Reads outside the workspace | `security/workspace_guard.py`, `security/confirm.py` |
+| Reply limit / cut-off writes | `core/llm_limits.py`, `tools/write_file_guard.py` |
 | Model / server startup | `core/llama_server.py`, `core/startup.py` |
 | Desktop protocol | magent-desktop `bridge/` + `interface` AgentUI implementations |
 | Eval fixture | `evals/edit_repair/fixtures/` |
@@ -450,7 +458,7 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 1. **Verify paths and bytes** — gates exist because local models hallucinate “fixed”.
 2. **read → patch → validate → done** — prefer small edits over whole-file writes.
 3. **Keep prompts stable** — harness suffixes stripped from old user turns for cache-friendly chats.
-4. **Local-first** — no mandatory cloud; optional features stay off by default.
+4. **Local-first** — no mandatory cloud. MCP is available by default, but nothing runs until the user adds or approves a server.
 5. **Tests for gates and intent** — regressions here hurt every user.
 
 ---
@@ -461,5 +469,11 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 - **Edit-repair:** guarded TS check; shared-CSS fixture includes real `.title` + `index.html`.
 - **Eval runner:** model on each row, comma-separated `--fixture`.
 - **`update_plan`:** `text` normalization from `content`/`body`/etc.; failure hints (commit on `main`).
+
+- **MCP module:** local + remote servers, OAuth, `/mcp`, Desktop panel ([MCP.md](MCP.md)); replaces the stdio-only client.
+- **Reads outside the workspace** with user approval; writes stay strict.
+- **Reply limit 16384** and recovery of cut-off `write_file` calls (`append`).
+- **Backslash fidelity** in `edit_file` / `apply_patch`.
+- **`inline_scripts`:** local ES modules put into the page so it opens from `file://`.
 
 When comparing live eval scores across commits, always note **model id**, **harness flags**, and whether **fixture definitions** changed.

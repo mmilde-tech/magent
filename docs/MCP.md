@@ -69,7 +69,7 @@ Values may use `${VAR}`, `${VAR:-default}`, `${env:VAR}`, `${workspaceFolder}`, 
 - **Project servers need your approval.** A cloned repository can contain an MCP file that starts programs. Such a server stays off until you enable it, and asks again if its definition changes.
 - **Every call asks first**, unless the tool is in `autoApprove`.
 - **ASK mode and read-only permission** offer only tools the server marks as read-only.
-- Sign-in tokens are stored unencrypted in `<magent>/.local-agent/mcp_auth.json` (gitignored).
+- Sign-in tokens are stored unencrypted in `<magent>/.local-agent/mcp_auth.json` (gitignored). The agent's file tools never open that file, even in a folder you allowed; a shell command you allow still could.
 
 | Setting | Env | Default |
 |---------|-----|---------|

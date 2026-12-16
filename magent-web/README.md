@@ -22,4 +22,4 @@ cd E:\work\magent
 .\.venv\Scripts\python.exe scripts\embed_setup_guide_docs.py
 ```
 
-New topics in the repo (not duplicated on this short site): `docs/MCP.md`, `docs/EDIT_EVAL_LIVE.md`, `docs/NEXT_IMPROVEMENT_PLAN.md`, `docs/EVALS.md`.
+Covered briefly in `docs.html`, in full in the repo: `docs/MCP.md`. Not covered on this short site: `docs/EDIT_EVAL_LIVE.md`, `docs/NEXT_IMPROVEMENT_PLAN.md`, `docs/EVALS.md`.

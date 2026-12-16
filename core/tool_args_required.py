@@ -75,7 +75,7 @@ def required_args_error(name: str, missing: list[str]) -> str:
         return (
             "Tool write_file refused: missing or empty content. "
             "Local models often truncate whole-file JSON — use edit_file/apply_patch "
-            "in small hunks, or write_file once with complete file text in content. "
+            "in small hunks, or for a new file write_file a first part, then append=true per section. "
             "For large existing files: read_file first, then patch — do not repeat "
             "write_file with the same path and empty content."
         )

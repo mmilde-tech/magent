@@ -267,9 +267,14 @@ def empty_reply_should_auto_continue(
     return user_fix_intent(user_text)
 
 
-def reply_truncated_while_thinking(progress: object) -> bool:
-    """True when the model hit max_tokens (finish_reason=length) - typically all reasoning."""
+def reply_hit_length_limit(progress: object) -> bool:
+    """True when the model hit max_tokens (finish_reason=length)."""
     return getattr(progress, "finish_reason", None) == "length"
+
+
+def reply_truncated_while_thinking(progress: object) -> bool:
+    """Length limit on a reply without tools or text - typically all reasoning."""
+    return reply_hit_length_limit(progress)
 
 
 @dataclass
@@ -1245,6 +1250,20 @@ class AgentSession:
                             error=friendly_llm_error(llm_err),
                             iterations=iteration,
                         )
+                    ctx.write_cut_off = False
+                    salvaged_write = None
+                    if message is not None and reply_hit_length_limit(llm_progress):
+                        from tools.write_file_guard import salvage_truncated_write_call
+
+                        # Before JSON repair, which keeps only the path of a cut-off call.
+                        salvaged_write = salvage_truncated_write_call(
+                            self.workspace, message, ctx.incomplete_paths
+                        )
+                        if salvaged_write:
+                            ui.activity_note(
+                                "Reply hit the length limit — keeping the part of "
+                                f"{salvaged_write[1].path} already written."
+                            )
                     if tools and message is not None:
                         hardened, outcome, nudge, hprog = apply_llama_tool_hardening(
                             message,
@@ -1396,7 +1415,9 @@ class AgentSession:
                                 )
                                 batch_guidance.attach_hint(
                                     result,
-                                    write_file_truncated_recovery_hint(peek_path or None),
+                                    write_file_truncated_recovery_hint(
+                                        peek_path or None, self.workspace
+                                    ),
                                 )
                             if invalid_tool_json_streak >= _MAX_INVALID_TOOL_JSON_PER_TURN:
                                 ui.activity_note(
@@ -1437,7 +1458,7 @@ class AgentSession:
                                 batch_guidance.attach_hint(
                                     result,
                                     write_file_truncated_recovery_hint(
-                                        tool_path or None
+                                        tool_path or None, self.workspace
                                     ),
                                 )
                                 ui.tool_result(name, result)
@@ -1602,7 +1623,7 @@ class AgentSession:
 
                                 raw_args = tc.function.arguments or "{}"
                                 unsafe = write_file_arguments_unsafe(raw_args, args)
-                                if not unsafe and tool_path:
+                                if not unsafe and tool_path and not arg_dict.get("append"):
                                     content_val = str(arg_dict.get("content") or "")
                                     unsafe = write_file_whole_file_risk(
                                         self.workspace, tool_path, content_val
@@ -1619,7 +1640,9 @@ class AgentSession:
                                     result = {"success": False, "error": unsafe}
                                     batch_guidance.attach_hint(
                                         result,
-                                        write_file_truncated_recovery_hint(tool_path),
+                                        write_file_truncated_recovery_hint(
+                                            tool_path, self.workspace
+                                        ),
                                     )
                                     ui.tool_result(name, result)
                                     _note_tool(name, tool_path, result)
@@ -1648,6 +1671,7 @@ class AgentSession:
                                     "replace_block",
                                 )
                                 and tool_path
+                                and not (name == "write_file" and arg_dict.get("append"))
                             ):
                                 digests = (
                                     ctx.path_read_digests
@@ -1877,9 +1901,28 @@ class AgentSession:
                                 else:
                                     ctx.fix_plan = fix_plan_state
                                     ctx.turn_tool_step += 1
+                                    cut_off = (
+                                        salvaged_write[1]
+                                        if salvaged_write and salvaged_write[0] == tc.id
+                                        else None
+                                    )
+                                    ctx.write_cut_off = bool(cut_off and not cut_off.complete)
                                     result = cap_tool_result(
                                         name, execute_tool(name, args, ctx)
                                     )
+                                    if ctx.write_cut_off and result.get("success"):
+                                        from tools.write_file_guard import (
+                                            write_file_continue_hint,
+                                        )
+
+                                        result["incomplete"] = True
+                                        batch_guidance.attach_hint(
+                                            result,
+                                            write_file_continue_hint(
+                                                tool_path, cut_off.content
+                                            ),
+                                        )
+                                    ctx.write_cut_off = False
                             if name == "update_plan":
                                 act = str(arg_dict.get("action", "read") or "read").lower()
                                 if result.get("success") and act in ("set", "append", "clear"):

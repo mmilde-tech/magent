@@ -31,6 +31,10 @@ magent
 
 Use **`/workspace`** or **`/status`** to confirm the active workspace.
 
+### Reading another folder
+
+Name a folder or file outside the workspace (for example `compare this with D:\projects\other-app`) and mAgent asks before reading it. **Allow** covers that folder and everything in it, or just that one file, until you quit mAgent. It can only read there: creating, editing, moving, and deleting stay inside the workspace. To work on the other project, use **`/workspace path`**. Details: [SHELL_SAFETY.md](SHELL_SAFETY.md#reading-outside-the-workspace).
+
 ### Textual vs classic UI
 
 | Launcher | UI |
@@ -106,11 +110,22 @@ After Enter you should see `Loaded 1 image(s) from your message` when a path was
 
 Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 
+## Connect other apps (MCP)
+
+Add a server once and its tools become available to the agent:
+
+```text
+/mcp add linear https://mcp.linear.app/mcp
+/mcp login linear
+/mcp
+```
+
+Local servers work too: `/mcp add memory -- npx -y @modelcontextprotocol/server-memory`. In Desktop use Settings → **MCP**. mAgent asks before each tool call, and servers defined by a project stay off until you approve them. All commands and config files: [MCP.md](MCP.md).
+
 ## After a turn
 
 - **`/undo`** — revert all file changes from the **last** turn (backups stack).
 - **`/rollback path`** — restore one file from mAgent's pre-edit backup (agent can also call **`restore_file`**).
-- **`/rollback path`** — restore one file to its latest backup.
 - **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
 - **`/verbose`** — toggles streaming detail (**on by default**); `/verbose off` for short previews only; persisted across restarts.
 - **`/doctor`** — coder **online/offline**, workspace, **model trust**, verify.yaml, Playwright, contrast policy note.
@@ -128,6 +143,10 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 | Unsure about downloaded GGUF | Prefer Qwen/unsloth/bartowski builds · **`/model audit`** · [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) |
 | WEB gate: duplicate `<script src>` with CDN + local JS | Upgrade mAgent — old builds false-failed; gate compares real URLs now. |
 | Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -File scripts/clean_dev_state.ps1` once; new builds use `.local-agent/`. |
+| **Reply hit the length limit** | One reply was longer than allowed. Finished lines of a new file are kept and the model continues. If it happens often, ask for smaller files or raise `MAGENT_LLM_MAX_TOKENS` (default 16384, see [LLAMA_SERVER.md](LLAMA_SERVER.md)). |
+| **Path is outside workspace** | Reading there needs your Allow; changing files there is not possible. Use `/workspace path` to switch project. |
+| MCP server **needs approval** / **needs sign-in** | `/mcp enable <name>` after reviewing it · `/mcp login <name>` · [MCP.md](MCP.md) |
+| Page is blank when opened by double-click | Browsers block local ES modules on `file://`. Ask mAgent to make it work by double-click — it puts the scripts into the page. |
 | Syntax/smoke pass but preview/UI wrong | Add [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) — `verify_runtime` or `runtime-verify.yaml` |
 | Smoke “heading contrast” on gradient sites | Often a measurement limit — see **NOTE** lines in smoke; contrast FAIL on bad solids still applies |
 | Status: **Context compacted** / model “forgot” an old step | Long session hit the context window — mAgent summarized older turns automatically. Use **`/clear`** between unrelated tasks; set `MAGENT_LLM_CONTEXT_COMPACT=0` to only mechanical trim |
@@ -141,15 +160,16 @@ Check **`/status`** for `Vision bridge: … @ http://127.0.0.1:8081`.
 
 Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verify.yaml` in the **project** when you want turn-end behavioral gates.
 
-### Harness, edits, and optional MCP (defaults)
+### Harness, edits, and MCP (defaults)
 
 | Topic | Default / where |
 |-------|-----------------|
-| **EDIT / EXPLORE** harness | On (`MAGENT_HARNESS_SIMPLE_MODES=1`); edit budget `MAGENT_MAX_HARNESS_EDIT_ITERATIONS` (28). Legacy per-mode caps when `=0`. |
+| **EDIT / EXPLORE** harness | On (`MAGENT_HARNESS_SIMPLE_MODES=1`); edit budget `MAGENT_MAX_HARNESS_EDIT_ITERATIONS` (26). Legacy per-mode caps when `=0`. |
 | **Compact prompt** | `MAGENT_COMPACT_SYSTEM_PROMPT=1` — web skills load from `.local-agent/skills/` when relevant. |
 | **`repo_map`** | Ranked symbols; auto on fix turns (`MAGENT_REPO_MAP_AUTO=1`). |
 | **Fix ledger** | `report_issues` + ranked plan on repair tasks (`MAGENT_FIX_PLAN=1`). |
 | **MCP** | On, but nothing runs until you add a server with `/mcp add` — [MCP.md](MCP.md). |
+| **Longest reply** | `MAGENT_LLM_MAX_TOKENS` (16384); a smaller context window lowers it. |
 | **Workspace profile** | Optional `.local-agent/magent.profile.yaml` (env `MAGENT_*` wins). |
 | **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
 

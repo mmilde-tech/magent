@@ -46,6 +46,8 @@ def build_edit_preview(workspace: Path, name: str, args: dict[str, Any]) -> dict
     after: str | None = None
     if name == "write_file":
         after = str(args.get("content", ""))
+        if args.get("append") and before:
+            after = before + ("" if before.endswith("\n") else "\n") + after
     elif name == "edit_file":
         old_s = str(args.get("old_string", ""))
         new_s = str(args.get("new_string", ""))

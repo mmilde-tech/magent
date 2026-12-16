@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest.mock import patch
 
 from core.llm_errors import friendly_llm_error
 from core.turn_repair import cap_read_file_result, repair_orphan_tool_calls
@@ -36,9 +37,10 @@ class TurnRepairTests(unittest.TestCase):
 
     def test_cap_read_file_result(self) -> None:
         big = "x" * 13000
-        capped = cap_read_file_result(
-            {"success": True, "path": "a.html", "content": big, "total_lines": 1}
-        )
+        with patch("core.turn_repair.TOOL_READ_FILE_MAX_CHARS", 12_000):
+            capped = cap_read_file_result(
+                {"success": True, "path": "a.html", "content": big, "total_lines": 1}
+            )
         self.assertTrue(capped["truncated_for_context"])
         self.assertLess(len(capped["content"]), len(big))
 

@@ -1,6 +1,6 @@
 # mAgent improvement plan (maintainers)
 
-**Goal:** Keep mAgent’s strengths (fully local, verification-heavy, Windows/small-GPU) and add predictable editing, context, and optional MCP — without becoming a hosted IDE product.
+**Goal:** Keep mAgent’s strengths (fully local, verification-heavy, Windows/small-GPU) and add predictable editing, context, and MCP servers — without becoming a hosted IDE product.
 
 **Success bar (unchanged):** edit-repair eval ≥70% fix rate, ≤5% regression (`evals/edit_repair/`, `docs/EVALS.md`).
 
@@ -13,7 +13,9 @@
 | **Repo map** (ranked symbols) | Ranked workspace context | **Done** — `repo_map` + auto-inject |
 | Fix-plan first nudge on repair turns | Plan → act on repair turns | **Done** — `core/fix_plan_turn.py` |
 | Git auto-snapshot after successful turn | Opt-in git integration | **Done (opt-in)** `MAGENT_GIT_AUTO_SNAPSHOT` |
-| MCP tool namespace | Stdio MCP in ACT mode | **Done** — `MAGENT_MCP`, [MCP.md](MCP.md) |
+| MCP servers | Local + remote (HTTP/SSE), OAuth sign-in, `/mcp`, Desktop panel; read-only tools in ASK | **Done** — on by default, [MCP.md](MCP.md) |
+| Reads outside the workspace | Ask once per folder or file | **Done** — `security/confirm.py` |
+| Cut-off file writes | Keep finished lines, continue with `append` | **Done** — `tools/write_file_guard.py` |
 | Agent profile YAML | Workspace profile file | **Done** — `.local-agent/magent.profile.yaml` |
 | MCP per-tool confirm | Per-call approval + autoApprove | **Done** — `MAGENT_MCP_CONFIRM` + `autoApprove` |
 | Collapse turn modes → EDIT / EXPLORE | Simple harness budgets | **Done** — `MAGENT_HARNESS_SIMPLE_MODES` |
@@ -47,7 +49,7 @@ After a **successful** turn with disk edits, optional `git add` touched paths + 
 
 | Item | Notes |
 |------|--------|
-| **MCP client** (optional) | `MAGENT_MCP=1`, config in `.local-agent/mcp.json`; tools namespaced `mcp__server__tool` |
+| **MCP client** (done) | `/mcp` or Desktop Settings → MCP; user and project config files; tools namespaced `mcp__server__tool` |
 | **Human agent profile** | Single `magent.profile.yaml`: model, gates, permissions, repo_map budgets |
 | **Per-tool policy tiers** | Map tool classes → mAgent `READ` / `EDIT` / `FULL` + confirm list |
 

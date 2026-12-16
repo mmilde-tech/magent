@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,7 +26,9 @@ class CoderModelCatalogTests(unittest.TestCase):
                 json.dumps({"paths": [str(gguf)]}), encoding="utf-8"
             )
             with patch.object(cat, "CATALOG_FILE", catalog_path):
-                with patch.object(cat.config, "LLAMA_MODEL_PATH", ""):
+                with patch.object(cat.config, "LLAMA_MODEL_PATH", ""), patch.dict(
+                    os.environ, {"MAGENT_CODER_MODELS": ""}
+                ):
                     entries = cat.catalog_entries()
             self.assertEqual(len(entries), 1)
             self.assertEqual(entries[0].id, "alpha")
