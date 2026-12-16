@@ -1,0 +1,14 @@
+{
+  "solution": [
+    {
+      "path": "config.py",
+      "old": "MCP_MAX_TOOLS = int(",
+      "new": "FIND_FILES_MAX = int(os.environ.get(\"MAGENT_FIND_FILES_MAX\", \"80\"))\nMCP_MAX_TOOLS = int("
+    },
+    {
+      "path": "tools/filesystem.py",
+      "old": "    cap = max(1, min(int(limit), 80))\n    use_glob",
+      "new": "    cap = max(1, min(int(limit), config.FIND_FILES_MAX))\n    use_glob"
+    }
+  ]
+}

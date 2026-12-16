@@ -3,112 +3,227 @@
 # Free use; no sale, rebrand, or profit from this software.
 # See LICENSE.
 
-"""Lightweight repo map (Aider-inspired): rank files + symbol outlines for small context windows."""
+"""Ranked repo map: which files a task is probably about, with their symbols.
+
+Files are scored by word rarity (BM25), so a word found everywhere counts little, long files
+get no advantage, and matches in paths and symbol names count more than matches in text.
+"""
 
 from __future__ import annotations
 
 import ast
+import math
 import os
 import re
-from collections import defaultdict
+import warnings
+from collections import Counter
+from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
-from tools.outline import (
-    _CSS_RULE,
-    _HTML_CLASS,
-    _HTML_ID,
-    _HTML_TAG,
-    _JS_DECL,
+from tools.outline import _CSS_RULE, _HTML_ID, _HTML_TAG, _JS_DECL
+from tools.path_ignore import load_gitignore_rules, should_skip_file, should_skip_walk_dir
+
+_SKIP_DIRS = {"venv", "dist", "build", "target", "vendor", "out", "coverage"}
+_SCRIPT_SUFFIXES = (".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".svelte")
+# One pattern is enough to list names in the C-like and scripting languages below.
+_GENERIC_SUFFIXES = (
+    ".go", ".rs", ".java", ".kt", ".cs", ".php", ".rb", ".swift", ".c", ".h", ".cc", ".cpp", ".hpp",
+)
+_CODE_SUFFIXES = {".html", ".htm", ".css", ".scss", ".py", *_SCRIPT_SUFFIXES, *_GENERIC_SUFFIXES}
+_GENERIC_DECL = re.compile(
+    r"^[ \t]*(?:(?:pub(?:\([^)]*\))?|public|private|protected|internal|static|final|abstract|"
+    r"sealed|open|override|async|export|default|partial|data)\s+)*"
+    r"(?:class|interface|struct|enum|trait|type|record|object|module|protocol|"
+    r"func(?:\s*\([^)]*\))?|fn|fun|function|def)\s+(?:self\.)?([A-Za-z_]\w*)",
+    re.M,
+)
+_MAX_FILE_BYTES = 600_000
+_MAX_SYMBOLS = 200
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")
+_TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|specs?|fixtures)/|(?:^|/)test_|[._](?:test|spec)\.", re.I)
+_STOP = frozenset(
+    """a an and any are as at be been but by can do does doing for from get had has have how i if in
+    into is it its just let like make me more my new no not now of on one only or our out please
+    should so some still than that the their them then there these they this to too up us use used
+    using very was way we were what when where which while who why will with would you your
+    after before all also could
+    add bug change code fix file files issue problem self return none true false def function
+    const var import error""".split()
 )
 
-_SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent", "dist", "build"}
-_CODE_SUFFIXES = {
-    ".html",
-    ".htm",
-    ".css",
-    ".js",
-    ".ts",
-    ".tsx",
-    ".jsx",
-    ".mjs",
-    ".cjs",
-    ".py",
-    ".vue",
-    ".svelte",
-}
-_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_\-]{2,}")
 
-
-def _rel(workspace: Path, fp: Path) -> str:
-    try:
-        return fp.resolve().relative_to(workspace.resolve()).as_posix()
-    except ValueError:
-        return fp.name
-
-
-def collect_source_files(workspace: Path, *, scan_cap: int = 400) -> list[Path]:
+def collect_source_files(workspace: Path, *, scan_cap: int = 6000) -> list[Path]:
     root = workspace.resolve()
+    rules = load_gitignore_rules(root)
     out: list[Path] = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS and not d.startswith(".")]
-        for name in filenames:
-            if len(out) >= scan_cap:
-                return out
+        parent = Path(dirpath).relative_to(root).as_posix()
+        parent = "" if parent == "." else parent
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in _SKIP_DIRS
+            and not d.startswith(".")
+            and not should_skip_walk_dir(d, parent, rules)
+        )
+        for name in sorted(filenames):
             fp = Path(dirpath) / name
-            if fp.suffix.lower() not in _CODE_SUFFIXES:
+            if fp.suffix.lower() not in _CODE_SUFFIXES or ".min." in name.lower():
+                continue
+            if should_skip_file(f"{parent}/{name}".lstrip("/"), rules):
                 continue
             try:
                 fp.resolve().relative_to(root)
             except (ValueError, OSError):
                 continue
             out.append(fp)
+            if len(out) >= scan_cap:
+                return out
     return out
 
 
 def extract_symbols(text: str, suffix: str) -> list[str]:
-    symbols: list[str] = []
+    return [name for name, _line in _symbols(text, suffix)]
+
+
+def _symbols(text: str, suffix: str) -> list[tuple[str, int]]:
+    """(symbol, line) in file order, without repeats."""
     suf = suffix.lower()
-    if suf in (".html", ".htm"):
-        for m in _HTML_ID.finditer(text):
-            symbols.append(f"id:{m.group(1)}")
-        for m in _HTML_TAG.finditer(text):
-            symbols.append(f"<{m.group(1).lower()}>")
-    elif suf == ".css":
-        seen: set[str] = set()
-        for line in text.splitlines():
-            m = _CSS_RULE.match(line)
-            if m:
-                sel = m.group(1).strip()
-                if sel not in seen:
-                    seen.add(sel)
-                    symbols.append(sel)
-                if len(symbols) >= 40:
-                    break
-    elif suf in (".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs"):
-        for m in _JS_DECL.finditer(text):
-            name = next((g for g in m.groups() if g), None)
-            if name:
-                symbols.append(name)
-            if len(symbols) >= 40:
-                break
-    elif suf == ".py":
+    found: list[tuple[str, int]] = []
+    if suf == ".py":
         try:
-            tree = ast.parse(text)
-        except SyntaxError:
-            return symbols
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")  # the project's own style warnings
+                tree = ast.parse(text)
+        except (SyntaxError, ValueError):
+            return []
         for node in ast.walk(tree):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                symbols.append(f"def {node.name}")
+                found.append((f"def {node.name}", node.lineno))
             elif isinstance(node, ast.ClassDef):
-                symbols.append(f"class {node.name}")
-            if len(symbols) >= 40:
-                break
-    return symbols[:40]
+                found.append((f"class {node.name}", node.lineno))
+        found.sort(key=lambda s: s[1])
+    elif suf in (".css", ".scss"):
+        for n, line in enumerate(text.splitlines(), 1):
+            if m := _CSS_RULE.match(line):
+                found.append((m.group(1).strip(), n))
+    else:
+        if suf in (".html", ".htm"):
+            hits = [(m.start(), f"id:{m.group(1)}") for m in _HTML_ID.finditer(text)]
+            hits += [(m.start(), f"<{m.group(1).lower()}>") for m in _HTML_TAG.finditer(text)]
+        else:
+            rx = _JS_DECL if suf in _SCRIPT_SUFFIXES else _GENERIC_DECL
+            hits = [
+                (m.end(), name) for m in rx.finditer(text) if (name := next(filter(None, m.groups()), ""))
+            ]
+        pos = line_no = 0
+        for at, name in sorted(hits):
+            line_no += text.count("\n", pos, at)
+            pos = at
+            found.append((name, line_no + 1))
+    first: dict[str, int] = {}
+    for name, line in found:
+        first.setdefault(name, line)
+    return list(first.items())[:_MAX_SYMBOLS]
 
 
-def _query_tokens(user_text: str, query: str | None) -> set[str]:
-    blob = f"{user_text} {query or ''}".lower()
-    return {w.lower() for w in _WORD.findall(blob)}
+def _stem(word: str) -> str:
+    """Crude on purpose: both sides of a comparison go through it."""
+    for end in ("ing", "ed", "es", "s"):
+        if word.endswith(end) and len(word) - len(end) >= 3 and not word.endswith("ss"):
+            word = word[: -len(end)]
+            break
+    if len(word) > 4 and word[-1] == word[-2]:  # stopp(ed) -> stop
+        word = word[:-1]
+    return word[:-1] if len(word) > 3 and word[-1] in "ey" else word
+
+
+def _terms(text: str) -> list[str]:
+    """Words of prose and of snake_case / camelCase names."""
+    words = (m.group(0).lower() for m in _PART.finditer(text))
+    return [_stem(w) for w in words if len(w) > 2 and w not in _STOP]
+
+
+@dataclass(frozen=True)
+class _FileIndex:
+    body: Counter[str]
+    length: int
+    names: frozenset[str]  # words in symbol names
+    path: frozenset[str]  # words in the path
+    symbols: tuple[tuple[str, int], ...]
+
+
+@lru_cache(maxsize=8000)
+def _index(path: str, rel: str, mtime_ns: int, size: int) -> _FileIndex:
+    text = ""
+    if size <= _MAX_FILE_BYTES:
+        try:
+            text = Path(path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            pass
+    if len(text) > 5000 and len(text) / (text.count("\n") + 1) > 400:
+        text = ""  # generated or minified
+    symbols = tuple(_symbols(text, Path(path).suffix))
+    body = Counter(_terms(text))
+    return _FileIndex(
+        body=body,
+        length=sum(body.values()),
+        names=frozenset(_terms(" ".join(s for s, _ in symbols if not s.startswith("<")))),
+        path=frozenset(_terms(rel)),
+        symbols=symbols,
+    )
+
+
+def _indexes(workspace: Path, files: list[Path]) -> dict[str, _FileIndex]:
+    root = workspace.resolve()
+    out: dict[str, _FileIndex] = {}
+    for fp in files:
+        try:
+            full = fp if fp.is_relative_to(root) else fp.resolve()
+            rel = full.relative_to(root).as_posix()
+            st = full.stat()
+        except (OSError, ValueError):
+            continue
+        out[rel] = _index(str(full), rel, st.st_mtime_ns, st.st_size)
+    return out
+
+
+def _bare(symbol: str) -> str:
+    return symbol.split()[-1].removeprefix("id:").lstrip(".#").lower()
+
+
+def _score(indexes: dict[str, _FileIndex], asked: str) -> dict[str, float]:
+    terms = set(_terms(asked))
+    asked_l = asked.replace("\\", "/").lower()
+    # Names the user typed as code (handleSlider, read_file), not plain words.
+    idents = {
+        w.lower() for w in _IDENT.findall(asked) if "_" in w.strip("_") or re.search(r"[a-z][A-Z]", w)
+    }
+    wants_tests = "test" in terms
+    total = max(1, len(indexes))
+    avg_len = sum(i.length for i in indexes.values()) / total or 1.0
+    rarity = {}
+    for t in terms:
+        df = sum(t in i.body or t in i.path for i in indexes.values())
+        rarity[t] = math.log(1 + (total - df + 0.5) / (df + 0.5))
+    scores: dict[str, float] = {}
+    for rel, idx in indexes.items():
+        s = 0.0
+        for t in terms:
+            if tf := idx.body.get(t, 0):
+                s += rarity[t] * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * idx.length / avg_len))
+            s += rarity[t] * (2.0 * (t in idx.path) + (t in idx.names))
+        if not wants_tests and _TEST_PATH.search(rel):
+            s *= 0.4
+        if idents and not idents.isdisjoint(_bare(n) for n, _ in idx.symbols):
+            s += 30.0
+        name = rel.rsplit("/", 1)[-1].lower()
+        if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-])", asked_l):
+            s += 60.0 if rel.lower() in asked_l else 40.0
+        scores[rel] = s
+    return scores
 
 
 def score_files(
@@ -118,51 +233,7 @@ def score_files(
     user_text: str,
     query: str | None = None,
 ) -> dict[str, float]:
-    tokens = _query_tokens(user_text, query)
-    user_l = user_text.lower()
-    scores: dict[str, float] = defaultdict(float)
-    symbol_to_files: dict[str, list[str]] = defaultdict(list)
-    file_symbols: dict[str, list[str]] = {}
-
-    for fp in files:
-        rel = _rel(workspace, fp)
-        rel_l = rel.lower()
-        if rel_l in user_l or fp.name.lower() in user_l:
-            scores[rel] += 24.0
-        for part in rel.replace("\\", "/").split("/"):
-            if part and part.lower() in tokens:
-                scores[rel] += 4.0
-        try:
-            text = fp.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        syms = extract_symbols(text, fp.suffix)
-        file_symbols[rel] = syms
-        for sym in syms:
-            key = sym.split()[-1] if sym.startswith(("def ", "class ", "id:")) else sym
-            key = key.removeprefix("id:")
-            symbol_to_files[key.lower()].append(rel)
-            if key.lower() in tokens or key.lower() in user_l:
-                scores[rel] += 8.0
-        for tok in tokens:
-            if len(tok) >= 4 and tok in text.lower():
-                scores[rel] += 1.5
-
-    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-    if not ranked:
-        for fp in files[:20]:
-            scores[_rel(workspace, fp)] += 0.5
-        ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-
-    top_rels = {r for r, _ in ranked[:15]}
-    for rel in list(top_rels):
-        for sym in file_symbols.get(rel, []):
-            key = sym.split()[-1].lower().removeprefix("id:")
-            for other in symbol_to_files.get(key, []):
-                if other != rel:
-                    scores[other] += 2.0
-
-    return dict(scores)
+    return _score(_indexes(workspace, files), f"{user_text} {query or ''}")
 
 
 def build_repo_map_text(
@@ -173,48 +244,32 @@ def build_repo_map_text(
     max_files: int = 12,
     max_chars: int = 5500,
 ) -> str:
-    files = collect_source_files(workspace)
-    if not files:
+    indexes = _indexes(workspace, collect_source_files(workspace))
+    if not indexes:
         return "(no source files found in workspace)"
-    scores = score_files(workspace, files, user_text=user_text, query=query)
-    ranked = sorted(
-        ((rel, sc) for rel, sc in scores.items()),
-        key=lambda kv: (kv[1], kv[0]),
-        reverse=True,
-    )[: max(1, max_files)]
+    asked = f"{user_text} {query or ''}"
+    terms = set(_terms(asked))
+    scores = _score(indexes, asked)
+    ranked = sorted(scores, key=lambda rel: (-scores[rel], rel))[: max(1, max_files)]
+    # Far behind the best match is noise that costs context.
+    floor = scores[ranked[0]] * 0.25
+    ranked = [rel for rel in ranked if scores[rel] >= floor]
 
-    lines: list[str] = [
-        "# repo_map (ranked — use read_file / read_block on paths you need)",
-    ]
+    lines = ["# repo_map (best match first; name:line — read_file the lines you need)"]
     if query:
         lines.append(f"# query: {query.strip()[:120]}")
-    lines.append(f"# workspace files scanned: {len(files)}")
-    lines.append("")
-
-    for rel, sc in ranked:
-        fp = workspace / rel
-        if not fp.is_file():
-            continue
-        try:
-            text = fp.read_text(encoding="utf-8", errors="replace")
-        except OSError:
-            continue
-        syms = extract_symbols(text, fp.suffix)
-        lines.append(f"## {rel}  (score={sc:.0f})")
-        if syms:
-            sample = syms[:14]
-            lines.append("  symbols: " + ", ".join(sample))
-            if len(syms) > len(sample):
-                lines.append(f"  … +{len(syms) - len(sample)} more")
-        else:
-            lines.append("  symbols: (none — use outline_file)")
-        lines.append("")
-        body = "\n".join(lines)
-        if len(body) >= max_chars:
-            lines = lines[:-2]
+    lines += [f"# workspace files scanned: {len(indexes)}", ""]
+    for rel in ranked:
+        syms = indexes[rel].symbols
+        # Symbols that share a word with the task first, then file order.
+        show = sorted(syms, key=lambda s: -len(terms.intersection(_terms(s[0]))))[:14]
+        lines.append(f"## {rel}")
+        if show:
+            more = f", … +{len(syms) - len(show)} more" if len(syms) > len(show) else ""
+            lines.append("  " + ", ".join(f"{n}:{ln}" for n, ln in show) + more)
+        if sum(len(x) + 1 for x in lines) >= max_chars:
             lines.append("… (truncated — call repo_map with a narrower query)")
             break
-
     out = "\n".join(lines).strip()
     if len(out) > max_chars:
         out = out[: max_chars - 40].rstrip() + "\n… (char cap)"

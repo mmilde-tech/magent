@@ -1,0 +1,1 @@
+Adding a long new function to an existing file is rejected for changing too many lines, although no existing line is touched. Only changed or removed lines should count toward that limit. Find the cause and fix it.

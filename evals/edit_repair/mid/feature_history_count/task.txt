@@ -1,0 +1,1 @@
+The /history command always shows the last 25 changes. Let it take an optional number: /history 5 shows only the last 5. Without a number it keeps showing 25. If the argument is not a positive whole number, show a usage error the same way the other commands do, and show no changes.

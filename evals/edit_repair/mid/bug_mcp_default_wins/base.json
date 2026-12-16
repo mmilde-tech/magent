@@ -1,0 +1,9 @@
+{
+  "broken": [
+    {
+      "path": "core/mcp_config.py",
+      "old": "        if found:\n            return found\n        if sep:\n            return default\n",
+      "new": "        if sep:\n            return default\n        if found:\n            return found\n"
+    }
+  ]
+}

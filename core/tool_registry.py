@@ -649,18 +649,19 @@ def _build_tool_schemas() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "run_check",
-                "description": "EDIT-only: project_tests, tsc, python_file, node_file, or eslint.",
+                "description": "Run a project check. Leave kind empty to pick tests or type check; pass path for one file.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "kind": {
                             "type": "string",
-                            "description": "project_tests|tsc|python_file|node_file|eslint",
+                            "enum": ["auto", "project_tests", "tsc", "python_file", "node_file", "eslint"],
+                            "default": "auto",
                         },
                         "path": {"type": "string", "default": ""},
                         "timeout_sec": {"type": "integer", "default": 180},
                     },
-                    "required": ["kind"],
+                    "required": [],
                 },
             },
         },
@@ -1553,7 +1554,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 permission=perm,
                 timeout_sec=int(args.get("timeout_sec", 180)),
             )
-            if result.get("success"):
+            if result.get("success") and result.get("runner") != "validate_syntax":
                 ctx.run_check_passed_this_turn = True
             return result
         if name == "verify_file":

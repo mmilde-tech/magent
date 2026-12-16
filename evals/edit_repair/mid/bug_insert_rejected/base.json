@@ -1,0 +1,9 @@
+{
+  "broken": [
+    {
+      "path": "core/edit_line_budget.py",
+      "old": "    return diff_line_stats(diff)[1]",
+      "new": "    return max(diff_line_stats(diff))"
+    }
+  ]
+}

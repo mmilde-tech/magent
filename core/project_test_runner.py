@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -94,6 +95,17 @@ def _has_pytest_project(workspace: Path) -> bool:
     return (workspace / "tests").is_dir() or (workspace / "test").is_dir()
 
 
+def _has_python_test_file(ws: Path) -> bool:
+    """The project's own tests only: installed packages ship test files too."""
+    for _dir, dirs, files in os.walk(ws):
+        dirs[:] = [
+            d for d in dirs if not d.startswith(".") and d not in ("node_modules", "venv", "site-packages")
+        ]
+        if any(f.startswith("test_") and f.endswith(".py") for f in files):
+            return True
+    return False
+
+
 def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None:
     ws = workspace.resolve()
     npm = _npm_runner(ws)
@@ -111,7 +123,7 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
     tests_dir = ws / rel / "tests" if rel != "." else ws / "tests"
     if not tests_dir.is_dir() and (ws / "tests").is_dir():
         tests_dir = ws / "tests"
-    if tests_dir.is_dir() or any(ws.rglob("test_*.py")):
+    if tests_dir.is_dir() or _has_python_test_file(ws):
         py = resolve_project_python(ws)
         discover = rel if rel != "." else "tests"
         argv = py + [

@@ -20,9 +20,19 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from evals.edit_repair.mid.materialize import is_mid_fixture, materialize  # noqa: E402
+
 FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
 BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
 LIVE_CHECKPOINT_PATH = BASELINES_DIR / "live_run_checkpoint.json"
+
+
+def use_mid_baselines() -> None:
+    """Keep mid-size scores apart from the small fixtures' scores."""
+    global BASELINES_DIR, LIVE_CHECKPOINT_PATH
+    BASELINES_DIR = BASELINES_DIR / "mid"
+    LIVE_CHECKPOINT_PATH = BASELINES_DIR / "live_run_checkpoint.json"
+    BASELINES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def live_result_from_dict(row: dict) -> LiveResult:
@@ -140,7 +150,31 @@ def _run_script(path: Path, *, workspace: Path | None = None) -> tuple[bool, str
     return p.returncode == 0, out.strip()
 
 
+def _guard_script(fixture_dir: Path) -> Path:
+    own = fixture_dir / "must_still_pass.py"
+    return own if own.is_file() else fixture_dir.parent / "must_still_pass.py"
+
+
+def _run_mid_plumbing(fixture_dir: Path) -> PlumbingResult:
+    """Broken project must fail the check, the stored solution must pass it."""
+    with tempfile.TemporaryDirectory(prefix="magent_mid_eval_") as td:
+        broken = materialize(fixture_dir, Path(td) / "broken")
+        solved = materialize(fixture_dir, Path(td) / "solved", solved=True)
+        broken_ok, broken_out = _run_script(fixture_dir / "check.py", workspace=broken)
+        solved_ok, solved_out = _run_script(fixture_dir / "check.py", workspace=solved)
+        guard_ok, guard_out = _run_script(_guard_script(fixture_dir), workspace=broken)
+    return PlumbingResult(
+        fixture=fixture_dir.name,
+        check_passes_on_broken_fixture=not broken_ok and solved_ok,
+        must_still_pass_on_broken=guard_ok,
+        check_output=broken_out if solved_ok else f"solution fails: {solved_out}",
+        guard_output=guard_out,
+    )
+
+
 def run_plumbing(fixture_dir: Path) -> PlumbingResult:
+    if is_mid_fixture(fixture_dir):
+        return _run_mid_plumbing(fixture_dir)
     check = fixture_dir / "check.py"
     guard = fixture_dir / "must_still_pass.py"
     ok_check, out_check = _run_script(check, workspace=fixture_dir / "project")
@@ -177,6 +211,8 @@ def list_fixtures(roots: list[Path] | None = None) -> list[Path]:
 
 
 def copy_fixture_project(fixture_dir: Path, dest: Path) -> Path:
+    if is_mid_fixture(fixture_dir):
+        return materialize(fixture_dir, dest)
     src = fixture_dir / "project"
     if not src.is_dir():
         raise FileNotFoundError(f"No project/ under {fixture_dir}")
@@ -245,8 +281,6 @@ def run_live_fixture(
             with tempfile.TemporaryDirectory(prefix="magent_edit_eval_") as td:
                 ws = Path(td)
                 copy_fixture_project(fixture_dir, ws)
-                check_ok_before, _ = _run_script(fixture_dir / "check.py")
-                _ = check_ok_before
 
                 model_override = model
 
@@ -286,7 +320,7 @@ def run_live_fixture(
                     fixture_dir / "check.py", workspace=workspace
                 )
                 guard_ok, guard_out = _run_script(
-                    fixture_dir / "must_still_pass.py", workspace=workspace
+                    _guard_script(fixture_dir), workspace=workspace
                 )
 
                 edit_tools = {

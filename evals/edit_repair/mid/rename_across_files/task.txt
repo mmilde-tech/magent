@@ -1,0 +1,1 @@
+Rename the function read_path_label to display_path everywhere in the project. Behaviour must not change.

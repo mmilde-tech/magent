@@ -92,5 +92,7 @@ def maybe_revert_js_regression(
         "current_errors": probe.get("errors"),
         "new_since_baseline": new_errs,
     }
-    out["revert_excerpt"] = revert_region_excerpt(before_text, attempted_after)
+    out["revert_excerpt"] = revert_region_excerpt(
+        workspace, norm, backups=backups, before_text=before_text, after_text=attempted_after
+    )
     return out

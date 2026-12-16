@@ -1,0 +1,1 @@
+Searching for files by a pattern that includes a folder, such as tools/*.py, always returns nothing. A pattern like *.py works. Find the cause and fix it.

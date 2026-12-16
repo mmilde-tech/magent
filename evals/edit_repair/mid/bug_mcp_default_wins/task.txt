@@ -1,0 +1,1 @@
+An MCP server whose header is written as ${API_TOKEN:-none} always sends "none", even when the API_TOKEN environment variable is set. Find the cause and fix it.

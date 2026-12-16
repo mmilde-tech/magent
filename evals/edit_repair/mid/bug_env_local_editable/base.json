@@ -1,0 +1,9 @@
+{
+  "broken": [
+    {
+      "path": "security/protected_paths.py",
+      "old": "    if base == \".env\" or base.startswith(\".env.\"):",
+      "new": "    if base == \".env\":"
+    }
+  ]
+}

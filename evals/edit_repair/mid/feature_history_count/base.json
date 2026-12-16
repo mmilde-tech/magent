@@ -1,0 +1,9 @@
+{
+  "solution": [
+    {
+      "path": "interface/commands.py",
+      "old": "        changes = session.backups.recent_changes(25)\n",
+      "new": "        count = args[0] if args else \"25\"\n        if not count.isdigit() or int(count) < 1:\n            ui.error(\"Usage: /history [count]\")\n            return CommandResult(True)\n        changes = session.backups.recent_changes(int(count))\n"
+    }
+  ]
+}

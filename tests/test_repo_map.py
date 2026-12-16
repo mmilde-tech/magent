@@ -14,6 +14,25 @@ from security.backups import BackupStore
 
 
 class RepoMapTests(unittest.TestCase):
+    def test_finds_the_right_file_in_a_real_project(self) -> None:
+        from evals.repo_map.run import ranks
+
+        missed = [task for task, rank in ranks() if not 0 < rank <= 5]
+        self.assertLessEqual(len(missed), 2, missed)
+
+    def test_large_page_does_not_outrank_the_module(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "docs.html").write_text(
+                "<section>the session and the folder approval for a user</section>\n" * 300, encoding="utf-8"
+            )
+            (ws / "approval.go").write_text(
+                "package x\n\ntype SessionApproval struct{}\n\nfunc ApproveFolder(session string) {}\n", encoding="utf-8"
+            )
+            text = build_repo_map_text(ws, user_text="folder approval is lost for the session")
+            self.assertLess(text.index("approval.go"), (text + "docs.html").index("docs.html"))
+            self.assertIn("ApproveFolder:5", text)
+
     def test_ranks_named_file(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

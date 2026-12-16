@@ -1,0 +1,1 @@
+find_files never returns more than 80 results. Make that maximum configurable with the environment variable MAGENT_FIND_FILES_MAX (default 80), as FIND_FILES_MAX in config.py, following how the project defines its other limits.

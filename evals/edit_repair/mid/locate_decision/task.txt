@@ -1,0 +1,1 @@
+Which function finally decides that an MCP tool call may run without asking the user? Do not change any code. Create ANSWER.md containing only the file path and the function name.

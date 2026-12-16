@@ -376,7 +376,12 @@ python scripts/run_edit_evals.py --live --fixture ts_missing_null_check,web_shar
 
 **Note:** Fixture `web_event_delegation` is a **minimal** slider/delegation sample — same bug class as a gradient generator, not your real project tree.
 
-### 16.3 Test environment
+### 16.3 Mid-size project tasks and repo_map
+
+- `python scripts/run_edit_evals.py --mid --plumbing-only` / `--mid --live` — eight tasks on a pinned 400-file project ([README](../evals/edit_repair/mid/README.md)). Run it before and after changes to prompts, gates, or context.
+- `python -m evals.repo_map.run` — no model needed: is the right file near the top of `repo_map`? Add a case when the map misses.
+
+### 16.4 Test environment
 
 ```powershell
 pip install -r requirements.txt -r requirements-dev.txt
@@ -474,6 +479,8 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 - **Reads outside the workspace** with user approval; writes stay strict.
 - **Reply limit 16384** and recovery of cut-off `write_file` calls (`append`).
 - **Backslash fidelity** in `edit_file` / `apply_patch`.
+- **`repo_map`** ranks by word rarity with names and paths weighted (`core/repo_map.py`): up to 6000 files, `.gitignore` respected, more languages, line numbers. Right file in the top 3 for 12 of 12 test questions (was 0).
+- **`run_check`** picks a fitting check when `kind` is empty or does not fit; **`run_tests`** is offered only when the project has tests.
 - **`inline_scripts`:** local ES modules put into the page so it opens from `file://`.
 
 When comparing live eval scores across commits, always note **model id**, **harness flags**, and whether **fixture definitions** changed.

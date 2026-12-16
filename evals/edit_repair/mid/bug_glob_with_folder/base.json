@@ -1,0 +1,9 @@
+{
+  "broken": [
+    {
+      "path": "tools/filesystem.py",
+      "old": "if not fnmatch(name, q) and not fnmatch(rel.replace(\"\\\\\", \"/\"), q):",
+      "new": "if not fnmatch(name, q):"
+    }
+  ]
+}

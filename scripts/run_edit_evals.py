@@ -84,6 +84,11 @@ def main() -> int:
         action="store_true",
         help="Continue a paused live run from evals/edit_repair/baselines/live_run_checkpoint.json",
     )
+    parser.add_argument(
+        "--mid",
+        action="store_true",
+        help="Use the mid-size project tasks (evals/edit_repair/mid) instead of the small fixtures",
+    )
     args = parser.parse_args()
 
     ws = Path(args.workspace).resolve() if args.workspace else ROOT
@@ -91,7 +96,15 @@ def main() -> int:
         ws,
         include_bundled=not args.no_bundled,
     )
-    names = list_fixtures(scope.fixture_roots)
+    if args.mid:
+        from evals.edit_repair.mid.materialize import MID_ROOT, base_available
+        from evals.edit_repair.runner import use_mid_baselines
+
+        if not base_available():
+            print("The pinned commit is missing: run git fetch --unshallow", file=sys.stderr)
+            return 1
+        use_mid_baselines()
+    names = list_fixtures([MID_ROOT] if args.mid else scope.fixture_roots)
     if args.fixture:
         wanted = {n.strip() for n in args.fixture.split(",") if n.strip()}
         names = [p for p in names if p.name in wanted]
@@ -115,7 +128,14 @@ def main() -> int:
         if args.write_plumbing_baseline:
             path = write_plumbing_baseline(rows)
             print(f"Plumbing baseline written: {path}", file=sys.stderr)
-        bad = [r for r in rows if not r.must_still_pass_on_broken]
+        bad = [
+            r
+            for r in rows
+            if not r.must_still_pass_on_broken or (args.mid and not r.check_passes_on_broken_fixture)
+        ]
+        if args.mid:
+            for r in bad:
+                print(f"{r.fixture}: {r.check_output}\n{r.guard_output}", file=sys.stderr)
         return 0 if not bad else 1
 
     if not args.live:

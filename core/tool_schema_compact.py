@@ -95,15 +95,13 @@ def filter_schemas_for_workspace(
 ) -> list[dict]:
     if workspace is None:
         return schemas
+    from core.project_test_runner import detect_test_runner
     from evals.edit_repair.discover import is_magent_source_workspace
 
-    if is_magent_source_workspace(workspace):
-        return schemas
-    return [
-        s
-        for s in schemas
-        if s.get("function", {}).get("name") not in _MAINTAINER_ONLY_TOOLS
-    ]
+    hidden = set() if is_magent_source_workspace(workspace) else set(_MAINTAINER_ONLY_TOOLS)
+    if detect_test_runner(workspace) is None:
+        hidden.add("run_tests")  # offered again next turn once the project has tests
+    return [s for s in schemas if s.get("function", {}).get("name") not in hidden]
 
 
 def sanitize_eval_output(text: str, *, workspace: Path | None = None) -> str:
