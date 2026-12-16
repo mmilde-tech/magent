@@ -237,7 +237,12 @@ def build_user_message_content(
         from core.fix_plan_turn import fix_plan_turn_suffix
         from core.repo_map_turn import repo_map_turn_suffix
 
-        fp_suf = fix_plan_turn_suffix(user_text, ask_mode=ask_mode)
+        from tools.inline_scripts import file_url_turn_suffix
+
+        # A known cause with a one-call fix needs no issue list first.
+        fp_suf = file_url_turn_suffix(workspace, user_text) or fix_plan_turn_suffix(
+            user_text, ask_mode=ask_mode
+        )
         if fp_suf and fp_suf not in user_content:
             user_content = user_content.rstrip() + fp_suf
         rm_suf = repo_map_turn_suffix(workspace, user_text, ask_mode=ask_mode)
@@ -258,6 +263,7 @@ def setup_turn(
     backups: BackupStore,
     ui: AgentUI,
     trim_messages_cb: Any,
+    read_grants: set[Path] | None = None,
 ) -> TurnSetupResult:
     from core.agent_profile import apply_agent_profile
 
@@ -290,6 +296,10 @@ def setup_turn(
         user_text, image_paths, modes, edit_file_scope, workspace, ask_mode=ask_mode
     )
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
+    if not modes.vision_qa_turn:
+        from core.mcp_hub import prepare_mcp_for_turn
+
+        prepare_mcp_for_turn(workspace)
     # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
     effective_perm = permission
     tools = (
@@ -300,8 +310,15 @@ def setup_turn(
             include_web_smoke=smoke_tools,
             workspace=workspace,
             permission=effective_perm,
+            agent_ask_mode=ask_mode,
         )
     )
+    if (
+        modes.read_only_turn
+        and isinstance(user_content, str)
+        and any(t["function"]["name"].startswith("mcp__") for t in tools or [])
+    ):
+        user_content += "\n- mcp__* tools are also allowed when the question is about a connected app."
     tool_context = ToolContext(
         workspace=workspace,
         permission=effective_perm,
@@ -310,6 +327,7 @@ def setup_turn(
         agent_ask_mode=ask_mode,
         planning_mode=planning_mode,
         user_text=user_text,
+        read_grants=read_grants if read_grants is not None else set(),
     )
     note = mode_report.activity_note
     if note:

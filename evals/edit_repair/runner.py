@@ -221,6 +221,10 @@ def run_live_fixture(
     import config as _config
 
     _config.ACT_REPORT_GATE_ENABLED = False
+    # The developer's own MCP servers must not change scores (or be called by an eval).
+    prev_mcp = (os.environ.get("MAGENT_MCP"), _config.MCP_ENABLED)
+    os.environ["MAGENT_MCP"] = "0"
+    _config.MCP_ENABLED = False
 
     import sys
 
@@ -342,6 +346,11 @@ def run_live_fixture(
         _config.ACT_REPORT_GATE_ENABLED = os.environ.get(
             "MAGENT_ACT_REPORT_GATE", "1"
         ).lower() not in ("0", "false", "no")
+        if prev_mcp[0] is None:
+            os.environ.pop("MAGENT_MCP", None)
+        else:
+            os.environ["MAGENT_MCP"] = prev_mcp[0]
+        _config.MCP_ENABLED = prev_mcp[1]
     return results
 
 

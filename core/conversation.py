@@ -133,7 +133,8 @@ COMPACT_CORE_RULES = """Rules:
 - Workflow: search_in_files → read_file(start_line,end) around the hit → edit_file. Read whole files only when under ~200 lines.
 - read_file before editing that path (session); use line_numbers.
 - On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
-- validate_syntax on touched files before claiming done; stay inside the workspace.
+- validate_syntax on touched files before claiming done; edit only inside the workspace.
+- When the user points to another folder (parent, sibling, absolute path), read it with the read/list/search tools (e.g. path ".."); mAgent asks the user for permission.
 - Smallest change that satisfies the user; use correct file extensions for each language.
 - run_tests / run_check reproduce fixes; run_terminal needs FULL permission; git_commit only when asked.
 - Follow the user's current message — project memory and old tool output may be stale.
@@ -255,6 +256,9 @@ def build_system_prompt(
         figma_block = ""
 
     core_rules = COMPACT_CORE_RULES
+    from core.mcp_hub import mcp_prompt_block
+
+    mcp_block = mcp_prompt_block(ws)
 
     return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
 {edit_eval_block}
@@ -264,7 +268,7 @@ Permission: {mode_label(permission)}
 Shell: run_terminal ({shell_name()}) only works when user sets FULL ACCESS via /permissions.
 
 {core_rules}
-{figma_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
+{figma_block}{mcp_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
 
 
 def build_system_prompt_for_turn(

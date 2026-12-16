@@ -312,6 +312,13 @@ def handle_slash_command(
         run_smoke_fixup_command(session, ui)
         return CommandResult(True)
 
+    if cmd == "/mcp":
+        from interface.mcp_commands import handle_mcp_command
+
+        handle_mcp_command(line, args, workspace=session.workspace, ui=ui)
+        session.refresh_system_prompt()
+        return CommandResult(True)
+
     if cmd == "/server":
         from core import llama_server
 

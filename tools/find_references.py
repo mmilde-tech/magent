@@ -9,10 +9,12 @@ from __future__ import annotations
 import os
 import re
 from collections import defaultdict
+from collections.abc import Collection
 from pathlib import Path
 
 from config import PermissionMode
-from security.workspace_guard import resolve_in_workspace
+from security.protected_paths import protected_path_reason
+from security.workspace_guard import is_readable_path, read_path_label, resolve_for_read
 from tools.filesystem import MAX_READ_BYTES, TextReadFailure, read_workspace_text_file
 
 _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent", ".pytest_cache"}
@@ -60,6 +62,7 @@ def tool_find_references(
     *,
     permission: PermissionMode = PermissionMode.EDIT,
     max_matches: int = _DEFAULT_CAP,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     _ = permission
     sym = (symbol or "").strip()
@@ -68,7 +71,7 @@ def tool_find_references(
     if len(sym) > 120:
         return {"success": False, "error": "symbol too long"}
     try:
-        root = resolve_in_workspace(workspace, path)
+        root = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return {"success": False, "error": str(e)}
     if not root.exists():
@@ -96,8 +99,13 @@ def tool_find_references(
             if fp.suffix.lower() in _SKIP_SUFFIX or fp.is_symlink():
                 continue
             try:
-                fp.resolve().relative_to(ws_root)
-            except (ValueError, OSError):
+                resolved = fp.resolve()
+            except OSError:
+                continue
+            if not is_readable_path(workspace, resolved, read_grants):
+                continue
+            rel = read_path_label(workspace, resolved)
+            if not resolved.is_relative_to(ws_root) and protected_path_reason(rel):
                 continue
             try:
                 if fp.stat().st_size > MAX_READ_BYTES:
@@ -109,7 +117,6 @@ def tool_find_references(
             except OSError:
                 continue
             files_scanned += 1
-            rel = str(fp.relative_to(ws_root)).replace("\\", "/")
             for lineno, line in enumerate(text.splitlines(), start=1):
                 if total >= cap:
                     break

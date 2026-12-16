@@ -27,6 +27,7 @@ _REQUIRED: dict[str, tuple[str, ...]] = {
     "create_directory": ("path",),
     "validate_syntax": ("path",),
     "fix_css_duplicate_selectors": ("path",),
+    "inline_scripts": ("path",),
     "verify_file": ("path",),
     "verify_runtime": ("page", "steps"),
     "outline_file": ("path",),

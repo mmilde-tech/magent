@@ -473,6 +473,7 @@ class AgentUI:
 | `/project analyze` | Re-scan workspace + LLM refine memory |
 | `/project forget` | Drop past tasks + open threads from memory (keeps manual notes) |
 | `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, runtime-verify.yaml, Playwright |
+| `/mcp` | MCP servers: list, add, sign in, tools (`/mcp help`) |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
 | `/serverlog [N]` | Last N lines of the llama-server log (default 30) |
 | `/smoke` | Built-in headless browser smoke (mAgent Playwright; not npm) |

@@ -5,13 +5,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 
 from config import PermissionMode
 from security.backups import BackupStore
 from security.permissions import can_write
 from security.protected_paths import protected_path_reason_resolved
-from security.workspace_guard import resolve_in_workspace
+from security.workspace_guard import resolve_for_read, resolve_in_workspace
 from tools.block_resolve import BlockSpan, resolve_block_span
 from tools import filesystem as fs_tools
 
@@ -21,12 +22,14 @@ def tool_read_block(
     path: str,
     selector: str,
     permission: PermissionMode = PermissionMode.EDIT,
+    *,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     blocked = protected_path_reason_resolved(workspace, path)
     if blocked:
         return {"success": False, "error": blocked, "path": path}
     try:
-        target = resolve_in_workspace(workspace, path)
+        target = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return {"success": False, "error": str(e)}
     if not target.is_file():

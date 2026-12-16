@@ -12,6 +12,11 @@ PROTECTED_RELATIVE = (
     ".git",
     ".env",
     ".local-agent/verify.yaml",
+    # MCP definitions start programs; approvals and sign-in tokens are the user's alone.
+    ".local-agent/mcp.json",
+    ".local-agent/mcp_servers.json",
+    ".local-agent/mcp_trust.json",
+    ".local-agent/mcp_auth.json",
 )
 
 # Shadow copies under workspace/backups/<hash>/ (confused with mAgent's real backup store).

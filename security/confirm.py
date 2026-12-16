@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Collection
 from pathlib import Path
 
 import config
@@ -14,11 +15,35 @@ from security.package_install import format_package_install_prompt, parse_instal
 from security.permissions import can_run_shell
 from security.protected_paths import protected_path_reason, protected_path_reason_resolved
 from security.shell_exfil import shell_exfil_confirm_reason
+from security.workspace_guard import outside_read_target
+
+# Tools that may read outside the workspace once the user approves the path.
+OUTSIDE_READ_TOOLS = frozenset(
+    {
+        "list_directory",
+        "find_files",
+        "project_tree",
+        "read_file",
+        "read_block",
+        "outline_file",
+        "search_in_files",
+        "find_references",
+    }
+)
+
+
+def outside_read_request(
+    name: str, args: dict, workspace: Path, read_grants: Collection[Path] = ()
+) -> Path | None:
+    """Outside path this call wants to read and the user has not approved yet."""
+    if name not in OUTSIDE_READ_TOOLS:
+        return None
+    return outside_read_target(workspace, str(args.get("path") or "."), read_grants)
 
 
 def _tool_path_candidates(name: str, args: dict) -> list[str]:
     paths: list[str] = []
-    if name in ("write_file", "edit_file", "apply_patch", "delete_file"):
+    if name in ("write_file", "edit_file", "apply_patch", "delete_file", "inline_scripts"):
         paths.append(str(args.get("path", "") or ""))
     elif name == "rename_file":
         paths.append(str(args.get("old_path", "") or ""))
@@ -40,6 +65,7 @@ def tool_needs_confirmation(
     permission=None,
     allowed_shell_commands: frozenset[str] | set[str] | None = None,
     relax_shell_confirm: bool = False,
+    read_grants: Collection[Path] = (),
 ) -> tuple[bool, str, object | None]:
     """Return (needs_confirm, human-readable reason, optional PackageInstallRequest)."""
     try:
@@ -55,6 +81,18 @@ def tool_needs_confirmation(
         )
         if reason:
             return True, reason, None
+
+    if workspace is not None:
+        outside = outside_read_request(name, args, workspace, read_grants)
+        if outside is not None:
+            scope = "this folder and everything in it" if outside.is_dir() else "this file"
+            return (
+                True,
+                f"Read outside the workspace?\n{outside}\n"
+                f"({name} — allows reading {scope} until you quit mAgent. "
+                "File edits stay limited to the workspace.)",
+                None,
+            )
 
     if name == "delete_file":
         return True, f"Delete file: {args.get('path', '?')}", None
@@ -156,7 +194,10 @@ def tool_needs_confirmation(
             return False, "", None
         return (
             True,
-            f"MCP external tool (confirm before run):\n{name}\n{arguments_json[:400]}",
+            (
+                f"Run MCP tool {name}?\n{arguments_json[:2000]}"
+                + ("\n… (arguments truncated)" if len(arguments_json) > 2000 else "")
+            ),
             None,
         )
 

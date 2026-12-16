@@ -4,13 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "magent"
-version = "0.1.2"
+version = "0.1.3"
 description = "Local coding agent (llama-server + optional VLM; LM Studio fallback)"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "See LICENSE file" }
 dependencies = [
     "openai>=1.40.0,<2",
+    "httpx>=0.27,<1",
     "rich>=14.2,<15",
     "prompt_toolkit>=3.0.43,<4",
     "textual>=8.0.0,<9",

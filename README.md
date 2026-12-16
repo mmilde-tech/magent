@@ -83,7 +83,7 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **Screenshots / vision bridge** — `Ctrl+Shift+V`, **F2**, `/attach`, or **paste a quoted image path** in the task (`"C:\...\shot.png" describe the image`). VLM on :8081 summarizes once; Qwen Coder gets text. **Describe / read image** = answer only (no `project_tree` or shell). **Fix / build from screenshot** = vision summary + edit tools
 - **Model control** — `/model`, `/model sync` (llama alias or LM Studio load)
 - **Package install prompts** — explicit Allow/Deny before `pip` / `npm` / etc.
-- **Optional MCP** — stdio servers via `.local-agent/mcp.json`; tools as `mcp__server__tool` (`MAGENT_MCP=0` default); see [docs/MCP.md](docs/MCP.md)
+- **MCP servers** — connect other apps (local or remote, browser sign-in) with `/mcp` or Desktop Settings → MCP; see [docs/MCP.md](docs/MCP.md)
 - **Workspace profile** — `.local-agent/magent.profile.yaml` for MCP, repo_map, gates (env `MAGENT_*` wins)
 - **Harness Phase 3** — default **EDIT / EXPLORE** step budgets (`MAGENT_HARNESS_SIMPLE_MODES`); compact system prompt (`MAGENT_COMPACT_SYSTEM_PROMPT`); legacy per-mode caps when `MAGENT_HARNESS_SIMPLE_MODES=0`
 - **Project memory** — scans manifests/README into `<workspace>/.local-agent/project_memory/`
@@ -130,7 +130,9 @@ Or run mAgent and use **`/resume YOUR_SESSION_ID`** (id from **`/sessions`** or 
 
 Use **`/diff path`** after resume before more destructive edits. One active agent per workspace is safest.
 
-## VS Code / Cursor
+## VS Code / Cursor / Claude Code
+
+**Contributing to mAgent:** start with [AGENTS.md](AGENTS.md) and the full architecture reference [docs/CLAUDE_CODE_DEVELOPER.md](docs/CLAUDE_CODE_DEVELOPER.md).
 
 Open the **mAgent** repo as the workspace (so `main.py` and `.venv` resolve). **Terminal → Run Task…** and pick e.g. **mAgent: Classic UI (IDE terminal)** or **mAgent: Textual UI** — you’ll be prompted for the project path (`-w`); default is the opened folder.
 

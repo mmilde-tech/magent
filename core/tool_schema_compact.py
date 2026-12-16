@@ -29,12 +29,36 @@ def estimate_tool_schema_tokens(schemas: list[dict]) -> int:
 def _strip_schema_descriptions(node: Any) -> None:
     """Remove description fields from JSON-schema nodes (in-place)."""
     if isinstance(node, dict):
-        node.pop("description", None)
+        # Only text: a *parameter* named "description" is a nested schema and must stay.
+        if isinstance(node.get("description"), str):
+            del node["description"]
         for v in node.values():
             _strip_schema_descriptions(v)
     elif isinstance(node, list):
         for item in node:
             _strip_schema_descriptions(item)
+
+
+def _shorten(text: str, cap: int) -> str:
+    if len(text) <= cap:
+        return text
+    cut = text[: cap - 1]
+    if " " in cut:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut + "…"
+
+
+def _shorten_param_descriptions(params: dict[str, Any], cap: int) -> None:
+    """MCP tools are unknown to the model: keep one short description per argument."""
+    props = params.get("properties")
+    kept = {
+        k: _shorten(str(v["description"]).strip(), cap)
+        for k, v in (props.items() if isinstance(props, dict) else ())
+        if isinstance(v, dict) and v.get("description")
+    }
+    _strip_schema_descriptions(params)
+    for k, desc in kept.items():
+        params["properties"][k]["description"] = desc
 
 
 def compact_tool_schemas(
@@ -52,15 +76,15 @@ def compact_tool_schemas(
         if not isinstance(fn, dict):
             out.append(s)
             continue
+        is_mcp = str(fn.get("name") or "").startswith("mcp__")
         desc = str(fn.get("description") or "").strip()
-        if len(desc) > cap:
-            cut = desc[: cap - 1]
-            if " " in cut:
-                cut = cut.rsplit(" ", 1)[0]
-            fn["description"] = cut + "…"
+        fn["description"] = _shorten(desc, cap * 2 if is_mcp else cap)
         params = fn.get("parameters")
         if isinstance(params, dict):
-            _strip_schema_descriptions(params)
+            if is_mcp:
+                _shorten_param_descriptions(params, cap)
+            else:
+                _strip_schema_descriptions(params)
         out.append(s)
     return out
 

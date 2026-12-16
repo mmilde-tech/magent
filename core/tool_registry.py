@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,10 @@ class ToolContext:
     tests_passed_this_turn: bool = False
     run_check_passed_this_turn: bool = False
     user_text: str = ""
+    mcp_calls_ok: int = 0
+    should_cancel: Callable[[], bool] | None = None
+    # Outside paths the user approved for reading (shared with AgentSession).
+    read_grants: set[Path] = field(default_factory=set)
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -92,7 +97,13 @@ def openai_tool_schemas(
     include_web_smoke: bool = True,
     workspace: Path | None = None,
     permission: PermissionMode | None = None,
+    agent_ask_mode: bool | None = None,
 ) -> list[dict]:
+    """``ask_only`` limits file tools; ``agent_ask_mode`` (default: same) limits MCP tools.
+
+    A plain question in ACT mode is an ``ask_only`` turn, but "what are my open tickets?"
+    still needs the connected app — every such call is confirmed by the user anyway.
+    """
     global _ALL_TOOL_SCHEMAS
     if _ALL_TOOL_SCHEMAS is None:
         _ALL_TOOL_SCHEMAS = _build_tool_schemas()
@@ -112,10 +123,13 @@ def openai_tool_schemas(
             for s in _ALL_TOOL_SCHEMAS
             if s.get("function", {}).get("name") in allowed
         ]
-    if workspace is not None and not ask_only:
+    if workspace is not None:
         from core.mcp_hub import mcp_tool_schemas_for_workspace
 
-        base = base + mcp_tool_schemas_for_workspace(workspace)
+        read_only = (
+            ask_only if agent_ask_mode is None else agent_ask_mode
+        ) or permission == PermissionMode.READ_ONLY
+        base = base + mcp_tool_schemas_for_workspace(workspace, read_only=read_only)
     from core.tool_schema_compact import (
         compact_tool_schemas,
         filter_schemas_for_workspace,
@@ -141,7 +155,10 @@ def _build_tool_schemas() -> list[dict]:
             "type": "function",
             "function": {
                 "name": "list_directory",
-                "description": "List files and folders at a path relative to the workspace root.",
+                "description": (
+                    "List files and folders. Path is relative to the workspace root; "
+                    "'..' or an absolute path outside it asks the user for permission."
+                ),
                 "parameters": {
                     "type": "object",
                     "properties": {"path": {"type": "string", "description": "Relative path; default '.'"}},
@@ -728,6 +745,21 @@ def _build_tool_schemas() -> list[dict]:
         {
             "type": "function",
             "function": {
+                "name": "inline_scripts",
+                "description": (
+                    "Make an HTML page work by double-click (file://): merges its local ES modules "
+                    "into the page on disk. Never retype that code with edit_file."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
                 "name": "fix_css_duplicate_selectors",
                 "description": (
                     "Deterministic fix: remove later duplicate CSS rule blocks (same selector, same scope). "
@@ -1030,16 +1062,25 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     )
 
     ask_allowed = _ask_mode_allowed_names(include_web_smoke=True)
-    if ctx.ask_only and name not in ask_allowed:
+    is_mcp = name.startswith("mcp__") or name == "mcp_status"
+    if ctx.ask_only and name not in ask_allowed and not is_mcp:
         return {
             "success": False,
             "error": f"Tool {name} is not available in ASK mode. Use /act then retry with edit tools.",
         }
-    if ctx.ask_only and (name.startswith("mcp__") or name == "mcp_status"):
-        return {
-            "success": False,
-            "error": "MCP tools need ACT mode (external side effects). Use /act then retry.",
-        }
+    if name.startswith("mcp__") and (
+        ctx.agent_ask_mode or ctx.permission == PermissionMode.READ_ONLY
+    ):
+        from core.mcp_hub import mcp_tool_is_read_only
+
+        if not mcp_tool_is_read_only(ctx.workspace, name):
+            return {
+                "success": False,
+                "error": (
+                    "This MCP tool may change things; ASK mode and read-only permission allow only "
+                    "read-only MCP tools. Use /act with edit permission then retry."
+                ),
+            }
 
     from core.intent_signals import user_pure_snapshot_copy_turn
 
@@ -1137,16 +1178,24 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
 
     try:
         if name == "list_directory":
-            return fs_tools.tool_list_directory(ws, args.get("path", "."), perm)
+            return fs_tools.tool_list_directory(
+                ws, args.get("path", "."), perm, read_grants=ctx.read_grants
+            )
         if name == "find_files":
             return fs_tools.tool_find_files(
                 ws,
                 str(args.get("query", "")),
                 str(args.get("path", ".") or "."),
                 limit=int(args.get("limit", 40) or 40),
+                read_grants=ctx.read_grants,
             )
         if name == "project_tree":
-            return fs_tools.tool_project_tree(ws, args.get("path", "."), args.get("max_depth", 4))
+            return fs_tools.tool_project_tree(
+                ws,
+                args.get("path", "."),
+                args.get("max_depth", 4),
+                read_grants=ctx.read_grants,
+            )
         if name == "read_file":
             return fs_tools.tool_read_file(
                 ws,
@@ -1155,12 +1204,17 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 start_line=args.get("start_line"),
                 end_line=args.get("end_line"),
                 line_numbers=bool(args.get("line_numbers", True)),
+                read_grants=ctx.read_grants,
             )
         if name == "read_block":
             from tools.block_tools import tool_read_block
 
             return tool_read_block(
-                ws, args["path"], str(args.get("selector", "") or ""), perm
+                ws,
+                args["path"],
+                str(args.get("selector", "") or ""),
+                perm,
+                read_grants=ctx.read_grants,
             )
         if name == "report_issues":
             import config as cfg
@@ -1355,7 +1409,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "outline_file":
             from tools.outline import tool_outline_file
 
-            return tool_outline_file(ws, args["path"])
+            return tool_outline_file(ws, args["path"], read_grants=ctx.read_grants)
         if name == "repo_map":
             from tools.repo_map import tool_repo_map
 
@@ -1398,6 +1452,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 context_lines=int(args.get("context_lines", 0) or 0),
                 files_only=bool(args.get("files_only", False)),
                 hits_per_file=int(args.get("hits_per_file", 5) or 5),
+                read_grants=ctx.read_grants,
             )
         if name == "find_references":
             from tools.find_references import tool_find_references
@@ -1408,6 +1463,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 args.get("path", "."),
                 permission=perm,
                 max_matches=int(args.get("max_matches", 60)),
+                read_grants=ctx.read_grants,
             )
         if name == "replace_lines":
             result = _record_budget_on_ok(
@@ -1474,6 +1530,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             return verify_tools.tool_verify_file(ws, args["path"])
         if name == "validate_syntax":
             return verify_tools.tool_validate_syntax(ws, args["path"])
+        if name == "inline_scripts":
+            from tools.inline_scripts import tool_inline_scripts
+
+            result = tool_inline_scripts(ws, args["path"], perm, backups)
+            return _attach_syntax_check(ws, result, args["path"], backups=backups)
         if name == "fix_css_duplicate_selectors":
             result = verify_tools.tool_fix_css_duplicate_selectors(
                 ws, args["path"], backups=backups
@@ -1576,7 +1637,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name.startswith("mcp__"):
             from core.mcp_hub import get_mcp_hub
 
-            return get_mcp_hub(ws).call_external(name, args)
+            result = get_mcp_hub(ws).call_external(name, args, should_cancel=ctx.should_cancel)
+            if result.get("success"):
+                ctx.mcp_calls_ok += 1
+            return result
         if name.startswith("figma_"):
             from tools.figma_tools import tool_figma_dispatch
 

@@ -105,6 +105,7 @@ class ReadBeforeEditGateCounters:
 @dataclass
 class WebSmokeGateCounters:
     retries: int = 0
+    file_url_retries: int = 0
 
 
 @dataclass
@@ -381,6 +382,18 @@ def run_web_smoke_gate(
     turn_baseline: object | None = None,
     pre_existing_issues: list[dict] | None = None,
 ) -> GateStepResult:
+    if touched_paths and counters.file_url_retries < 1:
+        from tools.inline_scripts import file_url_gate_nudge
+
+        nudge = file_url_gate_nudge(workspace, user_text)
+        if nudge:
+            counters.file_url_retries += 1
+            return GateStepResult(
+                "retry",
+                nudge=nudge,
+                status_line="The page still cannot run when opened from disk (file://) — fixing.",
+                activity_line="Page check (file://): local module scripts are blocked",
+            )
     if not config.BUILTIN_WEB_SMOKE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
     if (

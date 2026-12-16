@@ -2,7 +2,7 @@
 # Environment variables MAGENT_* always override these values.
 
 mcp:
-  enabled: false
+  enabled: true
   confirm: true
 
 repo_map:

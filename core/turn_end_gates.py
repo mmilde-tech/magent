@@ -80,6 +80,7 @@ class TurnEndGateContext:
     set_permission: Callable[[Any], None]
     refresh_system_prompt: Callable[[], None]
     tests_passed_this_turn: bool = False
+    mcp_calls_ok: int = 0
     backups: Any = None
 
 
@@ -210,7 +211,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
         assistant_text=ctx.assistant_text,
         successful_edits=ctx.successful_edits,
         failed_edits=ctx.failed_edits,
-        ask_mode=ctx.tool_free_turn,
+        # "Updated the ticket" is real work without a disk edit when an MCP tool did it.
+        ask_mode=ctx.tool_free_turn or ctx.mcp_calls_ok > 0,
         counters=ctx.work_claim_gate_ct,
         ui=ctx.ui,
     )

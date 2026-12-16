@@ -1,77 +1,93 @@
 # MCP (Model Context Protocol) in mAgent
 
-Optional **stdio MCP servers** add third-party tools to mAgent — default **off**. Servers start only when you call **`mcp_status`** or an `mcp__*` tool (not when the workspace opens).
+MCP servers connect mAgent to other apps and services (issue trackers, databases, design tools, browsers, …). Their tools become available to the agent next to its own file tools.
 
-## Enable
+Nothing runs until you add a server. Adding a **remote** server sends data to that service when its tools are used — the model itself stays local.
 
-```powershell
-set MAGENT_MCP=1
+## Add a server
+
+**Desktop:** Settings → **MCP** → *Add server* (form, or paste JSON from Cursor / Claude Code).
+
+**Terminal:**
+
+```text
+/mcp add linear https://mcp.linear.app/mcp
+/mcp login linear
+
+/mcp add memory -- npx -y @modelcontextprotocol/server-memory
+/mcp add api https://example.com/mcp --header "Authorization: Bearer ${API_TOKEN}"
+/mcp add db --project --env "DB_URL=${DB_URL}" -- uvx some-db-server
 ```
 
-Or in the workspace profile (when `MAGENT_MCP` is not set):
+| Command | Effect |
+|---------|--------|
+| `/mcp` | List servers, status, errors |
+| `/mcp add <name> <url>` · `/mcp add <name> -- <command> …` | Add (options `--project`, `--env`, `--header`, `--transport http\|sse`) |
+| `/mcp add-json [--project] <name> {…}` | Add from a JSON definition |
+| `/mcp tools <name>` | List tools |
+| `/mcp enable\|disable <name> [tool]` | Switch a server or one tool |
+| `/mcp approve\|unapprove <name> <tool>` | Let a tool run without asking |
+| `/mcp login\|logout <name>` | Browser sign-in (OAuth) |
+| `/mcp reconnect <name>` · `/mcp remove <name>` | Restart / delete |
 
-```yaml
-# .local-agent/magent.profile.yaml
-mcp:
-  enabled: true
-  confirm: true
-```
+## Config files
 
-## Configure servers
+Both scopes use the common `mcpServers` JSON:
 
-Create **`.local-agent/mcp.json`** in your project (standard `mcpServers` JSON):
+| Scope | File |
+|-------|------|
+| User (all projects) | `<magent>/.local-agent/mcp_servers.json` |
+| Project | `<workspace>/.local-agent/mcp.json`, then `mcp.json` |
+| Project, read but never changed | `.mcp.json` (Claude Code), `.cursor/mcp.json` (Cursor) |
+
+When a name is defined twice, the project definition wins.
 
 ```json
 {
   "mcpServers": {
-    "demo": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-memory"],
-      "env": {},
-      "autoApprove": []
-    }
+    "memory": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-memory"] },
+    "linear": { "url": "https://mcp.linear.app/mcp" }
   }
 }
 ```
 
 | Field | Meaning |
 |-------|---------|
-| `command` / `args` | Stdio server launch (common MCP editor layout) |
-| `env` | Extra environment variables |
-| `cwd` | Working directory (defaults to workspace) |
-| `disabled` | Skip this server |
-| `autoApprove` | Tool names that skip the confirm dialog |
-| `timeoutSec` | Per-call timeout (10–300) |
+| `command`, `args`, `env`, `cwd` | Local (stdio) server; `cwd` defaults to the workspace |
+| `url`, `headers` | Remote server |
+| `type` | `http` or `sse`; without it mAgent tries streamable HTTP, then legacy SSE |
+| `oauth` | Only for providers without automatic registration: `clientId`, `clientSecret`, `callbackPort`, `scope` |
+| `disabled` | Keep the definition but do not start it |
+| `disabledTools` | Tools the model does not get |
+| `autoApprove` | Tools that run without a confirm dialog |
+| `timeoutSec` | Per-call timeout (10–300, default 60) |
 
-## Tool names
-
-Remote tools appear as:
-
-```text
-mcp__<server>__<tool>
-```
-
-Example: `mcp__demo__echo`
-
-Built-in **`mcp_status`** lists servers, errors, and registered tool names (ACT mode only).
+Values may use `${VAR}`, `${VAR:-default}`, `${env:VAR}`, `${workspaceFolder}`, `${userHome}`. Prefer them over writing secrets into a file that is committed.
 
 ## Safety
 
-| Flag | Default | Effect |
-|------|---------|--------|
-| `MAGENT_MCP_CONFIRM` | `1` | Prompt before each `mcp__*` call unless auto-approved |
-| `MAGENT_MCP_AUTO_APPROVE_ALL` | `0` | Skip all MCP confirms (not recommended) |
+- **Project servers need your approval.** A cloned repository can contain an MCP file that starts programs. Such a server stays off until you enable it, and asks again if its definition changes.
+- **Every call asks first**, unless the tool is in `autoApprove`.
+- **ASK mode and read-only permission** offer only tools the server marks as read-only.
+- Sign-in tokens are stored unencrypted in `<magent>/.local-agent/mcp_auth.json` (gitignored).
 
-Per-server `autoApprove` whitelists specific tool names.
+| Setting | Env | Default |
+|---------|-----|---------|
+| `/settings mcp_enabled` | `MAGENT_MCP` | on |
+| `/settings mcp_confirm` | `MAGENT_MCP_CONFIRM` | on |
+| — | `MAGENT_MCP_AUTO_APPROVE_ALL` | `0` (not recommended) |
+| — | `MAGENT_MCP_MAX_TOOLS` | `32` |
+| — | `MAGENT_MCP_STARTUP_WAIT_SEC` | `15` |
 
-MCP tools are **not** exposed in ASK/read-only turns — use **ACT**.
+A workspace profile (`.local-agent/magent.profile.yaml`, `mcp.enabled` / `mcp.confirm`) overrides the settings; env wins over both.
 
 ## Limits
 
-- Max **32** MCP tools in the model schema (context protection).
-- MCP results truncated at ~24k chars.
-- No HTTP/SSE transport in this release — **stdio only**.
+- Each tool costs context. At most 32 are offered to the model — switch off the ones you do not need, especially with a small context window.
+- Results are cut at about 24k characters; images are not passed to the coder model.
+- Tools only: MCP prompts, resources, sampling, and elicitation are not supported.
+- A server still starting after 15 s is skipped for that turn and is available in the next one.
 
-## Profile file
+## Code
 
-See `examples/magent.profile.yaml.example` for repo map, gates, git snapshot, and MCP in one file.
+`core/mcp_config.py` (files, approval, edits) · `core/mcp_client.py` (transports) · `core/mcp_oauth.py` (sign-in) · `core/mcp_hub.py` (connections, tools, status) · `interface/mcp_commands.py` (`/mcp`) · Desktop: `bridge/magent_desktop_bridge/mcp_api.py`, `src/components/McpPanel.tsx`

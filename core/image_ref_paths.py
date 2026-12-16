@@ -32,7 +32,7 @@ _UNQUOTED_WIN_IMAGE = re.compile(
 
 # Unquoted absolute Unix path (no spaces)
 _UNQUOTED_POSIX_IMAGE = re.compile(
-    rf"(?<![\w.])(/(?:[^\s\"'<>|]+)+{_EXT_ALT})\b",
+    rf"(?<![\w.])(/[^\s\"'<>|]+{_EXT_ALT})\b",
     re.IGNORECASE,
 )
 

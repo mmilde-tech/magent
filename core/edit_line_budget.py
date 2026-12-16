@@ -32,6 +32,11 @@ class LineChangeEstimate:
 
 
 def _line_delta(before: str, after: str) -> int:
+    """Existing lines changed or removed.
+
+    Added lines are free: the limit protects existing code from being rewritten, and a long
+    insertion took the model minutes to write — rejecting it afterwards only burns them.
+    """
     if before == after:
         return 0
     diff = "".join(
@@ -43,8 +48,7 @@ def _line_delta(before: str, after: str) -> int:
     )
     if not diff:
         return 0
-    added, removed = diff_line_stats(diff)
-    return max(added, removed)
+    return diff_line_stats(diff)[1]
 
 
 def _after_replace_lines(before: str, start_line: int, end_line: int, content: str) -> str | None:
@@ -131,9 +135,8 @@ def estimate_tool_line_change(
     preview = build_edit_preview(workspace, name, args)
     if not preview.get("success"):
         return None
-    added = int(preview.get("lines_added") or 0)
     removed = int(preview.get("lines_removed") or 0)
-    return LineChangeEstimate(rel=rel, delta=max(added, removed), is_new_file=False)
+    return LineChangeEstimate(rel=rel, delta=removed, is_new_file=False)
 
 
 def edit_line_budget_warn_reason(
@@ -184,11 +187,10 @@ def edit_line_budget_block_reason(
         if last is not None and current_tool_step - last <= 3:
             return None
     return (
-        f"Edit line budget: {norm!r} would change ~{estimate.delta} lines this step "
-        f"({used}/{limit} already used this turn). "
-        "Split into smaller apply_patch or edit_file hunks, use replace_lines on one "
-        "section, validate_syntax, then continue in a follow-up message — or user runs "
-        "/undo and retries. Set MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN=0 to disable."
+        f"Edit line budget: {norm!r} would rewrite ~{estimate.delta} existing lines "
+        f"({used}/{limit} already used this turn). Nothing was changed. Do not resend the same "
+        "code: edit only the lines that must differ with edit_file. To move or merge whole "
+        "files use copy_file or inline_scripts. (Limit: MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN.)"
     )
 
 

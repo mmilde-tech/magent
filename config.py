@@ -677,12 +677,17 @@ GIT_AUTO_SNAPSHOT = os.environ.get("MAGENT_GIT_AUTO_SNAPSHOT", "0").lower() in (
     "true",
     "yes",
 )
-# Optional MCP stdio servers — .local-agent/mcp.json (default off).
-MCP_ENABLED = os.environ.get("MAGENT_MCP", "0").lower() in (
-    "1",
-    "true",
-    "yes",
+# MCP servers (docs/MCP.md). On by default: nothing runs until a server is configured, and
+# servers defined by a project file need the user's approval first.
+MCP_ENABLED = os.environ.get("MAGENT_MCP", "1").lower() not in (
+    "0",
+    "false",
+    "no",
 )
+# Tools offered to the model across all servers (each schema costs context).
+MCP_MAX_TOOLS = int(os.environ.get("MAGENT_MCP_MAX_TOOLS", "32"))
+# How long a turn waits for servers that are still starting.
+MCP_STARTUP_WAIT_SEC = int(os.environ.get("MAGENT_MCP_STARTUP_WAIT_SEC", "15"))
 MCP_CONFIRM = os.environ.get("MAGENT_MCP_CONFIRM", "1").lower() not in (
     "0",
     "false",

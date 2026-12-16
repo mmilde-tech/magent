@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import threading
 from pathlib import Path
 
 import config
@@ -149,6 +150,13 @@ def bootstrap(
         session.startup_notices.append(trust_note)
     if session.messages:
         session.trim_messages()
+
+    # Start MCP servers in the background so the first turn rarely waits for them.
+    from core.mcp_hub import prepare_mcp_for_turn
+
+    threading.Thread(
+        target=prepare_mcp_for_turn, args=(workspace,), kwargs={"wait": 0}, daemon=True
+    ).start()
 
     _ = load_project_memory_summary(workspace)
     return session, model_id, workspace, permission, online, None

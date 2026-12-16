@@ -258,6 +258,16 @@ SETTING_REGISTRY: list[SettingSpec] = [
     SettingSpec("busy_prompt_dialog", "PROMPT_BUSY_CHOICE_DIALOG", "bool", "Busy queue dialog", "Chat & UI"),
     SettingSpec("shell_confirm", "SHELL_CONFIRM_EVERY", "bool", "Confirm shell", "Chat & UI"),
     SettingSpec("web_prompt_rules", "SYSTEM_PROMPT_WEB_RULES", "bool", "Web prompt rules", "Chat & UI"),
+    # MCP
+    SettingSpec("mcp_enabled", "MCP_ENABLED", "bool", "MCP servers", "MCP", hint="Manage with /mcp"),
+    SettingSpec(
+        "mcp_confirm",
+        "MCP_CONFIRM",
+        "bool",
+        "Confirm MCP tools",
+        "MCP",
+        hint="Ask before each MCP tool call unless that tool is approved",
+    ),
 ]
 
 _CONFIG_DEFAULTS: dict[str, Any] = {
@@ -267,6 +277,8 @@ _CONFIG_DEFAULTS: dict[str, Any] = {
 # Persisted /settings values must not override explicit MAGENT_* env (setx, power profile).
 _ENV_WINS_FOR_SETTING_KEY: dict[str, str] = {
     "max_iterations": "MAGENT_MAX_AGENT_ITERATIONS",
+    "mcp_enabled": "MAGENT_MCP",
+    "mcp_confirm": "MAGENT_MCP_CONFIRM",
 }
 
 

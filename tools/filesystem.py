@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import tempfile
+from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
@@ -20,9 +21,13 @@ from security.permissions import can_write
 from security.protected_paths import (
     protected_path_reason,
     protected_path_reason_resolved,
-    workspace_relative_path,
 )
-from security.workspace_guard import resolve_in_workspace
+from security.workspace_guard import (
+    is_readable_path,
+    read_path_label,
+    resolve_for_read,
+    resolve_in_workspace,
+)
 from tools.text_encoding import (
     DecodedText,
     TextReadFailure,
@@ -303,20 +308,24 @@ def tool_list_directory(
     workspace: Path,
     path: str = ".",
     permission: PermissionMode = PermissionMode.EDIT,
+    *,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     try:
-        root = resolve_in_workspace(workspace, path)
+        root = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return _err(str(e))
     if not root.is_dir():
         return _err(f"Not a directory: {root}")
     entries: list[dict] = []
+    ws_root = workspace.resolve()
+    inside = root.is_relative_to(ws_root)
     try:
         for i, child in enumerate(sorted(root.iterdir(), key=lambda p: (not p.is_dir(), p.name.lower()))):
             if i >= MAX_LIST_ENTRIES:
                 entries.append({"name": "...", "type": "truncated", "note": f"listing capped at {MAX_LIST_ENTRIES}"})
                 break
-            rel = os.path.relpath(child, workspace.resolve())
+            rel = os.path.relpath(child, ws_root) if inside else child.as_posix()
             entries.append(
                 {
                     "name": child.name,
@@ -335,6 +344,7 @@ def tool_find_files(
     path: str = ".",
     *,
     limit: int = 40,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     """Find workspace files by basename substring or glob (e.g. *checkout*)."""
     from fnmatch import fnmatch
@@ -343,7 +353,7 @@ def tool_find_files(
     if not q:
         return _err("query is required (filename substring or glob).")
     try:
-        root = resolve_in_workspace(workspace, path)
+        root = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return _err(str(e))
     if not root.is_dir():
@@ -356,7 +366,7 @@ def tool_find_files(
         for fp in sorted(root.rglob("*")):
             if not fp.is_file():
                 continue
-            rel = workspace_relative_path(workspace, str(fp))
+            rel = read_path_label(workspace, fp.resolve())
             name = fp.name
             if use_glob:
                 if not fnmatch(name, q) and not fnmatch(rel.replace("\\", "/"), q):
@@ -371,7 +381,7 @@ def tool_find_files(
     return _ok(
         {
             "query": q,
-            "root": workspace_relative_path(workspace, str(root)) or ".",
+            "root": read_path_label(workspace, root),
             "matches": hits,
             "count": len(hits),
             "truncated": len(hits) >= cap,
@@ -387,12 +397,13 @@ def tool_read_file(
     start_line: int | None = None,
     end_line: int | None = None,
     line_numbers: bool = True,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     try:
-        target = resolve_in_workspace(workspace, path)
+        target = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return _err(str(e))
-    rel = workspace_relative_path(workspace, path)
+    rel = read_path_label(workspace, target)
     secret_block = protected_path_reason(rel)
     if secret_block and (
         rel.lower().endswith(".env") or rel.split("/")[-1].lower().startswith(".env.")
@@ -1212,9 +1223,15 @@ def tool_delete_file(
     return _ok({"path": path, "deleted": True})
 
 
-def tool_project_tree(workspace: Path, path: str = ".", max_depth: int = 4) -> dict:
+def tool_project_tree(
+    workspace: Path,
+    path: str = ".",
+    max_depth: int = 4,
+    *,
+    read_grants: Collection[Path] = (),
+) -> dict:
     try:
-        root = resolve_in_workspace(workspace, path)
+        root = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return _err(str(e))
     if not root.is_dir():
@@ -1233,8 +1250,10 @@ def tool_project_tree(workspace: Path, path: str = ".", max_depth: int = 4) -> d
         for i, child in enumerate(children):
             if child.is_symlink():
                 try:
-                    child.resolve().relative_to(workspace.resolve())
-                except (ValueError, OSError):
+                    readable = is_readable_path(workspace, child.resolve(), read_grants)
+                except OSError:
+                    readable = False
+                if not readable:
                     lines.append(f"{prefix}├── {child.name} -> (outside workspace)")
                     continue
             if child.name in skip and child.is_dir():
@@ -1265,9 +1284,10 @@ def tool_search_in_files(
     context_lines: int = 0,
     files_only: bool = False,
     hits_per_file: int = 5,
+    read_grants: Collection[Path] = (),
 ) -> dict:
     try:
-        root = resolve_in_workspace(workspace, path)
+        root = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return _err(str(e))
     if not query.strip():
@@ -1290,11 +1310,13 @@ def tool_search_in_files(
 
     matches: list[dict] = []
     ws_root = workspace.resolve()
+    if not root.is_relative_to(ws_root):
+        # Approved outside folder: apply its own .gitignore, report absolute paths.
+        ws_root = root if root.is_dir() else root.parent
     gi_rules = load_gitignore_rules(ws_root)
     ctx_n = max(0, min(int(context_lines), 5))
     per_file = max(1, min(int(hits_per_file), 20))
     glob_pat = (glob or "").strip()
-    ws_root = workspace.resolve()
     parent_rel = ""
     try:
         parent_rel = rel_posix(root.resolve(), ws_root)
@@ -1317,12 +1339,14 @@ def tool_search_in_files(
             if fp.is_symlink():
                 continue
             try:
-                fp.resolve().relative_to(ws_root)
-            except (ValueError, OSError):
+                resolved = fp.resolve()
+            except OSError:
+                continue
+            if not is_readable_path(workspace, resolved, read_grants):
                 continue
             if fp.suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".zip", ".exe", ".dll", ".safetensors"}:
                 continue
-            rel = os.path.relpath(fp, workspace.resolve()).replace("\\", "/")
+            rel = os.path.relpath(fp, ws_root).replace("\\", "/")
             if should_skip_file(rel, gi_rules):
                 continue
             if glob_pat and not fnmatch.fnmatch(rel, glob_pat) and not fnmatch.fnmatch(
@@ -1348,6 +1372,7 @@ def tool_search_in_files(
                 continue
             if protected_path_reason(rel):
                 continue
+            rel = read_path_label(workspace, resolved)
             if files_only:
                 matches.append({"path": rel, "lines": []})
                 if len(matches) >= max_matches:

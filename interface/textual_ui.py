@@ -542,7 +542,7 @@ class TextualAgentUI:
             f"\n[bold {LABEL_AGENT}]Commands[/] [{d}](type at the prompt)[/]\n\n"
             f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/verbose[/]  [{c}]/smoke[/]  "
             f"[{c}]/verify[/]  [{c}]/status[/]  "
-            f"[{c}]/settings[/]  "
+            f"[{c}]/settings[/]  [{c}]/mcp[/]  "
             f"[{c}]/plan[/]  [{c}]/ask[/]  [{c}]/act[/]  "
             f"[{c}]/attach[/]  [{c}]/model[/]  [{c}]/workspace[/]  [{c}]/permissions[/]\n"
             f"[{c}]/clear[/]  [{c}]/new[/]  [{c}]/sessions[/]  [{c}]/resume[/]  "

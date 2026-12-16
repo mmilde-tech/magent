@@ -55,6 +55,7 @@ STATIC_WEB_TOOL_NAMES = frozenset(
         "verify_runtime",
         "verify_file",
         "fix_css_duplicate_selectors",
+        "inline_scripts",
     }
 )
 

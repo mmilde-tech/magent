@@ -118,7 +118,7 @@ from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
 from interface.terminal_ui import AgentUI
 from memory.session_memory import SessionRecord
 from security.backups import BackupStore
-from security.confirm import tool_needs_confirmation
+from security.confirm import outside_read_request, tool_needs_confirmation
 from security.permissions import can_run_shell
 from tools.verification import EDIT_TOUCH_TOOLS
 
@@ -294,6 +294,8 @@ class AgentSession:
     allowed_shell_commands: set[str] = field(default_factory=set)
     # User chose "Allow always" on a FULL-shell prompt — skip further shell confirms this session.
     full_shell_auto_allow: bool = False
+    # Paths outside the workspace the user approved for reading this session.
+    read_grants: set[Path] = field(default_factory=set)
     messages: list[dict[str, Any]] = field(default_factory=list)
     session_record: SessionRecord | None = None
     token_totals: SessionTokenTotals = field(default_factory=SessionTokenTotals)
@@ -717,6 +719,7 @@ class AgentSession:
             backups=self.backups,
             ui=ui,
             trim_messages_cb=self.trim_messages,
+            read_grants=self.read_grants,
         )
         if turn.model_error:
             return AgentRunResult(False, error=turn.model_error)
@@ -763,6 +766,7 @@ class AgentSession:
         self._turn_tool_schemas = tools
         effective_perm = turn.effective_perm
         ctx = turn.tool_context
+        ctx.should_cancel = self.cancel_event.is_set
         edit_turn_temp = turn.edit_turn_temperature
         fix_plan_state = None
         pinned_read_ids: set[str] = set()
@@ -1540,6 +1544,14 @@ class AgentSession:
                             permission=ctx.permission,
                             allowed_shell_commands=self.allowed_shell_commands,
                             relax_shell_confirm=self.full_shell_auto_allow,
+                            read_grants=self.read_grants,
+                        )
+                        outside_read = (
+                            outside_read_request(
+                                name, arg_dict, self.workspace, self.read_grants
+                            )
+                            if needs
+                            else None
                         )
                         if needs:
                             if pkg_req is not None and hasattr(ui, "confirm_package_install"):
@@ -1550,7 +1562,14 @@ class AgentSession:
                             allowed = True
                         if needs and not allowed:
                             result = {"success": False, "error": "Cancelled by user."}
+                            if outside_read is not None:
+                                result["error"] = (
+                                    f"User declined read access to {outside_read}. "
+                                    "Do not retry; continue without it or ask the user."
+                                )
                         else:
+                            if outside_read is not None:
+                                self.read_grants.add(outside_read)
                             if allowed and name == "run_terminal":
                                 cmd_ok = str(arg_dict.get("command", "") or "").strip()
                                 if cmd_ok:
@@ -1941,6 +1960,9 @@ class AgentSession:
                                     ui=ui,
                                     reason="tests passed",
                                 )
+                            if name == "inline_scripts" and result.get("success"):
+                                # It read the page itself; do not ask the model to read it again.
+                                record_path_read(paths_read_this_turn, tool_path)
                             if name in ("read_file", "read_block") and result.get("success"):
                                 record_path_read(paths_read_this_turn, tool_path)
                                 from core.context_pins import register_pin, tool_result_path
@@ -2466,6 +2488,7 @@ class AgentSession:
                         set_permission=lambda mode: setattr(self, "permission", mode),
                         refresh_system_prompt=self.refresh_system_prompt,
                         tests_passed_this_turn=ctx.tests_passed_this_turn,
+                        mcp_calls_ok=ctx.mcp_calls_ok,
                         backups=self.backups,
                     )
                 )

@@ -32,6 +32,15 @@ class ImageRefPathsTests(unittest.TestCase):
         found = extract_image_path_strings(text)
         self.assertEqual(found, ["/Users/me/Desktop/ref.png"])
 
+    def test_long_file_url_does_not_hang(self) -> None:
+        import time
+
+        started = time.monotonic()
+        text = "file:///E:/work/" + "folder/" * 60 + "index.html is blank"
+        self.assertEqual(extract_image_path_strings(text), [])
+        self.assertLess(time.monotonic() - started, 1.0)
+        self.assertEqual(extract_image_path_strings("see /tmp/a/shot.png"), ["/tmp/a/shot.png"])
+
     def test_extract_tilde_posix_path(self) -> None:
         text = "see '~/Pictures/shot.webp' please"
         found = extract_image_path_strings(text)

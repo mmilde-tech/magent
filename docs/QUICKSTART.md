@@ -149,7 +149,7 @@ Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verif
 | **Compact prompt** | `MAGENT_COMPACT_SYSTEM_PROMPT=1` — web skills load from `.local-agent/skills/` when relevant. |
 | **`repo_map`** | Ranked symbols; auto on fix turns (`MAGENT_REPO_MAP_AUTO=1`). |
 | **Fix ledger** | `report_issues` + ranked plan on repair tasks (`MAGENT_FIX_PLAN=1`). |
-| **MCP** | Off (`MAGENT_MCP=0`). Enable with `.local-agent/mcp.json` — [MCP.md](MCP.md). |
+| **MCP** | On, but nothing runs until you add a server with `/mcp add` — [MCP.md](MCP.md). |
 | **Workspace profile** | Optional `.local-agent/magent.profile.yaml` (env `MAGENT_*` wins). |
 | **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
 

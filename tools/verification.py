@@ -35,6 +35,7 @@ EDIT_TOUCH_TOOLS = frozenset(
         "replace_lines",
         "replace_block",
         "fix_css_duplicate_selectors",
+        "inline_scripts",
     }
 )
 

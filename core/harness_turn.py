@@ -18,8 +18,8 @@ def harness_edit_turn_suffix(user_text: str, state: TurnModeState) -> str:
     lines = [
         "\n\n---\n",
         f"{_TAG} Mode: fix on disk only.\n",
-        "Flow: report_issues (if multi-step) → repo_map or read_block → "
-        "replace_block / apply_patch → validate_syntax → done.\n",
+        "Flow: report_issues (if multi-step) → search_in_files / read_file → "
+        "edit_file → validate_syntax → done. Never retype existing code to move it.\n",
         "load_skill verify-work for gates; load_skill extend-existing-app when adding to a codebase.\n",
     ]
     if state.web_repair_turn or state.scoped_edit_turn:

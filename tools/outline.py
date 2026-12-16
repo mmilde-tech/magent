@@ -8,9 +8,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from pathlib import Path
 
-from security.workspace_guard import resolve_in_workspace
+from security.workspace_guard import resolve_for_read
 
 _HTML_ID = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.I)
 _HTML_CLASS = re.compile(r"""\bclass\s*=\s*["']([^"']+)["']""", re.I)
@@ -24,9 +25,11 @@ _JS_DECL = re.compile(
 )
 
 
-def tool_outline_file(workspace: Path, path: str) -> dict:
+def tool_outline_file(
+    workspace: Path, path: str, *, read_grants: Collection[Path] = ()
+) -> dict:
     try:
-        target = resolve_in_workspace(workspace, path)
+        target = resolve_for_read(workspace, path, read_grants)
     except PermissionError as e:
         return {"success": False, "error": str(e)}
     if not target.is_file():

@@ -26,6 +26,13 @@ class FixIssue:
 class FixPlanState:
     issues: list[FixIssue] = field(default_factory=list)
 
+    def __str__(self) -> str:
+        """Plain text for UIs (Desktop shows this in the chat)."""
+        marks = {"done": "✓", "cannot": "?"}
+        return "Fix plan: " + " · ".join(
+            f"{marks.get(i.status, '○')} {i.file or 'project'} — {i.problem}" for i in self.issues
+        )
+
     def open_issues(self) -> list[FixIssue]:
         return [i for i in self.issues if i.status == "open"]
 
