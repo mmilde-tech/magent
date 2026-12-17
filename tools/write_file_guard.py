@@ -58,7 +58,7 @@ def write_file_stream_hint(workspace: Path | None, raw_arguments_json: str) -> s
     kb = max(1, size // 1024)
     return (
         f"write_file → {rel} ({kb}KB on disk) — whole-file JSON is slow and often truncates "
-        "on local models. Esc to stop; prefer apply_patch or sectioned edit_file."
+        "on local models. Esc to stop; prefer edit_file in small steps."
     )
 
 
@@ -182,9 +182,59 @@ def write_file_truncated_recovery_hint(
             )
     where = f" for {path}" if path else ""
     return (
-        "read_file then apply_patch / edit_file / replace_block in small hunks"
-        f"{where}; avoid another whole-file write_file."
+        f"read_file with line_numbers, then edit_file{where}; avoid another whole-file "
+        "write_file. For a long block use edit_file with old_string = its first line and "
+        "end_string = its last line. To move a block into its own file, create that file first."
     )
+
+
+def _lines_moved_elsewhere(workspace: Path, target: Path, existing: str, content: str) -> bool:
+    from core.block_edit import removed_lines_exist_elsewhere
+
+    kept = {line.strip() for line in content.splitlines()}
+    gone = {line for line in existing.splitlines() if line.strip() not in kept}
+    return removed_lines_exist_elsewhere(workspace, target, gone)
+
+
+def _same_ending(existing: str, content: str) -> bool:
+    """A cut-off reply loses the end of the file; a deliberate rewrite keeps it."""
+    last = [line.strip() for line in existing.splitlines() if line.strip()][-1:]
+    new_last = [line.strip() for line in content.splitlines() if line.strip()][-1:]
+    return bool(last) and last == new_last
+
+
+def load_content_from(workspace: Path, args: dict[str, Any]) -> str | None:
+    """Fill args["content"] from args["content_from"], a file in the project. Error text or None.
+
+    Lets the model add a draft or move code between files without retyping it: retyping
+    hundreds of lines takes a local model many minutes and adds mistakes.
+    """
+    src = str(args.pop("content_from", "") or "").strip()
+    if not src:
+        return None
+    from security.protected_paths import protected_path_reason_resolved
+    from security.workspace_guard import is_token_file
+
+    reason = protected_path_reason_resolved(workspace, src)
+    if reason:
+        return f"content_from refused: {reason}"
+    try:
+        source = resolve_in_workspace(workspace, src)
+    except (OSError, ValueError, PermissionError) as exc:
+        return f"content_from refused: {exc}"
+    if is_token_file(source):
+        return f"content_from refused: {src} holds credentials."
+    if not source.is_file():
+        return f"content_from: {src} is not a file."
+    try:
+        text = source.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return f"content_from: cannot read {src} as text ({exc})."
+    if not text.strip():
+        return f"content_from: {src} is empty."
+    prefix = str(args.get("content") or "")
+    args["content"] = prefix + ("\n" if prefix and not prefix.endswith("\n") else "") + text
+    return None
 
 
 def write_file_whole_file_risk(
@@ -211,10 +261,18 @@ def write_file_whole_file_risk(
     ratio = config.WRITE_FILE_EXISTING_MIN_CONTENT_RATIO
     if new_len >= old_len * ratio:
         return None
+    if (
+        _same_ending(existing, content)
+        and not _PLACEHOLDER_MARKERS.search(content)
+        and _lines_moved_elsewhere(workspace, target, existing, content)
+    ):
+        return None
     return (
         f"write_file blocked: {rel_path} is ~{old_len} chars on disk but tool JSON has "
         f"~{new_len} chars (likely truncated on local models). "
-        "Use apply_patch, replace_block, or several edit_file steps."
+        "Use edit_file; for a long block pass old_string = its first line and end_string = its "
+        "last line. A shorter file is accepted when the removed lines already exist in another "
+        "project file (a block moved out)."
     )
 
 

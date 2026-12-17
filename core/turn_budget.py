@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from pathlib import Path
 
 import config
@@ -25,6 +26,50 @@ PROJECT_CHECK_GUIDANCE = (
     "Run run_tests or run_check on this project before you say the fix is done. "
     "If a test fails, fix that failure. Do not claim done while the project check fails."
 )
+
+
+_CODE_SUFFIXES = frozenset(
+    {".js", ".mjs", ".ts", ".tsx", ".jsx", ".py", ".css", ".scss", ".html", ".htm", ".vue",
+     ".svelte", ".go", ".rs", ".java", ".kt", ".cs", ".php", ".rb", ".swift", ".c", ".cpp", ".h"}
+)
+_DRAFT_MIN_LINES = 60
+
+
+def unused_drafts(workspace: Path, touched_paths: Collection[str]) -> list[str]:
+    """Large code the model wrote this turn under .local-agent/ that no project file contains.
+
+    Models sometimes write half a feature there as a draft and never move it into the project,
+    then finish as if the work were done.
+    """
+    from core.block_edit import removed_lines_exist_elsewhere
+
+    out: list[str] = []
+    for rel in sorted({p.replace("\\", "/").removeprefix("./") for p in touched_paths}):
+        if not rel.startswith(".local-agent/") or Path(rel).suffix.lower() not in _CODE_SUFFIXES:
+            continue
+        path = workspace / rel
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        lines = text.splitlines()
+        if len([ln for ln in lines if ln.strip()]) < _DRAFT_MIN_LINES:
+            continue
+        # Scratch copies taken from the project are fine; new code found nowhere else is not.
+        if not removed_lines_exist_elsewhere(workspace, path, set(lines), share=0.5):
+            out.append(f"{rel} ({len(lines)} lines)")
+    return out
+
+
+def unused_drafts_guidance(drafts: list[str]) -> str:
+    return (
+        "You wrote code under .local-agent/ that the project does not use: "
+        + ", ".join(drafts)
+        + ". .local-agent/ is scratch space and is not part of the project. If this code is "
+        "part of the task, add it to the right project file now without retyping it: "
+        "write_file(path=<project file>, content_from=<draft path>, append=true). Then check "
+        "it works. If it is only a test or probe, say so in one line."
+    )
 
 
 def strategy_pivot_due(
@@ -65,6 +110,14 @@ def edit_turn_should_retry_without_tools(
     )
 
 
+_TEXT_SUFFIXES = frozenset({".md", ".txt", ".rst", ".adoc", ".log", ".png", ".jpg", ".jpeg", ".gif", ".webp"})
+
+
+def only_text_changed(paths: Collection[str]) -> bool:
+    """Notes, docs, or pictures: the project's tests cannot tell anything about them."""
+    return bool(paths) and all(Path(p).suffix.lower() in _TEXT_SUFFIXES for p in paths)
+
+
 def project_has_runnable_tests(workspace: Path) -> bool:
     try:
         from core.project_test_runner import detect_test_runner
@@ -85,6 +138,7 @@ def project_check_before_done(
     iteration: int,
     iter_limit: int,
     workspace: Path,
+    touched_paths: Collection[str] = (),
 ) -> bool:
     """One nudge to run the project's own tests after an edit, before claiming done."""
     if (
@@ -95,6 +149,7 @@ def project_check_before_done(
         or tests_passed
         or run_check_passed
         or iteration >= iter_limit
+        or only_text_changed(touched_paths)
     ):
         return False
     return project_has_runnable_tests(workspace)

@@ -211,7 +211,8 @@ def _log_shell_output(
 
 
 def identical_tool_call_should_stop(seen_count: int, tool_name: str = "") -> bool:
-    if tool_name in ("restore_file", "write_file"):
+    # A repeated edit meets the same file and the same checks, so it fails the same way.
+    if tool_name in ("restore_file", "write_file", "edit_file", "apply_patch", "replace_lines", "replace_block"):
         return seen_count >= 2
     return seen_count > MAX_IDENTICAL_TOOL_CALLS
 
@@ -791,6 +792,7 @@ class AgentSession:
         thinking_off_next = False
         no_tool_retry_used = False
         project_check_nudge_sent = False
+        unused_draft_nudge_sent = False
         strategy_pivoted = False
         syntax_gate_ct = SyntaxGateCounters()
         typecheck_gate_ct = TypecheckGateCounters()
@@ -1070,7 +1072,7 @@ class AgentSession:
                     budget = (
                         "wrap up your summary"
                         if read_only_turn
-                        else "finish or use smaller apply_patch/edit steps"
+                        else "finish or use smaller edit_file steps"
                     )
                     ui.activity_note(
                         f"Turn budget {iteration}/{max_iters} — {budget}."
@@ -1439,6 +1441,24 @@ class AgentSession:
                         tool_path = str(arg_dict.get("path", "") or "").strip()
                         ui.tool_call(name, args)
                         tools_invoked.append(name)
+                        if name == "write_file" and arg_dict.get("content_from"):
+                            from tools.write_file_guard import load_content_from
+
+                            # Resolved here so every later check sees the real content.
+                            cf_err = load_content_from(self.workspace, arg_dict)
+                            if cf_err:
+                                result = {"success": False, "error": cf_err}
+                                ui.tool_result(name, result)
+                                _note_tool(name, tool_path, result)
+                                self.messages.append(
+                                    {
+                                        "role": "tool",
+                                        "tool_call_id": tc.id,
+                                        "content": json.dumps(result, ensure_ascii=False),
+                                    }
+                                )
+                                continue
+                            args = json.dumps(arg_dict, ensure_ascii=False)
                         if name == "write_file":
                             from core.tool_args_required import (
                                 missing_required_tool_args,
@@ -1520,6 +1540,14 @@ class AgentSession:
                                         "If the checklist is saved, use read_file + edit_file on "
                                         "the target files. If writes failed earlier, user needs "
                                         "/act (Agent → ACT), not permission EDIT alone."
+                                    )
+                                elif name in ("edit_file", "apply_patch", "replace_lines", "replace_block", "write_file"):
+                                    err = (
+                                        f"Stopped: {name} already ran with exactly these arguments "
+                                        "and the result would be the same. Do not send the same "
+                                        "content again. Fix the cause named in the previous error "
+                                        "first. If the code already exists in another file, use "
+                                        "write_file with content_from instead of retyping it."
                                     )
                                 else:
                                     err = (
@@ -2459,6 +2487,8 @@ class AgentSession:
                     PROJECT_CHECK_GUIDANCE,
                     edit_turn_should_retry_without_tools,
                     project_check_before_done,
+                    unused_drafts,
+                    unused_drafts_guidance,
                 )
 
                 if not tool_calls and edit_turn_should_retry_without_tools(
@@ -2486,12 +2516,25 @@ class AgentSession:
                     iteration=iteration,
                     iter_limit=iter_limit,
                     workspace=self.workspace,
+                    touched_paths=touched_paths,
                 ):
                     project_check_nudge_sent = True
                     ui.activity_note(
                         "Edits are on disk — run the project check before finishing."
                     )
                     push_guidance(self.messages, PROJECT_CHECK_GUIDANCE)
+                    self.trim_messages(ui)
+                    continue
+
+                drafts = (
+                    []
+                    if unused_draft_nudge_sent or read_only_turn or iteration >= iter_limit
+                    else unused_drafts(self.workspace, touched_paths)
+                )
+                if drafts:
+                    unused_draft_nudge_sent = True
+                    ui.activity_note("Code drafted in .local-agent is not used by the project yet.")
+                    push_guidance(self.messages, unused_drafts_guidance(drafts))
                     self.trim_messages(ui)
                     continue
 

@@ -123,9 +123,9 @@ def maybe_revert_syntax_regression(
         "does not match" in joined or "tag" in joined
     ):
         out["hint"] = (
-            "HTML tag nesting is inconsistent — multi-hunk edits[] must keep matching "
-            "open/close tags in every intermediate state, or use one write_file with the "
-            "full page after read_file. Run validate_syntax on a small change first."
+            "HTML tag nesting is inconsistent — every edit must leave matching open/close tags. "
+            "To remove or replace a whole element (e.g. a <script> block), use one edit_file "
+            "with old_string = its opening line and end_string = its closing line."
         )
     out["syntax_check"] = sc
     out["attempted_excerpt"] = excerpt

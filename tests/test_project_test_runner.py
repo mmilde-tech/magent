@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +127,81 @@ class ProjectTestRunnerTests(unittest.TestCase):
         )
         reg = find_regressed_test_ids(before, after)
         self.assertIn("tests/a.py::test_one", reg)
+
+    def test_output_keeps_first_failures_and_drops_passing_names(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "tests").mkdir()
+            body = "import unittest\n\n\nclass T(unittest.TestCase):\n"
+            body += "".join(f"    def test_ok{i}(self): print('noise ' * 50)\n" for i in range(60))
+            body += "".join(f"    def test_z{i}(self): self.assertEqual({i}, 'want{i}')\n" for i in range(5))
+            (ws / "tests" / "test_many.py").write_text(body, encoding="utf-8")
+            from core.project_test_runner import TestRunnerSpec
+
+            spec = TestRunnerSpec(
+                runner="unittest",
+                argv=[sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
+                cwd=ws,
+            )
+            with patch("core.project_test_runner.detect_test_runner", return_value=spec):
+                r = tool_run_tests(ws, permission=PermissionMode.EDIT)
+            self.assertFalse(r["success"])
+            self.assertIn("want0", r["output_tail"])
+            self.assertIn("2 more failure(s)", r["output_tail"])
+            self.assertIn("failures=5", r["output_tail"])
+            self.assertNotIn("noise", r["output_tail"])
+
+    def test_pytest_follows_project_testpaths(self) -> None:
+        from tests.helpers.pytest_venv import ensure_pytest_venv
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            ensure_pytest_venv(ws)
+            (ws / "pytest.ini").write_text("[pytest]\ntestpaths = tests\n", encoding="utf-8")
+            (ws / "tests").mkdir()
+            for name in ("a", "b"):
+                (ws / "tests" / f"test_{name}.py").write_text(f"def test_{name}(): pass\n", encoding="utf-8")
+            # A helper, not a test: pytest must not collect it.
+            (ws / "test_helpers.py").write_text("def test_key(workspace): return 1\n", encoding="utf-8")
+            whole = tool_run_tests(ws, permission=PermissionMode.EDIT)
+            self.assertTrue(whole["success"], whole)
+            self.assertEqual(whole["passed"], 2)
+            one = tool_run_tests(ws, permission=PermissionMode.EDIT, filter="tests/test_a.py")
+            self.assertEqual(one["passed"], 1, one)
+
+    def test_pytest_failure_sections(self) -> None:
+        from core.project_test_runner import focus_output
+
+        raw = (
+            "...F\n=========== FAILURES ===========\n______ test_bad ______\n"
+            "t.py:3: in test_bad\n    assert 1 == 2\nE   assert 1 == 2\n"
+            "=========== PASSES ===========\n______ test_chatty ______\nnoise\n"
+            "=========== short test summary info ===========\nPASSED t.py::test_chatty\n"
+            "FAILED t.py::test_bad - assert 1 == 2\n1 failed, 1 passed in 0.1s\n"
+        )
+        out = focus_output(raw, success=False)
+        self.assertIn("E   assert 1 == 2", out)
+        self.assertIn("1 failed, 1 passed", out)
+        self.assertNotIn("noise", out)
+
+    def test_result_counts_passing_tests(self) -> None:
+        from core.project_test_runner import TestRunOutcome, outcome_to_tool_dict
+
+        ids = [f"tests/test_a.py::test_{i}" for i in range(600)]
+        r = outcome_to_tool_dict(
+            TestRunOutcome(
+                success=False, runner="pytest", command="", exit_code=1, passed_ids=ids, failed_ids=ids
+            )
+        )
+        self.assertEqual((r["passed"], r["failed_count"], len(r["failed"])), (600, 600, 30))
+        self.assertLess(len(json.dumps(r)), 3000)
+
+    def test_text_only_change_needs_no_project_check(self) -> None:
+        from core.turn_budget import only_text_changed
+
+        self.assertTrue(only_text_changed({"ANSWER.md", "docs/shot.png"}))
+        self.assertFalse(only_text_changed({"ANSWER.md", "app.py"}))
+        self.assertFalse(only_text_changed(set()))
 
 
 if __name__ == "__main__":

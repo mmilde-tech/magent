@@ -29,22 +29,43 @@ def ladder_nudge(
     has_excerpt: bool,
     result: dict | None = None,
 ) -> str | None:
-    _ = error
     label = tool_name or "edit"
     result = result or {}
     _excerpt, line_ref = _excerpt_lines(result)
     loc = f" ({line_ref})" if line_ref else ""
 
+    # The text was found, just more than once: "re-read the file" sends the model in circles.
+    lines = result.get("match_lines")
+    if result.get("ambiguous") or ("matches" in error and "places" in error):
+        where = (
+            " at lines " + ", ".join(str(n) for n in lines)
+            if isinstance(lines, list) and lines
+            else ""
+        )
+        idx = result.get("batch_failed_at")
+        which = f"edits[{idx}].old_string" if isinstance(idx, int) else "old_string"
+        return (
+            f"{label} on {path}: {which} is on disk{where}, more than once. Do not resend the same "
+            "call. Extend it with one line above or below that differs between those places, "
+            "or drop that edit from the batch and make it a separate edit_file call."
+        )
+
+    # A whole-file rewrite of a large file takes a slow local model many minutes and is
+    # often cut off, so after repeated misses the hint steers to a fresh read instead.
     if attempt >= 3:
         return (
-            f"{label} on {path} failed {attempt} times. Stop retrying the same call — "
-            f"tell the user which file and snippet failed{loc}."
+            f"{label} on {path} failed {attempt} times. Do not rewrite the whole file with "
+            f"write_file. Call read_file on {path} with line_numbers for the lines you need{loc}, "
+            "then copy only 1–3 of those lines as old_string (for a long block, its first line as "
+            "old_string and its last line as end_string). If that fails too, stop and tell "
+            "the user which file and lines failed."
         )
     if attempt == 2:
         return (
-            f"{label} on {path} failed again. The current text near your target is in "
-            f"`closest_excerpt`{loc} on this tool result — use read_file on that window, "
-            "then copy 3–8 exact lines into old_string."
+            f"{label} on {path} failed again: your old_string is not what the file holds now "
+            f"(an earlier edit may have changed or reverted it). The current text near your "
+            f"target is in `closest_excerpt`{loc} on this tool result — use read_file on that "
+            "window, then copy 2–5 exact lines into old_string."
         )
     if attempt == 1:
         if has_excerpt and _excerpt:

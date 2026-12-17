@@ -140,6 +140,7 @@ COMPACT_CORE_RULES = """Rules:
 - run_tests / run_check reproduce fixes; run_terminal needs FULL permission; git_commit only when asked.
 - Follow the user's current message — project memory and old tool output may be stale.
 - For static web: load_skill verify-work; extend-existing-app when adding features.
+- New web page with more than a few lines of CSS or JS: put them in separate files (style.css, app.js) linked from index.html — small files are faster to read and safer to edit.
 - mAgent runs gates/smoke/runtime at turn end — do not ask the user to run eval scripts.
 """
 
@@ -161,6 +162,7 @@ ACT_MODE_ADDON = "Bug-fix method (ACT turns):\n" + BUG_FIX_PROCEDURE
 WEB_PROJECT_RULES = """
 - Greenfield: new files may use write_file. Fixing existing HTML/CSS/JS: read_file then edit_file only — never guess contents.
 - Extending an existing app: read the full files you will change before multi-hunk edits; one concern per batch; validate_syntax after each file.
+- Page with a large inline <script> or <style> (about 300+ lines): edit it in place for this task, then suggest moving it to its own file in your reply — do not move it unasked.
 - Snapshot/backup of current files: copy_file into a new folder (optional glob *.html,*.css,*.js). Do not read then rewrite.
 - Revert/rollback (user said revert, undo, rollback): list_file_backups + restore_file or /undo — not for generic "broken/fix" tasks (patch instead).
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
@@ -224,6 +226,8 @@ def build_system_prompt(
             web_rules = (
                 "\nStatic web project (index.html present): use skills verify-work / "
                 "extend-existing-app — not ad-hoc smoke unless the user asked.\n"
+                "Large inline <script> or <style> (about 300+ lines): edit it in place, then suggest "
+                "moving it to its own file in your reply — do not move it unasked.\n"
             )
         elif config.SYSTEM_PROMPT_WEB_RULES:
             web_rules = "\nStatic web project (index.html present):\n" + WEB_PROJECT_RULES

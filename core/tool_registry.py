@@ -232,9 +232,12 @@ def _build_tool_schemas() -> list[dict]:
                     "Create a file or overwrite a small one. Long file: write a first part, "
                     "then add each section with append=true. Existing files are backed up. "
                     "Path must include the extension (e.g. index.html). "
-                    "Do not use for large existing files (>8KB) — use apply_patch, edit_file, "
-                    "or replace_block instead (whole-file JSON often truncates on local models). "
-                    "Do not duplicate existing files — use copy_file."
+                    "Do not use for large existing files (>8KB) — use edit_file instead "
+                    "(whole-file JSON often truncates on local models). "
+                    "Do not duplicate existing files — use copy_file. To put code that already "
+                    "exists in another file (a draft, a block to move) into this one, pass "
+                    "content_from with that file's path instead of retyping it; with "
+                    "append=true it is added to the end."
                 ),
                 "parameters": {
                     "type": "object",
@@ -246,8 +249,12 @@ def _build_tool_schemas() -> list[dict]:
                             "description": "Add content to the end of the file instead of replacing it",
                         },
                         "content": {"type": "string"},
+                        "content_from": {
+                            "type": "string",
+                            "description": "Path of a project file to use as content (no retyping)",
+                        },
                     },
-                    "required": ["path", "content"],
+                    "required": ["path"],
                 },
             },
         },
@@ -334,7 +341,10 @@ def _build_tool_schemas() -> list[dict]:
                     "Replace a short unique snippet (old_string) with new_string, or pass "
                     "edits[] for several atomic replacements in one file (all succeed or none). "
                     "old_string must match the file (a few lines, not the whole file). "
-                    "To rewrite an entire file, use write_file instead."
+                    "Long block (function, <script>, CSS section, 20+ lines): old_string = its "
+                    "first line, end_string = its last line; the whole block in between is "
+                    "replaced by new_string in one step (empty new_string deletes it). "
+                    "Never remove a block piece by piece."
                 ),
                 "parameters": {
                     "type": "object",
@@ -342,6 +352,10 @@ def _build_tool_schemas() -> list[dict]:
                         "path": {"type": "string"},
                         "old_string": {"type": "string"},
                         "new_string": {"type": "string"},
+                        "end_string": {
+                            "type": "string",
+                            "description": "Last line of a long block that starts at old_string",
+                        },
                         "replace_all": {"type": "boolean", "default": False},
                         "edits": {
                             "type": "array",
@@ -960,6 +974,36 @@ def _read_file_before_write(workspace: Path, path: str) -> str | None:
         return None
 
 
+def _apply_batch_anchored(
+    ws: Path,
+    path: str,
+    batch: list,
+    snapshot: Path,
+    target: Path,
+    perm: PermissionMode,
+    backups: BackupStore | None,
+) -> dict | None:
+    """Retry a failed edit_file batch against the pre-batch file (see core.edit_batch_anchor)."""
+    from core.edit_batch_anchor import apply_anchored
+    from tools.text_encoding import read_workspace_text_file
+
+    decoded = read_workspace_text_file(snapshot)
+    original = getattr(decoded, "text", None)
+    if not isinstance(original, str):
+        return None
+
+    def _current() -> str:
+        cur = read_workspace_text_file(target)
+        return getattr(cur, "text", "") or ""
+
+    return apply_anchored(
+        original,
+        batch,
+        _current,
+        lambda old, new: fs_tools.tool_edit_file(ws, path, old, new, perm, False, backups),
+    )
+
+
 def _finish_write_tool_result(
     workspace: Path,
     path: str,
@@ -1119,6 +1163,12 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     missing = missing_required_tool_args(name, args)
     if missing:
         return {"success": False, "error": required_args_error(name, missing)}
+    if name == "write_file" and args.get("content_from"):
+        from tools.write_file_guard import load_content_from
+
+        cf_err = load_content_from(ctx.workspace, args)
+        if cf_err:
+            return {"success": False, "error": cf_err}
 
     ws, perm, backups = ctx.workspace, ctx.permission, ctx.backups
 
@@ -1330,10 +1380,12 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                             perm,
                             bool(item.get("replace_all", False)),
                             backups,
+                            end_string=str(item.get("end_string") or ""),
                         )
                     )
                     if not step.get("success"):
                         step["batch_failed_at"] = idx
+                        rolled_back = False
                         if (
                             batch_snapshot
                             and batch_snapshot.is_file()
@@ -1342,8 +1394,45 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                             try:
                                 shutil.copy2(batch_snapshot, batch_target)
                                 step["batch_rolled_back"] = True
+                                rolled_back = True
                             except OSError as exc:
                                 step["batch_rollback_error"] = str(exc)
+                        if rolled_back and idx > 0:
+                            anchored = _apply_batch_anchored(
+                                ws, path, batch, batch_snapshot, batch_target, perm, backups
+                            )
+                            if anchored is not None and anchored.get("success"):
+                                return _finish_write_tool_result(
+                                    ws,
+                                    path,
+                                    {
+                                        "success": True,
+                                        "path": path,
+                                        "batch_edits": len(batch),
+                                        "batch_mode": "anchored_to_original",
+                                        "match_modes": anchored.get("match_modes") or [],
+                                        "note": (
+                                            f"Applied in file order against the text you read: "
+                                            f"edits[{idx}] collided with an earlier edit when "
+                                            "applied one after another."
+                                        ),
+                                    },
+                                    ctx,
+                                    before_text=before_text,
+                                    valid_before=valid_before,
+                                )
+                            if anchored is not None:
+                                try:
+                                    shutil.copy2(batch_snapshot, batch_target)
+                                except OSError as exc:
+                                    step["batch_rollback_error"] = str(exc)
+                        if step.get("ambiguous") and idx > 0:
+                            step["error"] = (
+                                f"edits[{idx}]: {step.get('error')} All {len(batch)} edits were "
+                                f"rolled back. edits[0..{idx - 1}] were fine: if one of them "
+                                "inserted this same text, make edits[" + str(idx) + "].old_string "
+                                "include a line that only exists at the spot you mean."
+                            )
                         return _finish_write_tool_result(
                             ws,
                             path,
@@ -1405,6 +1494,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     perm,
                     args.get("replace_all", False),
                     backups,
+                    end_string=str(args.get("end_string") or ""),
                 )
             )
             return _finish_write_tool_result(

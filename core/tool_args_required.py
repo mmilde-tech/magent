@@ -67,7 +67,10 @@ def missing_required_tool_args(name: str, args: dict[str, Any]) -> list[str]:
     req = _REQUIRED.get(name)
     if not req:
         return []
-    return [k for k in req if not _present(args, k)]
+    missing = [k for k in req if not _present(args, k)]
+    if name == "write_file" and _present(args, "content_from"):
+        missing = [k for k in missing if k != "content"]
+    return missing
 
 
 def required_args_error(name: str, missing: list[str]) -> str:

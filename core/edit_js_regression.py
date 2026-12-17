@@ -85,7 +85,9 @@ def maybe_revert_js_regression(
     out["error"] = (
         "Edit reverted — index.html now reports new uncaught JS error(s) vs turn start. "
         f"Example: {new_errs[0][:240]}. "
-        "read_file the script, fix wiring, validate_syntax, then edit again."
+        "read_file the script, fix wiring, validate_syntax, then edit again. "
+        "Removing or replacing a whole block? Do it in one edit_file: old_string = its first "
+        "line, end_string = its last line — partial removals always break the script."
     )
     out["js_probe"] = {
         "baseline_errors": list(baseline_page_errors),

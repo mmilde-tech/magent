@@ -38,7 +38,7 @@ class WriteFileGuardTests(unittest.TestCase):
             big.write_text("x" * 9000, encoding="utf-8")
             hint = write_file_stream_hint(ws, '{"path":"big.css","content":"')
             self.assertIsNotNone(hint)
-            self.assertIn("apply_patch", hint)
+            self.assertIn("edit_file", hint)
 
     def test_whole_file_risk_blocks_short_content(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -47,7 +47,7 @@ class WriteFileGuardTests(unittest.TestCase):
             path.write_text("a" * 9000, encoding="utf-8")
             err = write_file_whole_file_risk(ws, "big.css", "short")
             self.assertIsNotNone(err)
-            self.assertIn("apply_patch", err)
+            self.assertIn("edit_file", err)
 
     def test_whole_file_risk_allows_full_replace(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -56,6 +56,23 @@ class WriteFileGuardTests(unittest.TestCase):
             path = ws / "big.css"
             path.write_text(body, encoding="utf-8")
             self.assertIsNone(write_file_whole_file_risk(ws, "big.css", body))
+
+    def test_block_moved_to_its_own_file_is_allowed(self) -> None:
+        script = "".join(f"  const planet{i} = makePlanet({i}, 'orbit-{i}');\n" for i in range(300))
+        head = "<!doctype html>\n<html>\n<body>\n<canvas id=\"c\"></canvas>\n"
+        page = head + "<script type=\"module\">\n" + script + "</script>\n</body>\n</html>\n"
+        short = head + "<script type=\"module\" src=\"app.js\"></script>\n</body>\n</html>\n"
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(page, encoding="utf-8")
+            # Not moved yet: the block would be lost.
+            self.assertIsNotNone(write_file_whole_file_risk(ws, "index.html", short))
+            (ws / "app.js").write_text(script, encoding="utf-8")
+            self.assertIsNone(write_file_whole_file_risk(ws, "index.html", short))
+            # Cut off before the end, or a placeholder instead of the code: still blocked.
+            self.assertIsNotNone(write_file_whole_file_risk(ws, "index.html", short[:-20]))
+            lazy = short.replace("</body>", "<!-- ... -->\n</body>")
+            self.assertIsNotNone(write_file_whole_file_risk(ws, "index.html", lazy))
 
     def test_placeholder_marker_blocks(self) -> None:
         err = write_file_overwrite_blocked(

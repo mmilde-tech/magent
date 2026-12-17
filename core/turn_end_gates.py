@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 import config
 from core.act_report_gate import missing_act_report_sections
+from core.turn_budget import only_text_changed
 from core.turn_completion import TurnTrustReport
 from core.turn_gates import (
     ActReportGateCounters,
@@ -151,7 +152,7 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     tr_step = run_test_regression_gate(
         workspace=ctx.workspace,
         touched_paths=ctx.touched_paths,
-        baseline=ctx.test_regression_baseline,
+        baseline=None if only_text_changed(ctx.touched_paths) else ctx.test_regression_baseline,
         counters=ctx.test_regression_gate_ct,
         ui=ctx.ui,
         turn_trust=ctx.turn_trust,

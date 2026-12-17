@@ -16,7 +16,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-OUTPUT_TAIL = 4000
+OUTPUT_MAX = 4000
+_MAX_FAILED_IDS = 30
 _PYTEST_FAILED = re.compile(r"^FAILED\s+(\S+)", re.MULTILINE)
 _PYTEST_PASSED_LINE = re.compile(
     r"^(?:PASSED\s+(\S+::\S+)|(\S+::\S+)\s+PASSED)",
@@ -141,11 +142,12 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
 
 
 def _pytest_argv(py: list[str], target: str) -> list[str]:
+    """No target for the whole project: naming "." would override the project's testpaths."""
     return py + [
         "-B",
         "-m",
         "pytest",
-        target,
+        *([target] if target not in ("", ".") else []),
         "-rA",
         "--tb=short",
         "-q",
@@ -197,6 +199,44 @@ def _parse_cargo_test_output(combined: str) -> tuple[list[str], list[str]]:
     return [], failed
 
 
+# "ERROR: test_x (mod.Class)" under a ===== line, or "____ test_x ____" from pytest.
+_FAILURE_HEAD = re.compile(r"^(?:={20,}\n(?=(?:FAIL|ERROR): )|_{3,} .+ _{3,}$)", re.MULTILINE)
+_SECTION_END = re.compile(r"^(?:-{60,}\nRan \d+ test|=+ .+ =+$)", re.MULTILINE)
+
+
+# pytest -rA repeats what passing tests printed.
+_PYTEST_PASSES = re.compile(r"^=+ PASSES =+\n.*?(?=^=+ )", re.MULTILINE | re.DOTALL)
+
+
+def _clip_middle(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    head = limit // 3
+    return text[:head].rstrip() + "\n…\n" + text[-(limit - head) :].lstrip()
+
+
+def focus_output(output: str, *, success: bool) -> str:
+    """What the model needs: the result line, or the first failures in full.
+
+    Reading is slow on a local model: 4000 characters take about a minute on a small GPU.
+    """
+    text = _PYTEST_PASSES.sub("", output).strip()
+    if success:
+        return "\n".join(text.splitlines()[-3:])[-300:]
+    heads = [m.start() for m in _FAILURE_HEAD.finditer(text)]
+    if not heads:
+        return _clip_middle(text, OUTPUT_MAX)
+    parts: list[str] = []
+    for i, start in enumerate(heads[:3]):
+        stop = heads[i + 1] if i + 1 < len(heads) else len(text)
+        end = _SECTION_END.search(text, text.index("\n", start) + 1, stop)
+        parts.append(_clip_middle(text[start : end.start() if end else stop].strip(), 1100))
+    if len(heads) > 3:
+        parts.append(f"… {len(heads) - 3} more failure(s) not shown")
+    parts.append("\n".join(text.splitlines()[-2:])[-300:])
+    return "\n\n".join(parts)
+
+
 def run_detected_tests(
     workspace: Path,
     *,
@@ -242,7 +282,10 @@ def run_detected_tests(
             runner=spec.runner,
             command=cmd_display,
             exit_code=-1,
-            errors=[f"Tests timed out after {timeout}s"],
+            errors=[
+                f"Tests timed out after {timeout}s. Run only the tests for your change: "
+                "pass filter (a test file), or a larger timeout_sec."
+            ],
             output_tail="",
         )
     except OSError as exc:
@@ -257,7 +300,7 @@ def run_detected_tests(
     stdout = completed.stdout or ""
     stderr = completed.stderr or ""
     combined = stdout + "\n" + stderr
-    tail = combined[-OUTPUT_TAIL:] if len(combined) > OUTPUT_TAIL else combined
+    tail = focus_output(combined, success=completed.returncode == 0)
     passed: list[str] = []
     failed: list[str] = []
     errors: list[str] = []
@@ -407,7 +450,12 @@ def run_argv_command(
             errors=[f"Command timed out after {timeout}s"],
         )
     combined = (completed.stdout or "") + "\n" + (completed.stderr or "")
-    tail = combined[-OUTPUT_TAIL:] if len(combined) > OUTPUT_TAIL else combined
+    # A script's own output can be the answer, so keep it on success too.
+    tail = (
+        _clip_middle(combined.strip(), OUTPUT_MAX)
+        if completed.returncode == 0
+        else focus_output(combined, success=False)
+    )
     return TestRunOutcome(
         success=completed.returncode == 0,
         runner=runner,
@@ -419,13 +467,15 @@ def run_argv_command(
 
 
 def outcome_to_tool_dict(out: TestRunOutcome) -> dict:
+    """Result for the model. Names of passing tests are only counted: hundreds of them cost minutes."""
     return {
         "success": out.success,
         "runner": out.runner,
         "command": out.command,
         "exit_code": out.exit_code,
-        "passed": out.passed_ids,
-        "failed": out.failed_ids,
+        "passed": len(out.passed_ids),
+        "failed": out.failed_ids[:_MAX_FAILED_IDS],
+        "failed_count": len(out.failed_ids),
         "errors": out.errors,
         "output_tail": out.output_tail,
         "skipped": out.skipped,

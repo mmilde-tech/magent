@@ -660,6 +660,7 @@ def tool_edit_file(
     permission: PermissionMode = PermissionMode.EDIT,
     replace_all: bool = False,
     backups: BackupStore | None = None,
+    end_string: str = "",
 ) -> dict:
     if not can_write(permission):
         return _err("Write denied: current permission mode is read-only.")
@@ -677,6 +678,17 @@ def tool_edit_file(
     if isinstance(decoded, dict):
         return decoded
     text = decoded.text
+    if end_string.strip():
+        from core.block_edit import expand_block
+
+        block, why = expand_block(_normalize_newlines(text), old_string, end_string)
+        if block is None:
+            return _err(
+                f"{why}. old_string = the block's first line(s), end_string = its last line(s), "
+                "both copied from read_file.",
+                path=path,
+            )
+        old_string = block
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
@@ -815,9 +827,18 @@ def tool_edit_file(
     if occurrences == 0:
         return _err("old_string not found after normalization.", path=path)
     if occurrences > 1 and not replace_all:
+        match_lines: list[int] = []
+        pos = source.find(needle)
+        while pos != -1 and len(match_lines) < 8:
+            match_lines.append(source.count("\n", 0, pos) + 1)
+            pos = source.find(needle, pos + 1)
+        where = ", ".join(str(n) for n in match_lines)
         return _err(
-            f"old_string matches {occurrences} places — use a more unique snippet or replace_all=true.",
+            f"old_string matches {occurrences} places (lines {where}) — add a neighbouring "
+            "line so it matches only the one you mean, or replace_all=true.",
             path=path,
+            ambiguous=True,
+            match_lines=match_lines,
         )
     if replace_all:
         updated = source.replace(needle, replacement)

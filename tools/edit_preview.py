@@ -56,6 +56,13 @@ def build_edit_preview(workspace: Path, name: str, args: dict[str, Any]) -> dict
         text = before.replace("\r\n", "\n").replace("\r", "\n")
         old_n = old_s.replace("\r\n", "\n").replace("\r", "\n")
         new_n = new_s.replace("\r\n", "\n").replace("\r", "\n")
+        if str(args.get("end_string") or "").strip():
+            from core.block_edit import expand_block
+
+            block, why = expand_block(text, old_n, str(args["end_string"]))
+            if block is None:
+                return {"success": False, "error": f"Cannot preview: {why}"}
+            old_n = block
         if old_n not in text:
             return {
                 "success": False,

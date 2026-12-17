@@ -1,1 +1,1 @@
-Which function finally decides that an MCP tool call may run without asking the user? Do not change any code. Create ANSWER.md containing only the file path and the function name.
+The user can mark a single MCP tool as approved so that it runs without asking. Which function looks up whether a given tool has that approval (also honouring the settings that switch confirmation off for all MCP tools)? Do not change any code. Create ANSWER.md containing only the file path and the function name.

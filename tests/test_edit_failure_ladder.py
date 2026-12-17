@@ -36,7 +36,8 @@ class EditFailureLadderTests(unittest.TestCase):
         )
         self.assertIsNotNone(msg)
         assert msg is not None
-        self.assertIn("Stop retrying", msg)
+        self.assertIn("Do not rewrite the whole file", msg)
+        self.assertIn("stop and tell the user", msg)
 
 
 if __name__ == "__main__":

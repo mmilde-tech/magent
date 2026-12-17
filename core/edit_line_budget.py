@@ -136,6 +136,17 @@ def estimate_tool_line_change(
     if not preview.get("success"):
         return None
     removed = int(preview.get("lines_removed") or 0)
+    if removed > 20:
+        from core.block_edit import removed_lines_exist_elsewhere
+
+        gone = {
+            line[1:]
+            for line in str(preview.get("diff") or "").splitlines()
+            if line.startswith("-") and not line.startswith("---")
+        }
+        # Moving a block into its own file rewrites nothing: the code still exists.
+        if removed_lines_exist_elsewhere(workspace, target, gone):
+            removed = 0
     return LineChangeEstimate(rel=rel, delta=removed, is_new_file=False)
 
 
