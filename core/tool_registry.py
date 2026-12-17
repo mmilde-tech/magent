@@ -731,6 +731,10 @@ def _build_tool_schemas() -> list[dict]:
                     "Playwright behavioral checks on a workspace HTML page (mAgent venv). "
                     "Steps: wait_for, click, fill, evaluate, assert_computed_style, "
                     "assert_style_changed, assert_evaluate, assert_no_js_errors, sleep_ms. "
+                    "Each step is an object keyed by the step name, e.g. "
+                    '[{"wait_for": "canvas"}, {"sleep_ms": 1500}, {"assert_evaluate": '
+                    '{"expression": "() => document.querySelectorAll(\'canvas\').length > 0", '
+                    '"message": "no canvas"}}, {"assert_no_js_errors": true}]. '
                     "Use when preview/UI logic fails but validate_syntax passes."
                 ),
                 "parameters": {

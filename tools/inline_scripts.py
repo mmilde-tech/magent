@@ -415,8 +415,21 @@ def tool_inline_scripts(
 # --- Turn guidance ---------------------------------------------------------------
 
 
+_FILE_URL_SIGNALS = (
+    "file://",
+    # How browsers report a module blocked on a file:// page; users paste these, not the URL.
+    "cross-origin request blocked",
+    "cross origin request blocked",
+    "blocked by cors policy",
+    "from origin 'null'",
+    "same origin policy disallows",
+    "cors request not http",
+)
+
+
 def _file_url(user_text: str) -> bool:
-    return "file://" in user_text.lower()
+    low = user_text.lower()
+    return any(s in low for s in _FILE_URL_SIGNALS)
 
 
 def blocked_pages(workspace: Path, user_text: str) -> dict[str, list[str]]:

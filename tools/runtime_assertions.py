@@ -109,7 +109,66 @@ def _computed_style(page: Any, selector: str, prop: str) -> str:
     return str(val).strip()
 
 
+STEP_FORMAT_HELP = (
+    'Valid steps (one key each): {"wait_for": "canvas"}, {"sleep_ms": 1500}, '
+    '{"click": "#btn"}, {"fill": {"selector": "#q", "value": "x"}}, '
+    '{"evaluate": "() => window.x = 1"}, '
+    '{"assert_evaluate": {"expression": "() => !!document.querySelector(\'canvas\')", '
+    '"message": "no canvas"}}, {"assert_no_js_errors": true}, '
+    '{"assert_computed_style": {"selector": "body", "property": "color", ...}}.'
+)
+
+_TYPE_ALIASES = {
+    "wait_for": "wait_for", "waitfor": "wait_for", "wait_for_selector": "wait_for",
+    "waitforselector": "wait_for",
+    "wait": "sleep_ms", "sleep": "sleep_ms", "sleep_ms": "sleep_ms", "delay": "sleep_ms",
+    "timeout": "sleep_ms", "wait_for_timeout": "sleep_ms", "waitfortimeout": "sleep_ms",
+    "evaluate": "evaluate", "eval": "evaluate",
+    "assert_evaluate": "assert_evaluate", "assert": "assert_evaluate",
+    "click": "click", "fill": "fill",
+    "assert_no_js_errors": "assert_no_js_errors", "no_js_errors": "assert_no_js_errors",
+}
+
+
+def normalize_step(step: dict[str, Any]) -> dict[str, Any]:
+    """Accept the Playwright-style ``{"type": ..., "selector": ...}`` form models often write."""
+    kind = step.get("type") or step.get("action")
+    if not isinstance(kind, str):
+        return step
+    target = _TYPE_ALIASES.get(kind.strip().lower().replace("-", "_"))
+    if target is None:
+        target = _TYPE_ALIASES.get(kind.strip().lower().replace("-", "").replace("_", ""))
+    if target is None:
+        return step
+    sel = step.get("selector")
+    expr = step.get("expression") or step.get("expr") or step.get("script")
+    if target == "wait_for" and sel:
+        out: dict[str, Any] = {"wait_for": sel}
+        if step.get("timeout_ms") or step.get("timeout"):
+            out["timeout_ms"] = step.get("timeout_ms") or step.get("timeout")
+        return out
+    if target == "sleep_ms":
+        ms = step.get("ms") or step.get("sleep_ms") or step.get("duration") or step.get("timeout")
+        return {"sleep_ms": int(ms)} if ms else step
+    if target == "evaluate" and expr:
+        return {"evaluate": str(expr)}
+    if target == "assert_evaluate" and expr:
+        return {"assert_evaluate": {"expression": str(expr), "message": step.get("message", "")}}
+    if target == "click" and sel:
+        return {"click": sel}
+    if target == "fill" and sel:
+        return {"fill": {"selector": sel, "value": step.get("value", "")}}
+    if target == "assert_no_js_errors":
+        return {"assert_no_js_errors": True}
+    return step
+
+
+class StepFormatError(RuntimeAssertionError):
+    """The step itself is malformed — not a page failure."""
+
+
 def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -> None:
+    step = normalize_step(step)
     if step.get("sleep_ms"):
         page.wait_for_timeout(int(step["sleep_ms"]))
         return
@@ -184,10 +243,10 @@ def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -
         page.evaluate(expr if expr.strip().startswith("(") else f"() => {{ {expr} }}")
         return
 
-    if len(step) == 1:
-        key = next(iter(step))
-        raise RuntimeAssertionError(f"Unknown runtime step {key!r}")
-    raise RuntimeAssertionError(f"Unknown runtime step: {step!r}")
+    shown = repr(step)
+    if len(shown) > 160:
+        shown = shown[:160] + "…"
+    raise StepFormatError(f"Unknown runtime step {shown}. {STEP_FORMAT_HELP}")
 
 
 def run_runtime_assertions(
@@ -226,6 +285,7 @@ def run_runtime_assertions(
     js_errors: list[str] = []
     failures: list[str] = []
     steps_run = 0
+    format_error = False
 
     try:
         with sync_playwright() as pw:
@@ -265,6 +325,11 @@ def run_runtime_assertions(
                     try:
                         _run_step(pg, step, js_errors, i)
                         steps_run = i + 1
+                    except StepFormatError as e:
+                        failures.append(f"Step {i + 1}: {e}")
+                        format_error = True
+                        steps_run = i + 1
+                        break
                     except RuntimeAssertionError as e:
                         failures.append(f"Step {i + 1}: {e}")
                         steps_run = i + 1
@@ -292,7 +357,14 @@ def run_runtime_assertions(
         "page": page_rel,
         "steps_run": steps_run,
     }
-    if failures:
+    if failures and format_error:
+        out["failures"] = failures
+        out["step_format_error"] = True
+        out["hint"] = (
+            "The page was not judged: a step is malformed. Rewrite the steps in the shapes "
+            "listed above and call verify_runtime again; do not edit the page for this."
+        )
+    elif failures:
         out["failures"] = failures
         out["hint"] = (
             "Fix the behavior (often JS DOM/CSSOM, not just syntax). "

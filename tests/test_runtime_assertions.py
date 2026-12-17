@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import unittest
 
-from tools.runtime_assertions import _check_style_rules, _css_prop_js, tool_verify_runtime
+from tools.runtime_assertions import (
+    _check_style_rules,
+    _css_prop_js,
+    normalize_step,
+    tool_verify_runtime,
+)
 from tools.runtime_verify_config import (
     _touch_matches,
     evaluate_runtime_verify_gate,
@@ -66,6 +71,25 @@ class TestToolVerifyRuntime(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             out = tool_verify_runtime(Path(td), "index.html", {})
             self.assertFalse(out["success"])
+
+
+class TestNormalizeStep(unittest.TestCase):
+    def test_typed_steps_models_write_are_accepted(self) -> None:
+        self.assertEqual(normalize_step({"type": "wait_for", "selector": "canvas"}), {"wait_for": "canvas"})
+        self.assertEqual(normalize_step({"type": "waitFor", "selector": "canvas"}), {"wait_for": "canvas"})
+        self.assertEqual(normalize_step({"type": "wait", "ms": 2500}), {"sleep_ms": 2500})
+        self.assertEqual(
+            normalize_step({"type": "evaluate", "expression": "() => 1", "name": "x"}),
+            {"evaluate": "() => 1"},
+        )
+        self.assertEqual(
+            normalize_step({"type": "fill", "selector": "#q", "value": "hi"}),
+            {"fill": {"selector": "#q", "value": "hi"}},
+        )
+
+    def test_native_and_unknown_steps_pass_through(self) -> None:
+        self.assertEqual(normalize_step({"wait_for": "canvas"}), {"wait_for": "canvas"})
+        self.assertEqual(normalize_step({"type": "screenshot"}), {"type": "screenshot"})
 
 
 if __name__ == "__main__":

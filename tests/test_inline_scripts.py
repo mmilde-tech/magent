@@ -92,6 +92,14 @@ class InlineScriptsTests(unittest.TestCase):
         self.run_tool()
         self.assertEqual(file_url_turn_suffix(self.ws, ASK), "")
 
+    def test_pasted_cors_console_error_counts_as_file_url(self) -> None:
+        self.put(index_html=ENTRY, main_js="let a = 1;\n")
+        ask = (
+            "The page is still black and the console shows Cross-Origin Request Blocked: "
+            "The Same Origin Policy disallows reading the remote resource at app.js"
+        )
+        self.assertIn('inline_scripts(path="index.html")', file_url_turn_suffix(self.ws, ask))
+
     def test_turn_cannot_finish_while_page_is_blocked(self) -> None:
         self.put(index_html=ENTRY, main_js="let a = 1;\n")
 
