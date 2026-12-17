@@ -818,6 +818,15 @@ VERIFY_GATE_SKIP_WITHOUT_FULL = True
 # If True, show Allow/Deny before verify.yaml (and blocked run_terminal) instead of only skipping.
 PROMPT_FOR_FULL_SHELL = True
 
+# Web search in ASK mode only (Agent mode never gets these tools). Off by default: queries leave
+# this machine. Backend order: SearXNG URL, Brave API key, `ddgs` package (no key), DuckDuckGo HTML.
+WEB_SEARCH_ASK_ENABLED = os.environ.get("MAGENT_WEB_SEARCH_ASK", "0").strip().lower() in ("1", "true", "yes", "on")
+WEB_SEARCH_SEARXNG_URL = os.environ.get("MAGENT_WEB_SEARCH_SEARXNG_URL", "").strip()
+WEB_SEARCH_BRAVE_API_KEY = os.environ.get("MAGENT_BRAVE_API_KEY", "").strip()
+WEB_SEARCH_MAX_RESULTS = int(os.environ.get("MAGENT_WEB_SEARCH_MAX_RESULTS", "5"))
+WEB_FETCH_MAX_CHARS = int(os.environ.get("MAGENT_WEB_FETCH_MAX_CHARS", "6000"))
+WEB_SEARCH_MAX_CALLS_PER_TURN = int(os.environ.get("MAGENT_WEB_SEARCH_MAX_CALLS", "6"))
+
 # Built-in headless browser smoke (Playwright in mAgent venv — nothing in user workspace).
 BUILTIN_WEB_SMOKE_ENABLED = True
 # If True and Chromium/Playwright missing, skip smoke instead of failing the turn.

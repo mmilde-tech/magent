@@ -133,6 +133,12 @@ Local servers work too: `/mcp add memory -- npx -y @modelcontextprotocol/server-
 - **`/server`** — restart coder **:8080** without quitting mAgent (after long turns or **`/new`** when `/doctor` says offline). **`/server restart`** = force stop + start.
 - **`/serverlog`** — coder llama log; **`/serverlog vision`** — VLM llama log.
 
+### Web search (Ask mode, opt-in)
+
+In **Ask** mode, Desktop shows a **Web** (globe) switch next to the model menu; in the terminal it is `web_search_ask` under `/settings`. When on, Ask mode can call `web_search` and `web_fetch`; the sites it used appear as small icons while it thinks and under each search. **Agent** and **Plan** modes never get these tools. Queries leave your computer, so it is off by default.
+
+Search backend, first that applies: `MAGENT_WEB_SEARCH_SEARXNG_URL` (your SearXNG) → `MAGENT_BRAVE_API_KEY` (Brave Search API) → the `ddgs` package (no key; in `requirements.txt`) → plain DuckDuckGo, which often answers automated requests with a bot check. If a search says *Web search unavailable*, set up one of the first three. Limits: `MAGENT_WEB_SEARCH_MAX_CALLS` (default 6 per answer), `MAGENT_WEB_FETCH_MAX_CHARS` (default 6000). `web_fetch` refuses localhost and private-network addresses; some sites (e.g. Wikipedia) refuse automated reading.
+
 ### Troubleshooting (common)
 
 | Symptom | Fix |

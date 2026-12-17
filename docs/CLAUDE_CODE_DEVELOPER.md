@@ -193,6 +193,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Filesystem** | `create_directory`, `rename_file`, `move_file`, `copy_file`, `delete_file` |
 | **Project checks** | `run_tests`, `run_check`, `validate_syntax`, `verify_file` |
 | **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors`, `inline_scripts` (make a page work from `file://`) |
+| **Web search (Ask mode only)** | `web_search`, `web_fetch` — `tools/web_search.py`; offered only when `agent_ask_mode` and `config.WEB_SEARCH_ASK_ENABLED` (`core/tool_registry.py` `web_search_active`), refused at execution otherwise, capped per turn. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
 | **Shell / git** | `run_terminal`, `git_status`, `git_diff`, `git_log`, `git_commit` |
 | **Planning** | `report_issues`, `update_plan` |
 | **Skills** | `list_skills`, `load_skill` |

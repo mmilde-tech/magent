@@ -319,6 +319,13 @@ def setup_turn(
         and any(t["function"]["name"].startswith("mcp__") for t in tools or [])
     ):
         user_content += "\n- mcp__* tools are also allowed when the question is about a connected app."
+    if isinstance(user_content, str) and any(
+        t["function"]["name"] == "web_search" for t in tools or []
+    ):
+        user_content += (
+            "\n- Web search is on: use web_search for anything current or outside this project, "
+            "web_fetch a page only if snippets are not enough, and list the source URLs you used."
+        )
     tool_context = ToolContext(
         workspace=workspace,
         permission=effective_perm,
