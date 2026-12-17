@@ -212,7 +212,7 @@ Before a structured LLM repair pass, mAgent fixes weak JSON:
 
 ### 8.4 Edit tools highlights (`tools/filesystem.py`, `tools/patch_apply.py`)
 
-- **`edit_file`:** exact / relaxed match; line-number strip; batch edits with syntax-gate rollback.
+- **`edit_file`:** exact / relaxed match; line-number strip; batch edits with syntax-gate rollback. A batch that fails part-way is retried against the pre-batch file (`core/edit_batch_anchor.py`): when every `old_string` is unique in the file the model read and none overlap, edits apply bottom-to-top with original-line context added where an earlier edit created a duplicate. Batch items honour `end_string`. An ambiguous `old_string` returns `ambiguous: true`, `match_lines`, and the failing `edits[i]`; `core/edit_failure_ladder.py` then asks for a distinguishing line instead of a re-read.
 - **`apply_patch`:** fuzzy hunks; failure ladder nudges to `read_file` + `edit_file`.
 - **Backslashes and quotes** in edit text are kept as the model sent them unless the text is clearly over-escaped, e.g. `class=\"card\"` with no bare quote (`core/edit_string_normalize.py`). Patch context lines are always kept from disk.
 - **`copy_file`:** single copy for snapshots (no read/write round-trip).
@@ -435,7 +435,8 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 | Model / server startup | `core/llama_server.py`, `core/startup.py` |
 | Desktop protocol | magent-desktop `bridge/` + `interface` AgentUI implementations |
 | Eval fixture | `evals/edit_repair/fixtures/` |
-| Post-edit nudges | `core/edit_repair_hints.py`, `core/tool_batch_guidance.py` |
+| Post-edit nudges | `core/edit_repair_hints.py`, `core/tool_batch_guidance.py`, `core/edit_failure_ladder.py` |
+| Batch `edit_file` collisions | `core/edit_batch_anchor.py`, `core/tool_registry.py` (`_apply_batch_anchored`) |
 
 ---
 
@@ -481,6 +482,7 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 - **Backslash fidelity** in `edit_file` / `apply_patch`.
 - **`repo_map`** ranks by word rarity with names and paths weighted (`core/repo_map.py`): up to 6000 files, `.gitignore` respected, more languages, line numbers. Right file in the top 3 for 12 of 12 test questions (was 0).
 - **`run_check`** picks a fitting check when `kind` is empty or does not fit; **`run_tests`** is offered only when the project has tests.
-- **`inline_scripts`:** local ES modules put into the page so it opens from `file://`.
+- **`inline_scripts`:** local ES modules put into the page so it opens from `file://`. The turn hint and turn-end gate (`tools/inline_scripts.py` `_FILE_URL_SIGNALS`) fire on `file://` in the user message or on a pasted browser error ("Cross-Origin Request Blocked", "blocked by CORS policy", "origin 'null'").
+- **`verify_runtime`:** steps are `{"<step>": ...}` objects; `tools/runtime_assertions.py` `normalize_step` also accepts `{"type": ..., "selector"/"ms"/"expression": ...}`. Unsupported steps return `step_format_error: true` with the valid shapes (page not judged).
 
 When comparing live eval scores across commits, always note **model id**, **harness flags**, and whether **fixture definitions** changed.

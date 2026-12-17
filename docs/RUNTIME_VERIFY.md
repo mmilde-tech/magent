@@ -46,6 +46,19 @@ The agent can also call **`ensure_runtime_verify`** to regenerate the managed ya
 | `assert_evaluate` | JS must return truthy |
 | `assert_no_js_errors` | Fail if `pageerror` was recorded |
 
+Each step is an object keyed by its step name:
+
+```json
+[
+  {"wait_for": "canvas"},
+  {"sleep_ms": 1500},
+  {"assert_evaluate": {"expression": "() => document.querySelectorAll('canvas').length > 0", "message": "no canvas"}},
+  {"assert_no_js_errors": true}
+]
+```
+
+The Playwright-style form models often write is accepted too and converted: `{"type": "wait_for", "selector": "canvas"}`, `{"type": "wait", "ms": 2500}`, `{"type": "evaluate", "expression": "..."}`, `click` / `fill` with `selector`. A step mAgent does not support (e.g. `screenshot`) fails with `step_format_error: true` and the list of valid shapes — the page was not judged, so the fix is to rewrite the steps, not to edit the page.
+
 ## YAML gate
 
 Suites in `runtime-verify.yaml`:
