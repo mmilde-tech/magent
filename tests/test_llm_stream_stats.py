@@ -87,5 +87,36 @@ class LlmStreamStatsTests(unittest.TestCase):
         self.assertAlmostEqual(p.speed_display() or 0, 100 / 40.0)
 
 
+class StreamChatSpeedTests(unittest.TestCase):
+    """Reasoning + tool-call-only streams must not report a deflated live tok/s."""
+
+    def test_reasoning_then_tool_call_counts_all_output(self) -> None:
+        from types import SimpleNamespace
+        from unittest import mock
+
+        from core import llm_chat
+
+        def chunk(reasoning=None, args=None):
+            tcs = None
+            if args is not None:
+                tcs = [SimpleNamespace(index=0, id="c1", type="function",
+                                       function=SimpleNamespace(name="write_file", arguments=args))]
+            delta = SimpleNamespace(content=None, tool_calls=tcs,
+                                    model_extra={"reasoning_content": reasoning} if reasoning else {})
+            return SimpleNamespace(usage=None, model_extra={},
+                                   choices=[SimpleNamespace(finish_reason=None, delta=delta)])
+
+        chunks = [chunk(reasoning="x" * 400), chunk(args="y" * 400)]
+        client = SimpleNamespace(chat=SimpleNamespace(
+            completions=SimpleNamespace(create=lambda **kw: iter(chunks))))
+        with mock.patch.object(llm_chat, "LLAMA_SERVER_ENABLED", False), \
+                mock.patch.object(llm_chat, "LLM_STREAM_INCLUDE_USAGE", False):
+            _msg, _err, progress = llm_chat.complete_chat(
+                client, model="m", messages=[], tools=None, stream=True
+            )
+        self.assertIsNotNone(progress.first_token_sec)
+        self.assertEqual(progress.completion_est, 200)
+
+
 if __name__ == "__main__":
     unittest.main()

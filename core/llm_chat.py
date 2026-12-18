@@ -254,7 +254,12 @@ def complete_chat(
             dextra = getattr(delta, "model_extra", None) or {}
             rtxt = dextra.get("reasoning_content") or dextra.get("reasoning")
             if isinstance(rtxt, str) and rtxt:
+                if progress.first_token_sec is None:
+                    progress.first_token_sec = progress.elapsed_sec
                 progress.reasoning_chars += len(rtxt)
+                progress.completion_est = chars_to_token_estimate(
+                    progress.output_chars + progress.reasoning_chars
+                )
                 if on_live:
                     now = time.monotonic()
                     if now - last_live_at >= 0.5:
@@ -267,7 +272,9 @@ def complete_chat(
                     progress.first_token_sec = progress.elapsed_sec
                 content_buf += delta.content
                 progress.output_chars = len(content_buf) + tool_arg_chars
-                progress.completion_est = chars_to_token_estimate(progress.output_chars)
+                progress.completion_est = chars_to_token_estimate(
+                    progress.output_chars + progress.reasoning_chars
+                )
                 if on_live:
                     now = time.monotonic()
                     if now - last_live_at >= 0.25:
@@ -276,11 +283,15 @@ def complete_chat(
                         if hint:
                             _emit(hint)
             if delta.tool_calls:
+                if progress.first_token_sec is None:
+                    progress.first_token_sec = progress.elapsed_sec
                 for tc in delta.tool_calls or []:
                     if tc.function and tc.function.arguments:
                         tool_arg_chars += len(tc.function.arguments)
                 progress.output_chars = len(content_buf) + tool_arg_chars
-                progress.completion_est = chars_to_token_estimate(progress.output_chars)
+                progress.completion_est = chars_to_token_estimate(
+                    progress.output_chars + progress.reasoning_chars
+                )
                 _merge_tool_deltas(tool_acc, delta.tool_calls)
                 names = _tool_names_from_acc(tool_acc)
                 joined = ",".join(names)
@@ -348,8 +359,10 @@ def complete_chat(
         return None, "Cancelled", progress
 
     progress.elapsed_sec = time.monotonic() - stream_started
-    if progress.completion_tokens is None and progress.output_chars:
-        progress.completion_est = chars_to_token_estimate(progress.output_chars)
+    if progress.completion_tokens is None and (progress.output_chars or progress.reasoning_chars):
+        progress.completion_est = chars_to_token_estimate(
+            progress.output_chars + progress.reasoning_chars
+        )
     if progress.completion_tokens and progress.elapsed_sec > 0 and not progress.server_timings:
         progress.tokens_per_sec = progress.completion_tokens / progress.elapsed_sec
     try:
