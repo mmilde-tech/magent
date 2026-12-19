@@ -53,6 +53,9 @@ class ToolContext:
     write_cut_off: bool = False
     # web_search + web_fetch calls this turn (ASK mode only).
     web_calls: int = 0
+    private: bool = False  # incognito session: save nothing in the project
+    # {path: {name: line}} — names this turn's edits use that nothing defines (tools.undefined_names).
+    undefined_names: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 ASK_MODE_TOOL_NAMES = frozenset(
@@ -77,6 +80,7 @@ ASK_MODE_TOOL_NAMES = frozenset(
         "load_skill",
         "update_plan",
         "list_file_backups",
+        "remember",
     }
 )
 
@@ -151,6 +155,7 @@ def openai_tool_schemas(
     workspace: Path | None = None,
     permission: PermissionMode | None = None,
     agent_ask_mode: bool | None = None,
+    include_backups: bool = False,
 ) -> list[dict]:
     """``ask_only`` limits file tools; ``agent_ask_mode`` (default: same) limits MCP tools.
 
@@ -198,6 +203,7 @@ def openai_tool_schemas(
         ask_only=ask_only,
         include_web_smoke=include_web_smoke,
         permission=perm,
+        include_backups=include_backups,
     )
     if web_search_active(agent_ask_mode):
         base = base + _web_search_schemas()
@@ -349,6 +355,25 @@ def _build_tool_schemas() -> list[dict]:
                         "new_content": {"type": "string"},
                     },
                     "required": ["path", "selector", "new_content"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "remember",
+                "description": (
+                    "Save one short lasting fact about this project for later sessions: when the user "
+                    "asks you to remember something, or a command, port or pitfall you had to find out. "
+                    "Not progress, not what you changed."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "fact": {"type": "string"},
+                        "replaces": {"type": "string", "description": "Words of the outdated note."},
+                    },
+                    "required": ["fact"],
                 },
             },
         },
@@ -782,13 +807,15 @@ def _build_tool_schemas() -> list[dict]:
             "function": {
                 "name": "verify_runtime",
                 "description": (
-                    "Playwright behavioral checks on a workspace HTML page (mAgent venv). "
-                    "Steps: wait_for, click, fill, evaluate, assert_computed_style, "
-                    "assert_style_changed, assert_evaluate, assert_no_js_errors, sleep_ms. "
+                    "Use a page in a real browser: click, drag, press, hover, fill, read values. "
+                    "Steps: wait_for, click, fill, hover, press, drag, evaluate (value is returned), "
+                    "assert_computed_style, assert_style_changed, assert_evaluate, "
+                    "assert_no_js_errors, sleep_ms. Returns values and console messages. "
                     "Each step is an object keyed by the step name, e.g. "
                     '[{"wait_for": "canvas"}, {"sleep_ms": 1500}, {"assert_evaluate": '
                     '{"expression": "() => document.querySelectorAll(\'canvas\').length > 0", '
-                    '"message": "no canvas"}}, {"assert_no_js_errors": true}]. '
+                    '"message": "no canvas"}}, {"drag": {"selector": "#handle", "dx": 40, "dy": 0}}, '
+                    '{"press": "Delete"}, {"assert_no_js_errors": true}]. '
                     "Use when preview/UI logic fails but validate_syntax passes."
                 ),
                 "parameters": {
@@ -796,7 +823,7 @@ def _build_tool_schemas() -> list[dict]:
                     "properties": {
                         "page": {
                             "type": "string",
-                            "description": "HTML path relative to workspace (default index.html).",
+                            "description": "HTML path in the workspace, or the url of a running background process.",
                         },
                         "steps": {
                             "type": "array",
@@ -859,15 +886,36 @@ def _build_tool_schemas() -> list[dict]:
             "function": {
                 "name": "run_terminal",
                 "description": (
-                    f"Run a {shell_name()} command in the workspace directory. Requires FULL ACCESS."
+                    f"Run a {shell_name()} command in the workspace. For a server or watcher set "
+                    "background=true: it returns its url. Requires FULL ACCESS. A background process "
+                    "stops when the request ends; keep_running=true only if the user wants it to stay."
                 ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "command": {"type": "string"},
                         "timeout_sec": {"type": "integer", "default": 120},
+                        "background": {"type": "boolean", "default": False},
+                        "keep_running": {"type": "boolean", "default": False},
                     },
                     "required": ["command"],
+                },
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "background_process",
+                "description": (
+                    "Read new output of, stop, or list processes started with run_terminal background=true."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "action": {"type": "string", "enum": ["read", "stop", "list"]},
+                        "id": {"type": "string"},
+                    },
+                    "required": ["action"],
                 },
             },
         },
@@ -974,7 +1022,7 @@ def _build_tool_schemas() -> list[dict]:
                 "description": (
                     "Restore one workspace file from mAgent's latest pre-edit backup. "
                     "Only when the user asked to revert, rollback, or undo — NOT for fixing "
-                    "broken behavior (use edit_file/apply_patch). User can also /undo."
+                    "broken behavior (use edit_file). User can also /undo."
                 ),
                 "parameters": {
                     "type": "object",
@@ -1114,7 +1162,28 @@ def _finish_write_tool_result(
             before_text=before_text,
             probe_cache=probe,
         )
-    return result
+    return _attach_undefined_names(workspace, path, result, ctx, before_text)
+
+
+def _attach_undefined_names(
+    workspace: Path, path: str, result: dict[str, Any], ctx: ToolContext, before_text: str | None
+) -> dict[str, Any]:
+    if not result.get("success") or (result.get("syntax_check") or {}).get("valid") is False:
+        return result
+    from tools.undefined_names import describe, new_undefined_names
+
+    found = new_undefined_names(workspace, path, before_text)
+    if not found:
+        return result
+    for rel, names in found.items():
+        ctx.undefined_names.setdefault(rel, {}).update(names)
+    return {
+        **result,
+        "undefined_names": (
+            f"Used but not defined anywhere: {describe(found)}. Define it, correct the name, or "
+            "update the callers before you finish."
+        ),
+    }
 
 
 def _attach_syntax_check(
@@ -1156,6 +1225,11 @@ def _attach_syntax_check(
             prior = result.get("warning", "")
             result["warning"] = f"{prior} {hint}".strip() if prior else hint
     return result
+
+
+def _truthy(value: Any) -> bool:
+    """Local models often send "true" as text."""
+    return value is True or str(value).strip().lower() in ("true", "1", "yes")
 
 
 def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, Any]:
@@ -1354,6 +1428,20 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 str(args.get("selector", "") or ""),
                 perm,
                 read_grants=ctx.read_grants,
+            )
+        if name == "remember":
+            from memory.project_notes import save_note, user_asked_to_remember
+
+            asked = user_asked_to_remember(ctx.user_text)
+            if ctx.private:
+                return {"success": False, "error": "Private session: nothing is saved. Tell the user."}
+            if ctx.agent_ask_mode and not asked:
+                return {"success": False, "error": "In ASK mode save a note only when the user asks for it."}
+            return save_note(
+                ws,
+                str(args.get("fact") or ""),
+                by_user=asked,
+                replaces=str(args.get("replaces") or ""),
             )
         if name == "report_issues":
             import config as cfg
@@ -1762,7 +1850,22 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 args.get("steps") or [],
             )
         if name == "run_terminal":
+            if _truthy(args.get("background")):
+                return shell_tools.tool_run_terminal(
+                    ws,
+                    args["command"],
+                    perm,
+                    should_cancel=ctx.should_cancel,
+                    background=True,
+                    keep_running=_truthy(args.get("keep_running")),
+                )
             return shell_tools.tool_run_terminal(ws, args["command"], perm, args.get("timeout_sec", 120))
+        if name == "background_process":
+            from core.background_processes import tool_background_process
+
+            return tool_background_process(
+                ws, str(args.get("action") or "read"), str(args.get("id") or "")
+            )
         if name == "git_status":
             return git_tools.tool_git_status(ws, perm)
         if name == "git_diff":

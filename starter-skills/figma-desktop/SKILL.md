@@ -1,6 +1,7 @@
 ---
 name: figma-desktop
 description: Control Figma Desktop via opencode-figma (CDP) from mAgent figma_* tools.
+triggers: figma
 ---
 
 # Figma via mAgent (opencode-figma)

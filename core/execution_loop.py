@@ -70,6 +70,7 @@ from core.turn_gates import (
     TargetFileGateCounters,
     TestRegressionGateCounters,
     TypecheckGateCounters,
+    UndefinedNamesGateCounters,
     VerifyGateCounters,
     WebSmokeGateCounters,
     WorkClaimGateCounters,
@@ -722,6 +723,7 @@ class AgentSession:
         A pass that fills the context re-reads the project. Starting the next issue from the
         saved ledger costs a few thousand tokens instead.
         """
+        from core.background_processes import end_of_request
         from core.issue_ledger import load_ledger
 
         undo_marks = len(self._turn_undo_marks)
@@ -759,6 +761,8 @@ class AgentSession:
                 )
         finally:
             self.active_turns = max(0, self.active_turns - 1)
+            for note in end_of_request(self.workspace):
+                ui.activity_note(note)
             # One request is one /undo step, however many passes it took.
             del self._turn_undo_marks[undo_marks + 1 :]
         if iterations != result.iterations:
@@ -769,6 +773,26 @@ class AgentSession:
     def _is_private(self) -> bool:
         """Desktop incognito sessions leave nothing in the project."""
         return self.session_record is not None and self.session_record.id.startswith("priv-")
+
+    def _save_note_from_message(self, user_text: str, ui: AgentUI) -> AgentRunResult | None:
+        """A "remember: ..." message needs no model: save it and answer at once."""
+        from memory.project_notes import note_in_message, save_note
+
+        fact = note_in_message(user_text)
+        if not fact:
+            return None
+        if self._is_private():
+            text = "This is a private session, so I did not save it."
+        else:
+            res = save_note(self.workspace, fact, by_user=True)
+            text = f"Saved for this project: {fact}" if res["success"] else res["error"]
+        ui.assistant_message(text)
+        self.refresh_system_prompt()
+        self.messages.append({"role": "user", "content": user_text})
+        self.messages.append({"role": "assistant", "content": text})
+        self.last_turn_touched = set()
+        self.persist(last_user_preview=user_text)
+        return AgentRunResult(True, assistant_text=text)
 
     def _save_task_state(
         self, user_text: str, result: AgentRunResult, *, resumed: bool, final: bool = True
@@ -899,6 +923,8 @@ class AgentSession:
 
         # AUTONOMOUS: every Allow/Deny dialog this turn is answered without a human.
         ui = wrap_ui_for_permission(ui, self.permission)
+        if not next_pass and not image_paths and (saved := self._save_note_from_message(user_text, ui)):
+            return saved
         if self.planning_mode:
             return self._run_plan_turn(user_text, ui, image_paths=image_paths)
 
@@ -962,6 +988,7 @@ class AgentSession:
         effective_perm = turn.effective_perm
         ctx = turn.tool_context
         ctx.should_cancel = self.cancel_event.is_set
+        ctx.private = self._is_private()
         edit_turn_temp = turn.edit_turn_temperature
         fix_plan_state = turn.resumed_plan
         self._pass.plan = fix_plan_state
@@ -996,6 +1023,7 @@ class AgentSession:
         unused_draft_nudge_sent = False
         strategy_pivoted = False
         syntax_gate_ct = SyntaxGateCounters()
+        undefined_names_gate_ct = UndefinedNamesGateCounters()
         typecheck_gate_ct = TypecheckGateCounters()
         delivery_gate_ct = DeliveryGateCounters()
         work_claim_gate_ct = WorkClaimGateCounters()
@@ -2063,8 +2091,8 @@ class AgentSession:
                                     "success": False,
                                     "error": (
                                         "restore_file is for explicit revert/rollback only. "
-                                        "On fix/repair turns use read_file, then edit_file or "
-                                        "apply_patch on the workspace path."
+                                        "On fix/repair turns use read_file, then edit_file on the "
+                                        "workspace path."
                                     ),
                                     "restore_blocked": True,
                                     "path": tool_path,
@@ -2831,6 +2859,8 @@ class AgentSession:
                         mcp_calls_ok=ctx.mcp_calls_ok,
                         backups=self.backups,
                         images_attached=bool(reference_images),
+                        undefined_names=ctx.undefined_names,
+                        undefined_names_gate_ct=undefined_names_gate_ct,
                     )
                 )
                 if gates_out.fail_error:

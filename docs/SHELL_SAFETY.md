@@ -35,3 +35,11 @@ This applies to the file tools. A shell command in FULL mode can reach any path 
 ## Limits
 
 Models can obfuscate commands (`python -c`, aliases, scripts). Treat FULL mode like running commands yourself.
+
+## Background processes
+
+`run_terminal` with `background=true` starts a dev server or watcher and returns its local URL. The same FULL permission, Allow/Deny prompt, block list and AUTONOMOUS rules apply.
+
+- It is stopped when the request ends, unless it was started with `keep_running=true`. Every process is stopped when mAgent closes.
+- At most 4 run at once. `/processes` lists them; `/processes stop [id]` stops them.
+- `verify_runtime` opens only URLs of processes mAgent started itself, never other sites or servers.

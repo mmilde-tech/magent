@@ -17,7 +17,7 @@ import urllib.error
 import urllib.request
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterator
+from typing import Any, Callable, Iterator
 from urllib.parse import urlparse
 
 import config
@@ -89,10 +89,21 @@ def log_tail(lines: int = 12, *, vision: bool = False) -> str:
 
 
 def _kill_with_parent(proc: subprocess.Popen, *, vision: bool = False) -> None:
-    """Windows: put the server in a job object so it dies even if the terminal is closed."""
     global _job_handle, _vision_job_handle
+    if job := job_that_ends_with_agent(proc):
+        if vision:
+            _vision_job_handle = job
+        else:
+            _job_handle = job
+
+
+def job_that_ends_with_agent(proc: subprocess.Popen) -> Any:
+    """Windows: put the process in a job object so it dies even if the terminal is closed.
+
+    The caller keeps the returned handle; closing it ends the process and its children.
+    """
     if os.name != "nt":
-        return
+        return None
     try:
         import ctypes
         from ctypes import wintypes
@@ -146,7 +157,7 @@ def _kill_with_parent(proc: subprocess.Popen, *, vision: bool = False) -> None:
 
         job = kernel32.CreateJobObjectW(None, None)
         if not job:
-            return
+            return None
         info = ExtendedLimits()
         info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
         job_object_extended_limit_information = 9
@@ -154,12 +165,9 @@ def _kill_with_parent(proc: subprocess.Popen, *, vision: bool = False) -> None:
             job, job_object_extended_limit_information, ctypes.byref(info), ctypes.sizeof(info)
         )
         kernel32.AssignProcessToJobObject(job, int(proc._handle))  # type: ignore[attr-defined]
-        if vision:
-            _vision_job_handle = job
-        else:
-            _job_handle = job
+        return job
     except Exception:
-        pass
+        return None
 
 
 def _terminate(proc: subprocess.Popen | None) -> None:

@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
@@ -24,6 +24,7 @@ from core.turn_gates import (
     TargetFileGateCounters,
     TestRegressionGateCounters,
     TypecheckGateCounters,
+    UndefinedNamesGateCounters,
     VerifyGateCounters,
     WebSmokeGateCounters,
     WorkClaimGateCounters,
@@ -37,6 +38,7 @@ from core.turn_gates import (
     run_test_regression_gate,
     run_typecheck_gate,
     run_verify_gate,
+    run_undefined_names_gate,
     run_web_smoke_gate,
     run_work_claim_gate,
 )
@@ -84,6 +86,10 @@ class TurnEndGateContext:
     mcp_calls_ok: int = 0
     backups: Any = None
     images_attached: bool = False
+    undefined_names: dict[str, dict[str, int]] = field(default_factory=dict)
+    undefined_names_gate_ct: UndefinedNamesGateCounters = field(
+        default_factory=UndefinedNamesGateCounters
+    )
 
 
 @dataclass
@@ -112,6 +118,18 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if syn_step.action == "fail":
         return _fail(syn_step, "Syntax checks still fail on edited files.")
     steps.append((syn_step, "syntax"))
+
+    steps.append(
+        (
+            run_undefined_names_gate(
+                workspace=ctx.workspace,
+                undefined=ctx.undefined_names,
+                counters=ctx.undefined_names_gate_ct,
+                ui=ctx.ui,
+            ),
+            "undefined_names",
+        )
+    )
 
     tc_step = run_typecheck_gate(
         workspace=ctx.workspace,

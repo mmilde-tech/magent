@@ -48,7 +48,27 @@ You MAY share unmodified copies with this LICENSE intact, without charging for
 the software itself, and without misrepresenting authorship.
 
 ---------------------------------------------------------------------------
-4. NO WARRANTY
+4. CREDIT REQUIREMENT
+---------------------------------------------------------------------------
+
+Any use of this software's code or setup in other work, any modification or
+adaptation of it, in whole or in part, and any public presentation of mAgent
+(for example an article, video, demo, website or product page) must clearly
+credit M.Milde as the developer of mAgent and link to the official source.
+
+Use this credit line, or one with the same content:
+
+  Based on mAgent, created and developed by M.Milde
+  https://github.com/mmilde-tech/magent
+
+The credit must be easy to find: in the README or documentation, on the
+application's About screen, or next to the article, video or demo.
+
+Giving credit does not grant any right beyond sections 1 and 3 and does not
+lift the restrictions in section 2.
+
+---------------------------------------------------------------------------
+5. NO WARRANTY
 ---------------------------------------------------------------------------
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. IN NO EVENT
@@ -56,7 +76,7 @@ SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM ARISING FROM USE OF THE
 SOFTWARE.
 
 ---------------------------------------------------------------------------
-5. CONTACT
+6. CONTACT
 ---------------------------------------------------------------------------
 
 Licensing exceptions or written permission:

@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import threading
 from pathlib import Path
@@ -112,7 +113,10 @@ def _computed_style(page: Any, selector: str, prop: str) -> str:
 STEP_FORMAT_HELP = (
     'Valid steps (one key each): {"wait_for": "canvas"}, {"sleep_ms": 1500}, '
     '{"click": "#btn"}, {"fill": {"selector": "#q", "value": "x"}}, '
-    '{"evaluate": "() => window.x = 1"}, '
+    '{"hover": "#card"}, {"press": "Delete"}, {"press": {"selector": "#q", "key": "Enter"}}, '
+    '{"drag": {"selector": "#handle", "dx": 40, "dy": 0}}, '
+    '{"drag": {"from": [100, 80], "to": [160, 80], "modifiers": ["Shift"]}}, '
+    '{"evaluate": "() => document.title"} (its value is returned), '
     '{"assert_evaluate": {"expression": "() => !!document.querySelector(\'canvas\')", '
     '"message": "no canvas"}}, {"assert_no_js_errors": true}, '
     '{"assert_computed_style": {"selector": "body", "property": "color", ...}}.'
@@ -125,7 +129,8 @@ _TYPE_ALIASES = {
     "timeout": "sleep_ms", "wait_for_timeout": "sleep_ms", "waitfortimeout": "sleep_ms",
     "evaluate": "evaluate", "eval": "evaluate",
     "assert_evaluate": "assert_evaluate", "assert": "assert_evaluate",
-    "click": "click", "fill": "fill",
+    "click": "click", "fill": "fill", "hover": "hover", "type": "fill",
+    "press": "press", "key": "press", "keypress": "press", "drag": "drag",
     "assert_no_js_errors": "assert_no_js_errors", "no_js_errors": "assert_no_js_errors",
 }
 
@@ -157,17 +162,86 @@ def normalize_step(step: dict[str, Any]) -> dict[str, Any]:
     if target == "click" and sel:
         return {"click": sel}
     if target == "fill" and sel:
-        return {"fill": {"selector": sel, "value": step.get("value", "")}}
+        return {"fill": {"selector": sel, "value": step.get("value", step.get("text", ""))}}
+    if target == "hover" and sel:
+        return {"hover": sel}
+    if target == "press" and (step.get("key") or step.get("value")):
+        return {"press": {"selector": sel, "key": step.get("key") or step.get("value")}}
+    if target == "drag":
+        return {"drag": {k: v for k, v in step.items() if k not in ("type", "action")}}
     if target == "assert_no_js_errors":
         return {"assert_no_js_errors": True}
     return step
+
+
+_FUNCTION_LIKE = re.compile(r"\s*(?:async\b\s*)?(?:\(|function\b|[A-Za-z_$][\w$]*\s*=>)")
+
+
+def _script(expression: str) -> str:
+    """Playwright evaluates an expression as is; only a bare ``return`` needs a function body."""
+    if re.search(r"\breturn\b", expression) and not _FUNCTION_LIKE.match(expression):
+        return f"() => {{ {expression} }}"
+    return expression
+
+
+def _point(page: Any, where: Any, label: str) -> tuple[float, float]:
+    """Page coordinates from [x, y] or from the centre of a selector."""
+    if isinstance(where, (list, tuple)) and len(where) == 2:
+        return float(where[0]), float(where[1])
+    if not isinstance(where, str) or not where:
+        raise StepFormatError(f"drag needs {label} as a selector or [x, y]. {STEP_FORMAT_HELP}")
+    target = page.locator(where).first
+    target.scroll_into_view_if_needed(timeout=5000)
+    box = target.bounding_box(timeout=5000)
+    if not box:
+        raise RuntimeAssertionError(f"Element is not visible, cannot drag: {where}")
+    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+
+def _drag(page: Any, spec: Any) -> None:
+    if not isinstance(spec, dict):
+        raise StepFormatError(f"drag must be an object. {STEP_FORMAT_HELP}")
+    x, y = _point(page, spec.get("from") or spec.get("selector"), "selector or from")
+    if spec.get("to"):
+        to_x, to_y = _point(page, spec["to"], "to")
+    elif spec.get("dx") or spec.get("dy"):
+        to_x, to_y = x + float(spec.get("dx") or 0), y + float(spec.get("dy") or 0)
+    else:
+        raise StepFormatError(f"drag needs dx/dy or to. {STEP_FORMAT_HELP}")
+    modifiers = [str(m) for m in spec.get("modifiers") or []]
+    page.mouse.move(x, y)
+    for key in modifiers:
+        page.keyboard.down(key)
+    try:
+        page.mouse.down()
+        # Several moves: pages often start a drag only after the first pixels.
+        page.mouse.move(to_x, to_y, steps=8)
+        page.mouse.up()
+    finally:
+        for key in reversed(modifiers):
+            page.keyboard.up(key)
+    page.wait_for_timeout(50)
 
 
 class StepFormatError(RuntimeAssertionError):
     """The step itself is malformed — not a page failure."""
 
 
-def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -> None:
+def _shorten(value: Any, cap: int = 600) -> str:
+    try:
+        text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    except (TypeError, ValueError):
+        text = str(value)
+    return text if len(text) <= cap else text[:cap] + "…"
+
+
+def _run_step(
+    page: Any,
+    step: dict[str, Any],
+    js_errors: list[str],
+    idx: int,
+    values: list[dict[str, Any]] | None = None,
+) -> None:
     step = normalize_step(step)
     if step.get("sleep_ms"):
         page.wait_for_timeout(int(step["sleep_ms"]))
@@ -195,7 +269,7 @@ def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -
             raise RuntimeAssertionError("assert_style_changed requires selector")
         before = _computed_style(page, str(selector), str(prop))
         if expr := after.get("evaluate"):
-            page.evaluate(expr if expr.strip().startswith("(") else f"() => {{ {expr} }}")
+            page.evaluate(_script(expr))
         elif after.get("click"):
             page.locator(str(after["click"])).first.click(timeout=5000)
         page.wait_for_timeout(int(changed.get("wait_ms", 80)))
@@ -211,10 +285,10 @@ def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -
         expr = eval_assert.get("expression") or eval_assert.get("eval")
         if not expr:
             raise RuntimeAssertionError("assert_evaluate requires expression")
-        ok = page.evaluate(expr if expr.strip().startswith("(") else f"() => {{ {expr} }}")
-        if not ok:
+        got = page.evaluate(_script(expr))
+        if not got:
             msg = eval_assert.get("message") or "assert_evaluate returned falsy"
-            raise RuntimeAssertionError(str(msg))
+            raise RuntimeAssertionError(f"{msg} (got {_shorten(got, 200)})")
         return
 
     if step.get("assert_no_js_errors"):
@@ -240,7 +314,29 @@ def _run_step(page: Any, step: dict[str, Any], js_errors: list[str], idx: int) -
     if expr := step.get("evaluate"):
         if len(expr) > _MAX_EXPRESSION_LEN:
             raise RuntimeAssertionError(f"evaluate expression too long (>{_MAX_EXPRESSION_LEN})")
-        page.evaluate(expr if expr.strip().startswith("(") else f"() => {{ {expr} }}")
+        got = page.evaluate(_script(expr))
+        if values is not None and got is not None:
+            values.append({"step": idx + 1, "value": _shorten(got)})
+        return
+
+    if step.get("hover"):
+        page.locator(str(step["hover"])).first.hover(timeout=5000)
+        page.wait_for_timeout(50)
+        return
+
+    if press := step.get("press"):
+        spec = press if isinstance(press, dict) else {"key": press}
+        if not spec.get("key"):
+            raise StepFormatError(f"press needs a key. {STEP_FORMAT_HELP}")
+        if spec.get("selector"):
+            page.locator(str(spec["selector"])).first.press(str(spec["key"]), timeout=5000)
+        else:
+            page.keyboard.press(str(spec["key"]))
+        page.wait_for_timeout(50)
+        return
+
+    if step.get("drag"):
+        _drag(page, step["drag"])
         return
 
     shown = repr(step)
@@ -268,8 +364,22 @@ def run_runtime_assertions(
             "passed": False,
         }
 
+    served = ""
+    if re.match(r"https?://", page.strip(), re.I):
+        from core.background_processes import served_url
+
+        served = served_url(workspace, page) or ""
+        if not served:
+            return {
+                "success": False,
+                "passed": False,
+                "error": (
+                    "Only the url of a running background process can be opened. Start the app with "
+                    "run_terminal(background=true) and use the url it returns."
+                ),
+            }
     try:
-        page_rel = _normalize_page(workspace, page)
+        page_rel = served or _normalize_page(workspace, page)
     except RuntimeAssertionError as e:
         return {"success": False, "error": str(e), "passed": False}
 
@@ -281,8 +391,10 @@ def run_runtime_assertions(
     server = _serve(workspace, port)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
-    url = f"http://127.0.0.1:{port}/{page_rel}"
+    url = served or f"http://127.0.0.1:{port}/{page_rel}"
     js_errors: list[str] = []
+    console: list[str] = []
+    values: list[dict[str, Any]] = []
     failures: list[str] = []
     steps_run = 0
     format_error = False
@@ -308,6 +420,7 @@ def run_runtime_assertions(
             try:
                 pg = browser.new_page(viewport={"width": 1280, "height": 720})
                 pg.on("pageerror", lambda err: js_errors.append(str(err)))
+                pg.on("console", lambda m: console.append(_shorten(f"{m.type}: {m.text}", 300)))
                 resp = pg.goto(url, wait_until="domcontentloaded", timeout=25_000)
                 if resp is None or not resp.ok:
                     status = resp.status if resp else "no response"
@@ -323,7 +436,7 @@ def run_runtime_assertions(
                         failures.append(f"Step {i + 1}: must be an object")
                         break
                     try:
-                        _run_step(pg, step, js_errors, i)
+                        _run_step(pg, step, js_errors, i, values)
                         steps_run = i + 1
                     except StepFormatError as e:
                         failures.append(f"Step {i + 1}: {e}")
@@ -340,7 +453,12 @@ def run_runtime_assertions(
                             failures.append(f"Step {i + 1}: Timed out — {e}")
                             steps_run = i + 1
                             break
-                        raise
+                        if kind != "Error":
+                            raise
+                        # Playwright reports an exception thrown by the step's own script this way.
+                        failures.append(f"Step {i + 1}: {str(e)[:400]}")
+                        steps_run = i + 1
+                        break
             finally:
                 browser.close()
     finally:
@@ -357,6 +475,10 @@ def run_runtime_assertions(
         "page": page_rel,
         "steps_run": steps_run,
     }
+    if values:
+        out["values"] = values
+    if console:
+        out["console"] = console[-20:]
     if failures and format_error:
         out["failures"] = failures
         out["step_format_error"] = True

@@ -335,7 +335,7 @@ def tool_fix_css_duplicate_selectors(
     if removed == 0:
         return {
             "success": False,
-            "error": "Duplicates reported but none removed — fix manually with replace_lines.",
+            "error": "Duplicates reported but none removed — fix manually with edit_file.",
             "path": path,
             "duplicates": [f"line {d.dup_line}: {d.selector[:80]}" for d in before[:12]],
         }

@@ -327,7 +327,9 @@ def _enrich_generic_page_discovery(disc: WebBehaviorDiscovery, html: str) -> Non
 def _build_generic_suite(disc: WebBehaviorDiscovery) -> dict[str, Any]:
     steps: list[dict[str, Any]] = []
     shell = disc.app_root or "body"
-    steps.append({"wait_for": shell})
+    # A body that holds only positioned elements has no height, so it never counts as visible.
+    if shell != "body":
+        steps.append({"wait_for": shell})
     steps.append({"sleep_ms": 200})
     seen_waits: set[str] = {shell}
     for sel in disc.visibility_checks:
@@ -343,12 +345,16 @@ def _build_generic_suite(disc: WebBehaviorDiscovery) -> dict[str, Any]:
                     "const body = document.body;"
                     "if (!body) return false;"
                     "const text = (body.innerText || '').replace(/\\s+/g, ' ').trim();"
-                    "if (text.length < 8) return false;"
-                    "const visible = body.querySelector('main, header, nav, #app, #root, [role=main]');"
-                    "return visible ? true : text.length >= 20;"
+                    "const shell = body.querySelector('main, header, nav, #app, #root, [role=main]');"
+                    "if (text.length >= (shell ? 8 : 20)) return true;"
+                    # A game, a drawing app or an icon toolbar shows content without much text.
+                    "return [...body.querySelectorAll('canvas, svg, img, video, button, input')]"
+                    ".some(el => { const r = el.getBoundingClientRect();"
+                    " return r.width >= 8 && r.height >= 8 &&"
+                    " getComputedStyle(el).visibility !== 'hidden'; });"
                     "}"
                 ),
-                "message": "Page should render visible content (shell + text).",
+                "message": "Page should show something: text, a canvas, an image, or a control.",
             }
         }
     )

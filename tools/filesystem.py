@@ -664,6 +664,50 @@ def tool_replace_lines(
     )
 
 
+def _same_text_error(path: str, text: str, old: str, new: str) -> dict:
+    """edit_file that changes nothing: say which of the two reasons it is."""
+    if old == new:
+        why = "old_string and new_string are identical, so there is nothing to change"
+        todo = "Put the changed code in new_string, or go to the next step if no change is needed."
+    else:
+        line = text.count("\n", 0, max(0, text.find(new))) + 1
+        why = f"the file already contains new_string at line {line}"
+        todo = "This edit is done. Go to the next step."
+    return _err(f"edit_file made no change: {why}. {todo}", path=path, no_op=True)
+
+
+def _edit_already_applied(text: str, old: str, new: str) -> bool:
+    """True for a repeated edit: new_string is on disk and old_string is gone or only inside it.
+
+    An edit that shortens or moves text also finds new_string on disk, so old_string must be
+    missing altogether or be part of new_string (text was inserted around it).
+    """
+    if len(new.strip()) < 12 or old == new or new not in text:
+        return False
+    return old not in text or (old in new and old not in text.replace(new, ""))
+
+
+def _match_places(text: str, needle: str, path: str) -> list[dict]:
+    """Where an ambiguous old_string matches, with what tells the places apart."""
+    from tools.file_outline import file_symbols
+
+    lines = text.split("\n")
+    symbols = file_symbols(text, Path(path).suffix)
+    places: list[dict] = []
+    pos = text.find(needle)
+    while pos != -1 and len(places) < 8:
+        line = text.count("\n", 0, pos) + 1
+        inside = [s for s in symbols if s.start <= line <= s.end]
+        place: dict = {"line": line}
+        if inside:
+            place["in"] = min(inside, key=lambda s: s.end - s.start).name
+        if line > 1:
+            place["line_above"] = lines[line - 2][:160]
+        places.append(place)
+        pos = text.find(needle, pos + 1)
+    return places
+
+
 def tool_edit_file(
     workspace: Path,
     path: str,
@@ -712,6 +756,9 @@ def tool_edit_file(
     )
     applied_as = "edit_file"
 
+    if not replace_all and _edit_already_applied(text_n, old_n, new_n):
+        return _same_text_error(path, text_n, old_n, new_n)
+
     if old_n not in text_n:
         if config.EDIT_FUZZY_AUTO:
             from core.edit_fuzzy_match import find_closest_blocks, try_fuzzy_auto_replace
@@ -759,14 +806,7 @@ def tool_edit_file(
             if relaxed:
                 updated, match_mode = relaxed
                 if updated == text_n:
-                    return _err(
-                        "edit_file made no change (new_string equals old_string). "
-                        "The file already matches new_string — read_file to confirm, then change a different "
-                        "span (e.g. CSS variables or another selector) or run run_web_smoke/validate_syntax "
-                        "instead of repeating this edit.",
-                        path=path,
-                        no_op=True,
-                    )
+                    return _same_text_error(path, text_n, old_n, new_n)
                 if backups:
                     backups.backup_before_write(target, rel, "edit_file", created=False)
                 try:
@@ -839,18 +879,16 @@ def tool_edit_file(
     if occurrences == 0:
         return _err("old_string not found after normalization.", path=path)
     if occurrences > 1 and not replace_all:
-        match_lines: list[int] = []
-        pos = source.find(needle)
-        while pos != -1 and len(match_lines) < 8:
-            match_lines.append(source.count("\n", 0, pos) + 1)
-            pos = source.find(needle, pos + 1)
+        places = _match_places(source, needle, path)
+        match_lines = [p["line"] for p in places]
         where = ", ".join(str(n) for n in match_lines)
         return _err(
-            f"old_string matches {occurrences} places (lines {where}) — add a neighbouring "
-            "line so it matches only the one you mean, or replace_all=true.",
+            f"old_string matches {occurrences} places (lines {where}) — pick one in `places` and put "
+            "its line_above in front of old_string and new_string, or use replace_all=true.",
             path=path,
             ambiguous=True,
             match_lines=match_lines,
+            places=places,
         )
     if replace_all:
         updated = source.replace(needle, replacement)
@@ -859,13 +897,7 @@ def tool_edit_file(
         updated = source.replace(needle, replacement, 1)
         count = 1
     if updated == source:
-        return _err(
-            "edit_file made no change (new_string equals old_string). "
-            "The file already matches new_string — read_file to confirm, then change a different "
-            "span or run run_web_smoke/validate_syntax instead of repeating this edit.",
-            path=path,
-            no_op=True,
-        )
+        return _same_text_error(path, text_n, old_n, new_n)
     if backups:
         backups.backup_before_write(target, rel, "edit_file", created=False)
     try:
@@ -928,8 +960,7 @@ def tool_apply_patch(
     if len(hunks) > max_hunks:
         return _err(
             f"Patch has {len(hunks)} hunks (limit {max_hunks}). "
-            "Split into smaller apply_patch calls or use edit_file / replace_lines "
-            "one duplicate block at a time.",
+            "Use edit_file, one duplicate block at a time.",
             path=path,
         )
 

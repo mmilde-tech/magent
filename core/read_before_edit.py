@@ -84,7 +84,7 @@ def read_stale_block_reason(
     if current and current != prior:
         return (
             f"{norm!r} changed on disk after your read_file. "
-            "read_file it again, then apply_patch/edit_file."
+            "read_file it again, then edit_file."
         )
     return None
 

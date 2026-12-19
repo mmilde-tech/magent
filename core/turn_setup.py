@@ -33,7 +33,7 @@ from core.stability_guidance import (
     snapshot_copy_turn_suffix,
     usages_first_suffix,
 )
-from core.intent_signals import turn_scope_user_suffix
+from core.intent_signals import turn_scope_user_suffix, user_revert_turn
 from core.turn_mode import (
     TurnModeReport,
     TurnModeState,
@@ -334,6 +334,17 @@ def setup_turn(
         ask_mode=ask_mode,
         resume=resume,
     )
+    if (
+        config.SKILLS_AUTO
+        and isinstance(user_content, str)
+        and not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn)
+    ):
+        from core.skills import select_skills, skills_turn_suffix
+
+        fitting = select_skills(workspace, resume.task if resume is not None else user_text)
+        if fitting:
+            user_content = user_content.rstrip() + skills_turn_suffix(workspace, fitting)
+            ui.activity_note("Skill for this task: " + ", ".join(e.name for e in fitting))
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
     if not modes.vision_qa_turn:
         from core.mcp_hub import prepare_mcp_for_turn
@@ -350,6 +361,8 @@ def setup_turn(
             workspace=workspace,
             permission=effective_perm,
             agent_ask_mode=ask_mode,
+            # The revert instructions name these two tools, so that turn must have them.
+            include_backups=user_revert_turn(user_text),
         )
     )
     if (

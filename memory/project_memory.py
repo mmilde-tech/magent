@@ -99,16 +99,9 @@ def load_project_memory_summary(workspace: Path, max_chars: int = 2800) -> str:
 
 
 def load_stable_project_memory(workspace: Path, max_chars: int = 2800) -> str:
-    """The user's manual notes plus analyzed project files; nothing that changes every turn."""
+    """Analyzed project files; nothing that changes every turn. Notes: memory.project_notes."""
     root = project_memory_root(workspace)
     parts: list[str] = []
-    try:
-        north = (root / NORTH_STAR_FILE).read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        north = ""
-    notes = north.split("## Manual notes", 1)[1].strip() if "## Manual notes" in north else ""
-    if notes:
-        parts.append(f"## Notes from the user\n{notes}")
     for name in FILES:
         fp = root / name
         text = fp.read_text(encoding="utf-8", errors="replace").strip() if fp.is_file() else ""

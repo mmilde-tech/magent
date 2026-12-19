@@ -58,6 +58,6 @@ def no_progress_guidance(*, path: str, tool_name: str, streak: int = 1) -> str:
     if streak >= 2:
         base += (
             " Repeated cosmetic edits on this file — try search_in_files for the "
-            "failing handler or data attribute, or replace_lines on a small span."
+            "failing handler or data attribute."
         )
     return base

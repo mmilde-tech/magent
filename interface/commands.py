@@ -48,6 +48,7 @@ _PASSIVE_SLASH: frozenset[str] = frozenset(
         "/settings",
         "/diff",
         "/serverlog",
+        "/processes",
     }
 )
 
@@ -338,6 +339,44 @@ def handle_slash_command(
             ui.status("Model server ready — resend your last prompt.")
         else:
             ui.status("Still offline — try /serverlog or `/server restart`.")
+        return CommandResult(True)
+
+    if cmd in ("/remember", "/forget"):
+        from memory.project_notes import forget_note, list_notes, save_note
+
+        if args and session._is_private():
+            ui.status("Private session — project notes are not changed.")
+        elif args and cmd == "/remember":
+            res = save_note(session.workspace, line.strip().split(None, 1)[1], by_user=True)
+            session.refresh_system_prompt()
+            ui.status(f"Saved: {res['saved']}" if res["success"] else res["error"])
+        elif args:
+            res = forget_note(session.workspace, " ".join(args))
+            session.refresh_system_prompt()
+            ui.status(f"Forgotten: {res['forgotten']}" if res["success"] else res["error"])
+        else:
+            notes = list_notes(session.workspace)
+            for i, note in enumerate(notes, 1):
+                ui.status(f"{i}. {note}")
+            ui.status(
+                "Add with /remember <fact>, remove with /forget <number>."
+                if notes
+                else "No notes for this project yet. Add one with /remember <fact>."
+            )
+        return CommandResult(True)
+
+    if cmd == "/processes":
+        from core.background_processes import listing, stop
+
+        if args and args[0].lower() == "stop":
+            done = stop(session.workspace, args[1] if len(args) > 1 else "all")
+            ui.status("Stopped " + ", ".join(done["stopped"]) if done["success"] else done["error"])
+            return CommandResult(True)
+        rows = listing(session.workspace)
+        for row in rows:
+            where = f" — {row['url']}" if row["url"] else ""
+            ui.status(f"{row['id']} {row['status']}: {row['command']}{where}")
+        ui.status("Stop with /processes stop [id]." if rows else "No background processes.")
         return CommandResult(True)
 
     if cmd == "/serverlog":

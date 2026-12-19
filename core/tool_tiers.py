@@ -35,6 +35,7 @@ SLIM_ACT_TOOL_NAMES = frozenset(
         "git_diff",
         "update_plan",
         "report_issues",
+        "remember",
         "run_terminal",
     }
 )
@@ -99,6 +100,7 @@ def filter_schemas_by_tier(
     ask_only: bool,
     include_web_smoke: bool,
     permission: PermissionMode,
+    include_backups: bool = False,
 ) -> list[dict]:
     if ask_only or not tool_tier_active():
         return schemas
@@ -110,12 +112,15 @@ def filter_schemas_by_tier(
         allowed |= STATIC_WEB_TOOL_NAMES
     if config.TOOL_SKILLS_ENABLED:
         allowed |= {"list_skills", "load_skill"}
-    if config.TOOL_BACKUPS_ENABLED:
+    if config.TOOL_BACKUPS_ENABLED or include_backups:
         allowed |= {"list_file_backups", "restore_file"}
     if config.TOOL_REPO_MAP_ENABLED:
         allowed.add("repo_map")
     if permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
-        allowed.add("run_terminal")
+        allowed |= {"run_terminal", "background_process"}
+        if workspace is not None and get_project_profile(workspace).kind == ProjectKind.NODE_APP:
+            # An app that needs its own server can be tested once it runs in the background.
+            allowed.add("verify_runtime")
     else:
         allowed.discard("run_terminal")
 

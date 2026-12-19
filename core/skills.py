@@ -25,6 +25,8 @@ class SkillEntry:
     description: str
     path: Path
     source: str  # "workspace" | "global" | "bundled"
+    triggers: tuple[str, ...] = ()  # words or phrases that make this skill fit a request
+    packages: tuple[str, ...] = ()  # only for projects whose package.json names one of these
 
 
 def _starter_skills_dir() -> Path:
@@ -124,7 +126,54 @@ def _read_skill_file(path: Path, source: str) -> SkillEntry | None:
     name, desc = _parse_skill_meta(text)
     if not name:
         name = path.parent.name
-    return SkillEntry(name=name, description=desc, path=path, source=source)
+    return SkillEntry(
+        name=name,
+        description=desc,
+        path=path,
+        source=source,
+        triggers=_meta_list(text, "triggers"),
+        packages=_meta_list(text, "packages"),
+    )
+
+
+def _meta_list(text: str, key: str) -> tuple[str, ...]:
+    """``key: a, b`` from the front matter."""
+    block = text[3:].split("\n---", 1)[0] if text.startswith("---") else ""
+    m = re.search(rf"^{key}:(.*)$", block, re.M)
+    return tuple(v.strip().strip("\"'[]").lower() for v in m.group(1).split(",") if v.strip()) if m else ()
+
+
+SKILL_TAG = "[mAgent skill]"
+
+
+def select_skills(workspace: Path, user_text: str, *, limit: int = 2) -> list[SkillEntry]:
+    """Skills that fit the request: named by the user, or with a matching trigger word."""
+    asked = " ".join(user_text.lower().split())
+    try:
+        package = (workspace / "package.json").read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        package = ""
+    scored: list[tuple[int, SkillEntry]] = []
+    for ent in discover_skills(workspace):
+        name = ent.name.lower()
+        score = 10 if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", asked) and "-" in name else 0
+        if not score and ent.packages and not any(f'"{p}"' in package for p in ent.packages):
+            continue
+        # A trigger also matches its longer forms: "drag" finds "dragging".
+        score += sum(1 for t in ent.triggers if re.search(rf"(?<!\w){re.escape(t)}", asked))
+        if score:
+            # The user's own skills win over the general ones that ship with mAgent.
+            own = not (_starter_skills_dir() / ent.path.parent.name).is_dir()
+            scored.append((score * 2 + own, ent))
+    scored.sort(key=lambda row: -row[0])
+    return [ent for _score, ent in scored[:limit]]
+
+
+def skills_turn_suffix(workspace: Path, entries: list[SkillEntry]) -> str:
+    parts = [body for e in entries if (body := load_skill_body(workspace, e.name)[0])]
+    if not parts:
+        return ""
+    return f"\n\n---\n{SKILL_TAG} Follow this for the task.\n" + "\n\n".join(parts)
 
 
 def discover_skills(workspace: Path) -> list[SkillEntry]:

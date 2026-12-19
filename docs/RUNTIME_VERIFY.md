@@ -40,10 +40,13 @@ The agent can also call **`ensure_runtime_verify`** to regenerate the managed ya
 | `sleep_ms` | Pause |
 | `click` | Click selector |
 | `fill` | `{ selector, value }` |
-| `evaluate` | Run JS in the page |
 | `assert_computed_style` | Check `getComputedStyle` (rules: `contains`, `equals`, `not_equals`, `regex`, `min_length`) |
 | `assert_style_changed` | Same property must change after `after.click` or `after.evaluate` |
 | `assert_evaluate` | JS must return truthy |
+| `evaluate` | Run JS; the result comes back in `values` |
+| `hover` | Move the mouse over a selector |
+| `press` | Key on the page (`"Delete"`, `"Control+Z"`) or on an element (`{"selector": "#q", "key": "Enter"}`) |
+| `drag` | `{"selector": "#handle", "dx": 40, "dy": 0}` or `{"from": [x, y], "to": "#target", "modifiers": ["Shift"]}` |
 | `assert_no_js_errors` | Fail if `pageerror` was recorded |
 
 Each step is an object keyed by its step name:

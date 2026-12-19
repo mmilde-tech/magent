@@ -1,6 +1,7 @@
 ---
 name: verify-work
 description: Run what you built and quote real output before claiming done, working, or fixed.
+triggers: verify, prove it, double check, make sure it works
 version: 1.0.0
 ---
 

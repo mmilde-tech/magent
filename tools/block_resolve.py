@@ -296,4 +296,4 @@ def resolve_block_span(text: str, path: str, selector: str) -> BlockSpan | str:
         return _resolve_css(text, selector)
     if ext in (".html", ".htm"):
         return _resolve_html_id(text, selector)
-    return f"No block resolver for {ext} — use read_file + replace_lines"
+    return f"No block resolver for {ext} — use read_file + edit_file"

@@ -90,11 +90,11 @@ def extend_existing_suffix(user_text: str, workspace) -> str:
     return (
         "\n\n---\n"
         f"{_EXTEND_TAG} Add features without breaking what already works.\n"
-        "• read_block / read_file the function or rule you will change before editing.\n"
-        "• Prefer replace_block or apply_patch with small hunks; avoid whole-file write_file.\n"
+        "• read_file (symbol=name) the function or rule you will change before editing.\n"
+        "• Prefer small edit_file changes; avoid whole-file write_file.\n"
         "• Keep existing event listeners working — extend with delegation or add hooks, "
         "do not rip out renderColorStops/init without reading current flow.\n"
-        "• After each file edit: validate_syntax; load_skill verify-work before claiming done.\n"
-        "• If something regresses, read_file the file and apply_patch a small fix — "
-        "restore_file only when the user asked to revert/rollback."
+        "• After each file edit: validate_syntax; run the feature once before claiming done.\n"
+        "• If something regresses, read_file that part and make a small edit_file fix — "
+        "do not roll back unless the user asked to."
     )

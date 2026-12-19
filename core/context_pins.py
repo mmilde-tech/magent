@@ -66,7 +66,7 @@ def re_read_stub(result: dict[str, Any]) -> str:
                 "start_line": sl,
                 "end_line": el,
                 "note": f"Pinned read truncated — re-read {path} lines {sl}–{el} "
-                "with read_file(line_numbers true) or read_block.",
+                "with read_file.",
             },
             ensure_ascii=False,
         )
@@ -74,7 +74,7 @@ def re_read_stub(result: dict[str, Any]) -> str:
         {
             "stub": True,
             "path": path,
-            "note": f"Pinned read truncated — call read_block or read_file on {path}.",
+            "note": f"Pinned read truncated — call read_file on {path}.",
         },
         ensure_ascii=False,
     )

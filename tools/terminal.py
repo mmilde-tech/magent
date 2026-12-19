@@ -52,6 +52,8 @@ def tool_run_terminal(
     timeout_sec: int = DEFAULT_TIMEOUT,
     *,
     should_cancel: Callable[[], bool] | None = None,
+    background: bool = False,
+    keep_running: bool = False,
 ) -> dict:
     if not can_run_shell(permission):
         return {
@@ -67,6 +69,15 @@ def tool_run_terminal(
     exfil = shell_exfil_blocked(command)
     if exfil:
         return {"success": False, "error": exfil}
+    if background:
+        from core.background_processes import start
+
+        try:
+            return start(
+                workspace, command, keep=keep_running, should_cancel=should_cancel
+            )
+        except OSError as e:
+            return {"success": False, "error": str(e), "command": command}
     command, prep_notes = prepare_shell_command(command)
     try:
         completed = run_shell_command(
@@ -80,6 +91,7 @@ def tool_run_terminal(
             "success": False,
             "error": f"Command timed out after {timeout_sec}s",
             "command": command,
+            "hint": "A server or watcher never ends: start it with background=true.",
         }
     except ShellCancelled:
         return {

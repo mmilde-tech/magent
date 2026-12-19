@@ -1,6 +1,7 @@
 ---
 name: web-design-baseline
 description: Clean, consistent CSS for NEW web pages and apps — design tokens, reset, layout helpers (plain CSS, no framework).
+triggers: new page, new website, new site, landing page, create a page, create a website, create a web, build a website, build a web, make a website, portfolio site
 version: 1.0.0
 ---
 

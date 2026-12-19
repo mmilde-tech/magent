@@ -203,7 +203,7 @@ def edit_file_scope_user_suffix(scope: UserEditFileScope, user_text: str) -> str
         _SCOPE_TAG,
         f" User limited writes this turn ({scope.summary}).",
         "• Applies to this message only — prior turns are not file-scoped.",
-        "• edit_file / apply_patch / write_file only on allowed paths or extensions.",
+        "• edit_file / write_file only on allowed paths or extensions.",
         "• Do not open unrelated files; prefer search/read only on allowed files.",
         "• validate_syntax on files you change, then finish.",
     ]

@@ -72,8 +72,8 @@ def loop_reflection_message(tool_name: str, streak: int) -> str:
     if tool_name == "restore_file":
         return (
             f"You have called `restore_file` with the same arguments {streak} times. "
-            "Stop restoring — read the current file and fix forward with edit_file or "
-            "apply_patch unless the user explicitly asked to revert."
+            "Stop restoring — read the current file and fix forward with edit_file "
+            "unless the user explicitly asked to revert."
         )
     return (
         f"You have called `{tool_name}` with the same arguments {streak} times. "

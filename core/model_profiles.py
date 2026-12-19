@@ -48,7 +48,7 @@ _PROFILES: dict[str, ModelProfile] = {
         temperature=0.25,
         prompt_addon=(
             "\n## Model profile (Qwen Coder)\n"
-            "- Prefer apply_patch or edit_file after read_file; tool JSON is usually reliable.\n"
+            "- Use edit_file after read_file; tool JSON is usually reliable.\n"
             "- For new pages: create index.html with write_file before polishing CSS tokens.\n"
         ),
     ),
@@ -66,7 +66,7 @@ _PROFILES: dict[str, ModelProfile] = {
         temperature=0.2,
         prompt_addon=(
             "\n## Model profile (Gemma — smaller / general)\n"
-            "- Keep tool steps small; prefer write_file over apply_patch.\n"
+            "- Keep tool steps small.\n"
             "- Do not loop on css/tokens — create or update index.html first when the user asked for a page.\n"
             "- If edit_file fails twice on the same file, switch to write_file for that path.\n"
         ),
@@ -76,7 +76,7 @@ _PROFILES: dict[str, ModelProfile] = {
         temperature=0.25,
         prompt_addon=(
             "\n## Model profile (DeepSeek Coder)\n"
-            "- Surgical edits: read_file → edit_file or apply_patch; avoid whole-file churn.\n"
+            "- Surgical edits: read_file → edit_file; avoid whole-file churn.\n"
         ),
     ),
     "deepseek": ModelProfile(

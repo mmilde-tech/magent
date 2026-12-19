@@ -1,6 +1,7 @@
 ---
 name: static-web-edit
 description: Minimal, gate-friendly edits for static HTML/CSS/JS sites (read → patch → validate).
+triggers: slider, range input, toggle switch, form control
 version: 1.0.0
 ---
 

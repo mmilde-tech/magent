@@ -114,6 +114,11 @@ class RuntimeVerifyGateCounters:
 
 
 @dataclass
+class UndefinedNamesGateCounters:
+    retries: int = 0
+
+
+@dataclass
 class VerifyGateCounters:
     retries: int = 0
 
@@ -181,6 +186,41 @@ def run_syntax_gate(
             "Syntax verification still failing on edited files after "
             f"{config.SYNTAX_GATE_MAX_RETRIES} retries. Open the files or run validate_syntax."
         ),
+    )
+
+
+def run_undefined_names_gate(
+    *,
+    workspace: Path,
+    undefined: dict[str, dict[str, int]],
+    counters: UndefinedNamesGateCounters,
+    ui: AgentUI,
+) -> GateStepResult:
+    """Ask once about names this turn's edits use but nothing defines; never fails the turn."""
+    if not undefined:
+        return GateStepResult("proceed")
+    from tools.undefined_names import describe, undefined_names
+
+    left: dict[str, dict[str, int]] = {}
+    for path, names in undefined.items():
+        now = undefined_names(workspace, path)
+        if still := {n: line for n, line in now.items() if n in names}:
+            left[path] = still
+    if not left:
+        return GateStepResult("proceed")
+    if counters.retries:
+        ui.activity_note(f"Not defined anywhere: {describe(left)}")
+        return GateStepResult("proceed")
+    counters.retries += 1
+    return GateStepResult(
+        "retry",
+        nudge=(
+            f"Your edits use names that nothing defines: {describe(left)}. The code fails when it "
+            "gets there. Correct the name, add the definition, or update the callers. If the name "
+            "comes from a library loaded at run time, say so and finish."
+        ),
+        status_line="An edit uses a name that is not defined — fixing that before done.",
+        activity_line="Undefined name check",
     )
 
 

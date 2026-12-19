@@ -34,6 +34,7 @@ _REQUIRED: dict[str, tuple[str, ...]] = {
     "read_block": ("path", "selector"),
     "replace_block": ("path", "selector", "new_content"),
     "report_issues": ("issues",),
+    "remember": ("fact",),
     "figma_set": ("property", "value"),
     "figma_render": ("jsx",),
     "figma_build": ("kind",),
@@ -77,7 +78,7 @@ def required_args_error(name: str, missing: list[str]) -> str:
     if name == "write_file" and "content" in missing:
         return (
             "Tool write_file refused: missing or empty content. "
-            "Local models often truncate whole-file JSON — use edit_file/apply_patch "
+            "Local models often truncate whole-file JSON — use edit_file "
             "in small hunks, or for a new file write_file a first part, then append=true per section. "
             "For large existing files: read_file first, then patch — do not repeat "
             "write_file with the same path and empty content."

@@ -46,6 +46,6 @@ def should_offer_completion_nudge(
 def completion_nudge_message() -> str:
     return (
         "Edits on disk and validate_syntax passed for the files you touched. "
-        "If this request still needs another file or hook, continue with read_block "
-        "or apply_patch before you reply done — skip unrelated contrast/theme work."
+        "If this request still needs another file or hook, continue with read_file "
+        "and edit_file before you reply done — skip unrelated contrast/theme work."
     )

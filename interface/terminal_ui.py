@@ -475,6 +475,9 @@ class AgentUI:
 | `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, runtime-verify.yaml, Playwright |
 | `/mcp` | MCP servers: list, add, sign in, tools (`/mcp help`) |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
+| `/remember [fact]` | Save a lasting note about this project, or list the notes |
+| `/forget <number>` | Remove a note |
+| `/processes [stop [id]]` | List or stop apps mAgent runs in the background |
 | `/serverlog [N]` | Last N lines of the llama-server log (default 30) |
 | `/smoke` | Built-in headless browser smoke (mAgent Playwright; not npm) |
 | `/smokefix` | Autofix + focused agent pass for contrast/theme failures |

@@ -9,6 +9,8 @@
 
 # mAgent
 
+**Officially released on 1 December 2026** · Created and developed by **M.Milde** · [License](#license) · [Credit requirement](#credit-requirement)
+
 Fully local coding agent: **Qwen Coder on llama-server → tools → your project files**. **Privacy and security first:** prompts and edits stay on **loopback** (`127.0.0.1`); no cloud API for the agent loop; GGUF trust checks, protected `.env`, shell confirmations, and an **exfil guard** on risky `run_terminal` commands. The one exception is **opt-in**: web search in **Ask** mode (globe switch in Desktop, `web_search_ask` in `/settings`) sends search queries and page requests to the web — Agent mode never searches.
 
 GGUF models are **not part of this repo** — download once (LM Studio, Hugging Face, etc.) and point mAgent at the paths. Prefer **official coder builds** (Qwen, unsloth, bartowski, lmstudio-community); run **`/model audit`** after download.
@@ -219,6 +221,22 @@ kit/                            # setup-kit.ps1, bootstrap-llama.ps1, Launch-Mag
 
 mAgent — Free Use License v1.0 — see [LICENSE](LICENSE).
 
-## Credits
+### Credit requirement
+
+> **mAgent is created and developed by M.Milde.**
+>
+> Any use, modification or adaptation of mAgent's code or setup, in whole or in part, and any public presentation of mAgent must clearly credit **M.Milde** as the developer of mAgent and link to the official repository.
+
+Use this credit line:
+
+```text
+Based on mAgent, created and developed by M.Milde — https://github.com/mmilde-tech/magent
+```
+
+Place it where people will see it: in the README or documentation, in the app's About screen, or next to the article, video or demo. Keep the existing copyright and license notices in the files.
+
+Giving credit does not replace the [LICENSE](LICENSE): selling, rebranding or redistributing modified versions still needs written permission.
+
+## Acknowledgements
 
 mAgent is built with help from friends — [Cursor](https://cursor.com) and [Claude](https://claude.com).

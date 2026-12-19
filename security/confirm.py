@@ -141,7 +141,17 @@ def tool_needs_confirmation(
             and cmd
             and (allowed_shell_commands is None or cmd not in allowed_shell_commands)
         ):
-            return True, f"Run shell command in workspace?\n{cmd}\n(Allow once — same command skips confirm this session.)", None
+            stays = (
+                "It keeps running in the background until it is stopped.\n"
+                if str(args.get("background")).lower() == "true"
+                else ""
+            )
+            return (
+                True,
+                f"Run shell command in workspace?\n{cmd}\n{stays}"
+                "(Allow once — same command skips confirm this session.)",
+                None,
+            )
         return False, "", None
 
     if name == "run_tests":

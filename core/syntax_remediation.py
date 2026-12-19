@@ -30,7 +30,7 @@ def patch_failure_extra_hint(error: str) -> str:
             "do not double-escape quotes inside tool JSON."
         )
     if "hunks" in err.lower() and "limit" in err.lower():
-        bits.append("Split the change into several smaller apply_patch or replace_lines calls.")
+        bits.append("Split the change into several smaller edit_file calls.")
     if not bits:
         return ""
     return " " + " ".join(bits)
@@ -74,14 +74,14 @@ def remediation_hints(path: str, errors: list[str] | None) -> list[str]:
     if "Duplicate selector" in text and ext in (".css", ".scss"):
         hints.append(
             f"Call fix_css_duplicate_selectors on {path}, then validate_syntax again. "
-            "If issues remain, delete one rule block at a time with replace_lines "
+            "If issues remain, delete one rule block at a time with edit_file "
             "(line numbers from the error text)."
         )
     elif errors:
         hints.append(
             f"Fix {path} one issue at a time: read_file with line_numbers on the reported "
-            "lines, then replace_lines or edit_file (4–12 verbatim lines) per error — "
-            "not one multi-hunk apply_patch."
+            "lines, then edit_file (4–12 verbatim lines) per error — "
+            "not one large edit."
         )
     return hints
 
@@ -186,7 +186,7 @@ def syntax_gate_remediation_lines(failures: list[dict]) -> list[str]:
                 lines.append(hint)
     if not lines:
         lines.append(
-            "Prefer one small verified edit per step (replace_lines, edit_file, or a "
+            "Prefer one small verified edit per step (edit_file, or a "
             "targeted fix_* tool when suggested) — local models often fail on mega-patches."
         )
     return lines

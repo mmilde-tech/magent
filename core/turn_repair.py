@@ -31,7 +31,7 @@ def tool_arguments_json_is_repair_placeholder(args: str) -> bool:
 def malformed_tool_arguments_message() -> str:
     return (
         "Tool arguments were invalid JSON (often max_tokens cut off mid-string on local models). "
-        "Use smaller edit_file hunks, apply_patch, or replace_block — not whole-file payloads."
+        "Use smaller edit_file changes — not whole-file payloads."
     )
 
 

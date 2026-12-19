@@ -194,7 +194,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Project checks** | `run_tests`, `run_check`, `validate_syntax`, `verify_file` |
 | **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors`, `inline_scripts` (make a page work from `file://`) |
 | **Web search (Ask mode only)** | `web_search`, `web_fetch` — `tools/web_search.py`; offered only when `agent_ask_mode` and `config.WEB_SEARCH_ASK_ENABLED` (`core/tool_registry.py` `web_search_active`), refused at execution otherwise, capped per turn. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
-| **Shell / git** | `run_terminal`, `git_status`, `git_diff`, `git_log`, `git_commit` |
+| **Shell / git** | `run_terminal` (`background=true` for servers/watchers), `background_process`, `git_status`, `git_diff`, `git_log`, `git_commit` |
 | **Planning** | `report_issues`, `update_plan` |
 | **Skills** | `list_skills`, `load_skill` |
 | **Safety** | `list_file_backups`, `restore_file` |
@@ -219,9 +219,23 @@ Before a structured LLM repair pass, mAgent fixes weak JSON:
 - **`copy_file`:** single copy for snapshots (no read/write round-trip).
 - **Post-edit `repair_hints`** for nullable TS, event delegation, shared CSS (`core/edit_repair_hints.py`).
 
+**Undefined names** (`tools/undefined_names.py`): after an edit, names that nothing defines are put on the tool result as `undefined_names`, also in other files when the edit removed or renamed a function. The turn-end gate asks once if they are still there and never fails the turn. Python (`symtable`) and plain JS/inline scripts; TypeScript is left to `tsc`. It stays silent when unsure (star imports, libraries from a CDN, very large projects).
+
+**`edit_file` errors:** an ambiguous `old_string` returns `places` (line, function, line above); repeating an edit that is already on disk says so instead of applying it twice.
+
 ### 8.5 Skills & plan
 
 - Skills live in `<workspace>/.local-agent/skills/` and `starter-skills/` seed.
+- **Automatic:** up to two skills that fit the request are added to the user message (`core/skills.py` `select_skills`, `MAGENT_SKILLS_AUTO=0` turns it off). A skill fits when one of its `triggers:` words is in the request or the user writes its name. `packages: react, vite` limits it to projects whose `package.json` has one of them:
+
+  ```
+  ---
+  name: my-invoices
+  description: How invoices work in this project.
+  triggers: invoice, vat, billing
+  ---
+  ```
+- `list_skills` / `load_skill` stay off unless `MAGENT_TOOL_SKILLS=1`. Prompt text must not name tools that are not offered (`tests/test_skill_selection.py` checks this).
 - **`update_plan`:** reads/writes `<workspace>/.local-agent/plan.md` (`tools/skills_tools.py`).
   - Actions: `read` | `set` | `append` | `clear`.
   - **`set`/`append` require non-empty `text`** (markdown checklist).
@@ -342,6 +356,8 @@ Implemented in `interface/commands.py` (Textual may overlay passive cmds during 
 | `/attach` | Image for vision |
 | `/settings`, `/status`, `/verbose` | UI + diagnostics |
 | `/doctor`, `/server`, `/serverlog` | Health + llama logs |
+| `/remember [fact]`, `/forget <n>` | Project notes (`memory/project_notes.py`; also the `remember` tool and "remember: …" messages) |
+| `/processes [stop [id]]` | Background apps (`core/background_processes.py`) |
 | `/mcp` | MCP servers: list, add, sign in, tools ([MCP.md](MCP.md)) |
 | `/smoke`, `/smokefix` | Web smoke passes |
 | `/verify` | Project verify.yaml |

@@ -296,7 +296,7 @@ def write_file_arguments_unsafe(raw_arguments_json: str, repaired_arguments_json
     if "_invalid_arguments" in raw or "_invalid_arguments" in (repaired_arguments_json or ""):
         return (
             "write_file blocked: tool arguments were invalid or truncated "
-            "(often max_tokens). Use apply_patch or edit_file for partial changes."
+            "(often max_tokens). Use edit_file for partial changes."
         )
     try:
         json.loads(raw)
@@ -308,13 +308,13 @@ def write_file_arguments_unsafe(raw_arguments_json: str, repaired_arguments_json
     except json.JSONDecodeError:
         return (
             "write_file blocked: could not parse write_file arguments after repair. "
-            "Output was likely cut off — use apply_patch or edit_file."
+            "Output was likely cut off — use edit_file."
         )
     content = parsed.get("content")
     if not isinstance(content, str) or not content.strip():
         return (
             "write_file blocked: repaired arguments have missing or empty content "
-            "(likely truncated JSON). Use apply_patch or edit_file."
+            "(likely truncated JSON). Use edit_file."
         )
     return None
 
@@ -324,7 +324,7 @@ def write_file_overwrite_blocked(content: str, existing_text: str) -> str | None
     if _PLACEHOLDER_MARKERS.search(content or ""):
         return (
             "write_file rejected: content contains placeholder markers "
-            "(e.g. '... existing code ...'). Use apply_patch or edit_file for "
+            "(e.g. '... existing code ...'). Use edit_file for "
             "partial changes, or write_file the complete file with no omissions."
         )
     old_len = len(existing_text or "")
@@ -333,6 +333,6 @@ def write_file_overwrite_blocked(content: str, existing_text: str) -> str | None
         return (
             f"write_file rejected: new content ({new_len} chars) is much smaller than "
             f"the file on disk ({old_len} chars). The model may have truncated output — "
-            "use apply_patch, edit_file, or write the full file."
+            "use edit_file, or write the full file."
         )
     return None

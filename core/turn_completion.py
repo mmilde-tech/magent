@@ -119,7 +119,7 @@ def assistant_disk_path_crosscheck(
             return None
         return (
             "Note (mAgent): the summary mentioned "
-            f"{', '.join(sorted(claimed))}, but no apply_patch/write_file/edit_file succeeded this turn."
+            f"{', '.join(sorted(claimed))}, but no write_file/edit_file succeeded this turn."
         )
     if not claimed or not touched:
         return None
