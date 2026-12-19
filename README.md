@@ -227,16 +227,8 @@ mAgent — Free Use License v1.0 — see [LICENSE](LICENSE).
 >
 > Any use, modification or adaptation of mAgent's code or setup, in whole or in part, and any public presentation of mAgent must clearly credit **M.Milde** as the developer of mAgent and link to the official repository.
 
-Use this credit line:
-
-```text
-Based on mAgent, created and developed by M.Milde — https://github.com/mmilde-tech/magent
-```
-
-Place it where people will see it: in the README or documentation, in the app's About screen, or next to the article, video or demo. Keep the existing copyright and license notices in the files.
-
 Giving credit does not replace the [LICENSE](LICENSE): selling, rebranding or redistributing modified versions still needs written permission.
 
 ## Acknowledgements
 
-mAgent is built with help from friends — [Cursor](https://cursor.com) and [Claude](https://claude.com).
+mAgent is genuinely built with help from friends and agents like [Cursor](https://cursor.com) and [Claude](https://claude.com).
