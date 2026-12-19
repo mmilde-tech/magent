@@ -13,6 +13,6 @@ FULL_RESUME_NOTICE = (
 
 
 def full_resume_notice(*, resumed: bool, permission: PermissionMode) -> str | None:
-    if resumed and permission == PermissionMode.FULL:
+    if resumed and permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
         return FULL_RESUME_NOTICE
     return None

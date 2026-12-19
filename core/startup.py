@@ -112,8 +112,8 @@ def bootstrap(
             permission = PermissionMode.READ_ONLY
         else:
             stored = PermissionMode(session_record.permission)
-            # Never silently resume into FULL — require explicit /permissions full.
-            if stored == PermissionMode.FULL:
+            # Never silently resume into FULL/AUTONOMOUS — require explicit /permissions.
+            if stored in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
                 permission = PermissionMode.EDIT
             else:
                 permission = stored

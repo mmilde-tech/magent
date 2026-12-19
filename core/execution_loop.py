@@ -118,6 +118,7 @@ from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
 from interface.terminal_ui import AgentUI
 from memory.session_memory import SessionRecord
 from security.backups import BackupStore
+from security.autonomous import AutonomousDecision, autonomous_tool_decision, is_autonomous
 from security.confirm import outside_read_request, tool_needs_confirmation
 from security.permissions import can_run_shell
 from tools.verification import EDIT_TOUCH_TOOLS
@@ -711,6 +712,10 @@ class AgentSession:
         self.cancel_event.clear()
         config.STREAM_VERBOSE = self.stream_verbose
         self._ensure_client()
+        from security.autonomous import wrap_ui_for_permission
+
+        # AUTONOMOUS: every Allow/Deny dialog this turn is answered without a human.
+        ui = wrap_ui_for_permission(ui, self.permission)
         if self.planning_mode:
             return self._run_plan_turn(user_text, ui, image_paths=image_paths)
 
@@ -1602,14 +1607,38 @@ class AgentSession:
                             if needs
                             else None
                         )
-                        if needs:
+                        autonomous_denied: AutonomousDecision | None = None
+                        if needs and is_autonomous(ctx.permission):
+                            decision = autonomous_tool_decision(
+                                name,
+                                args,
+                                workspace=self.workspace,
+                                reason=reason,
+                                pkg_req=pkg_req,
+                                read_grants=self.read_grants,
+                            )
+                            if decision.allow:
+                                ui.activity_note(
+                                    f"Autonomous — auto-allowed {name}"
+                                    + (f" → {tool_path}" if tool_path else "")
+                                )
+                                needs = False
+                                outside_read = None
+                            else:
+                                autonomous_denied = decision
+                                ui.activity_note(f"Autonomous — refused {name}: {decision.why}")
+                        if autonomous_denied is not None:
+                            allowed = False
+                        elif needs:
                             if pkg_req is not None and hasattr(ui, "confirm_package_install"):
                                 allowed = ui.confirm_package_install(pkg_req, reason)
                             else:
                                 allowed = ui.confirm_action(reason)
                         else:
                             allowed = True
-                        if needs and not allowed:
+                        if autonomous_denied is not None:
+                            result = autonomous_denied.error_result()
+                        elif needs and not allowed:
                             result = {"success": False, "error": "Cancelled by user."}
                             if outside_read is not None:
                                 result["error"] = (

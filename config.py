@@ -938,6 +938,8 @@ class PermissionMode(str, Enum):
     READ_ONLY = "read_only"
     EDIT = "edit"
     FULL = "full"
+    # FULL + no Allow/Deny prompts: workspace actions auto-allowed, risky ones auto-refused.
+    AUTONOMOUS = "autonomous"
 
 
 @dataclass

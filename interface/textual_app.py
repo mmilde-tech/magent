@@ -727,8 +727,13 @@ class MAgentApp(App[None]):
             f"[bold]Connection[/]\n{config.MODEL_SERVER_NAME} {lm}\n\n"
             f"[bold]Model[/]\n{self.model_id}\n\n"
             f"[bold]Workspace[/]\n{self.workspace}\n\n"
-            f"[bold]Permission[/]\n{mode_label(self.permission)}\n\n"
-            f"[bold]Agent mode[/]\n"
+            f"[bold]Permission[/]\n"
+            + (
+                f"[bold {WARN}]⚠ {mode_label(self.permission)}[/]\n[{FG_DIM}]no prompts — unattended[/]\n\n"
+                if self.permission == PermissionMode.AUTONOMOUS
+                else f"{mode_label(self.permission)}\n\n"
+            )
+            + f"[bold]Agent mode[/]\n"
             f"{sidebar_agent_mode_markup(self.session)}\n\n"
         )
         n_img = len(self.session.pending_images)

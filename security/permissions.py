@@ -13,11 +13,11 @@ def can_read(_mode: PermissionMode) -> bool:
 
 
 def can_write(mode: PermissionMode) -> bool:
-    return mode in (PermissionMode.EDIT, PermissionMode.FULL)
+    return mode in (PermissionMode.EDIT, PermissionMode.FULL, PermissionMode.AUTONOMOUS)
 
 
 def can_run_shell(mode: PermissionMode) -> bool:
-    return mode == PermissionMode.FULL
+    return mode in (PermissionMode.FULL, PermissionMode.AUTONOMOUS)
 
 
 def mode_label(mode: PermissionMode) -> str:
@@ -25,4 +25,5 @@ def mode_label(mode: PermissionMode) -> str:
         PermissionMode.READ_ONLY: "READ ONLY",
         PermissionMode.EDIT: "EDIT MODE",
         PermissionMode.FULL: "FULL ACCESS",
+        PermissionMode.AUTONOMOUS: "AUTONOMOUS",
     }[mode]

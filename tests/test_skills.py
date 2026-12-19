@@ -31,6 +31,18 @@ class SkillsTests(unittest.TestCase):
             names = {e.name for e in discover_skills(ws)}
             self.assertIn("verify-work", names)
 
+    def test_web_design_baseline_skill_seeded_and_loadable(self) -> None:
+        with __import__("tempfile").TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            ensure_skills_dirs(ws)
+            entries = {e.name: e for e in discover_skills(ws)}
+            self.assertIn("web-design-baseline", entries)
+            self.assertIn("design tokens", entries["web-design-baseline"].description)
+            loaded = tool_load_skill(ws, "web-design-baseline")
+            self.assertTrue(loaded["success"])
+            self.assertIn(":root", loaded["content"])
+            self.assertIn("verify-work", loaded["content"])
+
     def test_load_skill_tool(self) -> None:
         with __import__("tempfile").TemporaryDirectory() as tmp:
             ws = Path(tmp)

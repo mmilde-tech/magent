@@ -459,7 +459,7 @@ class AgentUI:
 | `/attach clear` | Drop pending images |
 | *(in task text)* | `"C:\\path\\file.png" describe the image` — quoted path + intent (see QUICKSTART) |
 | `/workspace [path]` | Show or change workspace |
-| `/permissions` | Cycle read-only → edit → full (shell needs **full**) |
+| `/permissions` | Cycle read-only → edit → full (shell needs **full**); `/permissions autonomous` = no prompts (unattended runs) |
 | `/clear` | Clear conversation |
 | `/new` | New session id (saved separately) |
 | `/sessions` | List saved sessions |

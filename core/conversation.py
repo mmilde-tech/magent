@@ -139,7 +139,7 @@ COMPACT_CORE_RULES = """Rules:
 - Smallest change that satisfies the user; use correct file extensions for each language.
 - run_tests / run_check reproduce fixes; run_terminal needs FULL permission; git_commit only when asked.
 - Follow the user's current message — project memory and old tool output may be stale.
-- For static web: load_skill verify-work; extend-existing-app when adding features.
+- For static web: load_skill verify-work; extend-existing-app when adding features; web-design-baseline when creating a new page or app.
 - New web page with more than a few lines of CSS or JS: put them in separate files (style.css, app.js) linked from index.html — small files are faster to read and safer to edit.
 - mAgent runs gates/smoke/runtime at turn end — do not ask the user to run eval scripts.
 """
@@ -264,6 +264,14 @@ def build_system_prompt(
     from core.mcp_hub import mcp_prompt_block
 
     mcp_block = mcp_prompt_block(ws)
+    autonomous_block = (
+        "Unattended run: the user is away and no Allow/Deny dialog will be shown. Keep working "
+        "until the task is done — do not stop to ask questions; pick the safest reasonable option "
+        "and note assumptions in your summary. Actions outside the workspace, secrets, git push, "
+        "sudo and global installs are refused automatically; do not retry a refused action.\n"
+        if permission == PermissionMode.AUTONOMOUS
+        else ""
+    )
 
     return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
 {edit_eval_block}
@@ -271,7 +279,7 @@ def build_system_prompt(
 Workspace root: {ws}
 Permission: {mode_label(permission)}
 Shell: run_terminal ({shell_name()}) only works when user sets FULL ACCESS via /permissions.
-
+{autonomous_block}
 {core_rules}
 {figma_block}{mcp_block}{profile_block}{skills_block}{web_rules}{memory_block}"""
 

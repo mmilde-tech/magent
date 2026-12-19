@@ -109,7 +109,7 @@ def filter_schemas_by_tier(
         allowed |= {"list_file_backups", "restore_file"}
     if config.TOOL_REPO_MAP_ENABLED:
         allowed.add("repo_map")
-    if permission == PermissionMode.FULL:
+    if permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
         allowed.add("run_terminal")
     else:
         allowed.discard("run_terminal")

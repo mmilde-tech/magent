@@ -157,7 +157,7 @@ def handle_slash_command(
         session.messages = strip_harness_suffixes_from_all_user_messages(rec.messages or [])
         session._hydrate_token_totals()
         _rebuild_messages(session)
-        if session.permission == PermissionMode.FULL:
+        if session.permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
             from core.resume_safety import FULL_RESUME_NOTICE
 
             ui.status(FULL_RESUME_NOTICE)
@@ -662,10 +662,34 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/permissions":
+        # AUTONOMOUS is never reached by cycling — only by name (/permissions autonomous).
         order = [PermissionMode.READ_ONLY, PermissionMode.EDIT, PermissionMode.FULL]
+        if args:
+            wanted = args[0].lower().strip().replace("-", "_")
+            aliases = {"read": "read_only", "readonly": "read_only", "ro": "read_only", "auto": "autonomous"}
+            try:
+                target = PermissionMode(aliases.get(wanted, wanted))
+            except ValueError:
+                ui.error("Usage: /permissions [read_only|edit|full|autonomous]")
+                return CommandResult(True)
+            if session.ask_mode:
+                session.permission_stash = target
+                session.permission = PermissionMode.READ_ONLY
+            else:
+                session.permission = target
+            _rebuild_messages(session)
+            if target == PermissionMode.AUTONOMOUS:
+                ui.status(
+                    "⚠ AUTONOMOUS — no Allow/Deny prompts. Edits, shell and local installs in "
+                    f"{session.workspace} run unattended; secrets, outside paths, git push, sudo "
+                    "and global installs are refused automatically. /permissions edit to end."
+                )
+            else:
+                ui.status(f"Permission → {target.value}")
+            return CommandResult(True)
         if session.ask_mode:
             stash = session.permission_stash or PermissionMode.EDIT
-            idx = order.index(stash)
+            idx = order.index(stash) if stash in order else len(order) - 1
             session.permission_stash = order[(idx + 1) % len(order)]
             session.permission = PermissionMode.READ_ONLY
             _rebuild_messages(session)
@@ -673,7 +697,7 @@ def handle_slash_command(
                 f"ASK mode — disk access READ ONLY; after /act → {session.permission_stash.value}"
             )
             return CommandResult(True)
-        idx = order.index(session.permission)
+        idx = order.index(session.permission) if session.permission in order else len(order) - 1
         session.permission = order[(idx + 1) % len(order)]
         _rebuild_messages(session)
         ui.status(f"Permission → {session.permission.value}")
