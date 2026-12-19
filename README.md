@@ -231,4 +231,4 @@ Giving credit does not replace the [LICENSE](LICENSE): selling, rebranding or re
 
 ## Acknowledgements
 
-mAgent is built with help from friends — [Cursor](https://cursor.com) and [Claude](https://claude.com).
+mAgent is genuinely built with help from friends and agents like [Cursor](https://cursor.com) and [Claude](https://claude.com).
