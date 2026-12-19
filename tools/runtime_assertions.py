@@ -349,8 +349,13 @@ def run_runtime_assertions(
     workspace: Path,
     page: str,
     steps: list[dict[str, Any]],
+    *,
+    replaced_files: dict[str, Path | None] | None = None,
 ) -> dict[str, Any]:
-    """Load page over local HTTP; run steps; return {success, failures, page}."""
+    """Load page over local HTTP; run steps; return {success, failures, page}.
+
+    ``replaced_files`` serves other content for some paths (None: missing) without touching disk.
+    """
     miss = _playwright_missing()
     if miss:
         return {"success": False, "error": miss, "passed": False}
@@ -388,7 +393,7 @@ def run_runtime_assertions(
     from tools.builtin_web_smoke import _free_port, _serve
 
     port = _free_port()
-    server = _serve(workspace, port)
+    server = _serve(workspace, port, replaced_files)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     url = served or f"http://127.0.0.1:{port}/{page_rel}"

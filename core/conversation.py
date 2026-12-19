@@ -145,6 +145,7 @@ COMPACT_CORE_RULES = """Rules:
 """
 
 BUG_FIX_PROCEDURE = """When something is broken:
+0. Reproduce before editing: repeat the user's steps and see the wrong result yourself — web page: verify_runtime (click/drag/fill, then evaluate or assert_evaluate); other code: run_tests or run_check. The user describes symptoms, not causes; a check that passes before the fix does not show the bug.
 1. Locate: search_in_files for the symptom (error text, element id, function/class name).
 2. Read the function/rule involved (read_file with symbol) and find_references for its callers.
 3. Before editing, state the root cause in one sentence (report_issues root_cause when using a fix plan).
@@ -153,7 +154,7 @@ BUG_FIX_PROCEDURE = """When something is broken:
    - TypeScript/JS: fields typed `| null` need `?.`, `&&`, or an `if` before `.length` or other property access.
    - CSS: when only one element should look different, add a more specific rule (e.g. `.title { … }`) — do not recolor a shared selector other elements use (e.g. `.card .subtitle`).
    - Event handlers: `event.target` is often a child control; use `closest(...)` or `currentTarget` when data attributes live on the row/container.
-6. Re-run reproduction via run_tests or run_check; fix regressions if a test that passed now fails.
+6. Re-run the same reproduction; it must pass now (valid syntax is not proof). Fix regressions if a test that passed now fails.
 7. Final reply: Root cause · What changed (files) · How verified (commands + result) · Not verified.
 """
 
@@ -168,9 +169,9 @@ WEB_PROJECT_RULES = """
 - End-of-turn syntax gate also runs web coherence (HTML tag stack + JS/CSS): e.g. JS classList class must exist in CSS; duplicate </body> fails.
 - Static pages (HTML/CSS/JS): matching open/close tags; exactly one </body> and one main script bundle. After HTML edits, validate_syntax on index.html and linked css/js.
 - Do the user's stated task first — do not reopen unrelated areas (theme, contrast, other components) unless they named them this turn.
-- The user does not configure verification files or run smoke/eval shell commands — mAgent auto-runs syntax gates, optional runtime-verify on repair turns (Playwright), and post-edit checks. Only call run_web_smoke/verify_runtime when diagnosing mid-turn.
+- The user does not configure verification files or run smoke/eval shell commands — mAgent auto-runs syntax gates, optional runtime-verify on repair turns (Playwright), and post-edit checks. Call run_web_smoke only when diagnosing mid-turn; use verify_runtime to reproduce a reported bug and to check the fix.
 - On broken preview/sliders/controls, fix JS/CSS wiring until turn-end runtime checks pass — do not tell the user to copy yaml examples or run scripts.
-- When gates pass and validate_syntax is valid, stop calling tools — summarize in chat (mAgent ends the turn).
+- When the reported behavior is checked and validate_syntax is valid, stop calling tools — summarize in chat (mAgent ends the turn).
 - If smoke reports theme/contrast issues but the user did not ask for that work, finish their task and mention smoke — do not hijack the turn.
 - Smoke/contrast messages name specific selectors — fix only those; do not invent transparency, body background, or h1 problems not in the failure text.
 - When the user *does* ask for theme/dark mode: if JS adds a class to body, CSS must define that class with real overrides; one body.dark-mode block with explicit background/color tokens.

@@ -90,6 +90,7 @@ from core.edit_file_scope import (
     parse_user_edit_file_scope,
     path_allowed_by_edit_scope,
 )
+from core.browser_proof import NOT_PROVEN, NOT_PROVEN_NOTE, BrowserProof
 from core.edit_turn_guidance import web_repair_user_suffix
 from core.intent_signals import (
     turn_scope_user_suffix,
@@ -521,7 +522,13 @@ class AgentSession:
         resolve_open_issues_on_turn_success(
             fix_plan_state,
             syntax_gate=turn_trust.syntax,
-            runtime_verify=turn_trust.runtime_verify,
+            runtime_verify=(
+                "passed"
+                if turn_trust.browser_proof == "passed" and turn_trust.runtime_verify != "failed"
+                else "skipped"
+                if turn_trust.browser_proof == NOT_PROVEN and turn_trust.runtime_verify == "passed"
+                else turn_trust.runtime_verify
+            ),
             touched_paths=touched_paths,
             project_tests=turn_trust.project_tests,
             verify_hooks=turn_trust.verify,
@@ -727,6 +734,7 @@ class AgentSession:
         from core.issue_ledger import load_ledger
 
         undo_marks = len(self._turn_undo_marks)
+        self._request_change_start = len(self.backups.changes)
         touched: set[str] = set()
         iterations = 0
         self.active_turns += 1
@@ -1088,6 +1096,7 @@ class AgentSession:
         no_progress_by_path: dict[str, int] = {}
         smoke_passed_since_edit = False
         runtime_passed_since_edit = False
+        browser_proof = BrowserProof(required=turn.browser_proof)
         syntax_valid_since_edit = False
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
@@ -2184,7 +2193,7 @@ class AgentSession:
                                     ui.activity_note(
                                         "Stopped repeating almost the same shell command."
                                     )
-                                elif name == "verify_runtime" and runtime_passed_since_edit:
+                                elif name == "verify_runtime" and browser_proof.already_passed(arg_dict):
                                     result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
                                     ui.activity_note(
                                         "Skipped redundant verify_runtime "
@@ -2474,6 +2483,7 @@ class AgentSession:
                                         )
                                     smoke_passed_since_edit = False
                                     runtime_passed_since_edit = False
+                                    browser_proof.files_changed()
                                     syntax_valid_since_edit = False
                                     last_syntax_valid_path = ""
                                     verify_only_steps_since_edit = 0
@@ -2616,6 +2626,8 @@ class AgentSession:
                             and result.get("passed") is True
                         ):
                             smoke_passed_since_edit = True
+                        if name == "verify_runtime":
+                            browser_proof.record(arg_dict, result)
                         if (
                             name == "verify_runtime"
                             and result.get("success")
@@ -2861,6 +2873,8 @@ class AgentSession:
                         images_attached=bool(reference_images),
                         undefined_names=ctx.undefined_names,
                         undefined_names_gate_ct=undefined_names_gate_ct,
+                        browser_proof=browser_proof,
+                        request_change_start=self._request_change_start,
                     )
                 )
                 if gates_out.fail_error:
@@ -2872,7 +2886,19 @@ class AgentSession:
                         error=gates_out.fail_error,
                     )
                 if gates_out.continue_loop:
+                    if browser_proof.retries:
+                        # Late in the turn the model still needs steps to reproduce and check.
+                        iter_limit = max(
+                            iter_limit,
+                            min(
+                                iteration + config.BROWSER_PROOF_STEP_BONUS,
+                                max_iters + 2 * config.BROWSER_PROOF_STEP_BONUS,
+                            ),
+                        )
                     continue
+                if turn_trust.browser_proof == NOT_PROVEN and final_text.strip():
+                    final_text = final_text.rstrip() + "\n\n" + NOT_PROVEN_NOTE
+                    ui.activity_note("The fix is not proven in the browser.")
 
                 empty_no_tools = not tool_calls and not assistant_content.strip()
                 if (

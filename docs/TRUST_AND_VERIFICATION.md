@@ -151,6 +151,16 @@ After each successful `write_file` / `edit_file`:
 | `RUNTIME_VERIFY_GATE_MAX_RETRIES` | `1` | Nudge loop when behavioral checks fail |
 | `RUNTIME_VERIFY_SKIP_UNAVAILABLE` | on | Skip gate if Playwright missing (do not block) |
 
+### Browser proof for bug reports
+
+When the user reports wrong behavior of a static page and HTML/JS was edited, the turn needs a `verify_runtime` check with an assertion. mAgent then runs the same steps on the files from before the request (`core/browser_proof.py`). The check must **fail there and pass now**; one that passes on both does not show the bug. After the retries the turn still ends, but the reply says **Not proven in the browser** and open issues are not closed as done. A `runtime-verify.yaml` suite that only checks for JS errors is reported as `page loads`, not `passed`.
+
+| Setting | Default | Meaning |
+|---------|---------|---------|
+| `MAGENT_BROWSER_PROOF_GATE` | on | Ask for the proof |
+| `MAGENT_BROWSER_PROOF_GATE_MAX_RETRIES` | `2` | How often the model is sent back |
+| `MAGENT_BROWSER_PROOF_STEP_BONUS` | `8` | Tool steps it gets for that late in a turn |
+
 Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`docs/RUNTIME_VERIFY.md`**.
 
 **Contrast vs behavior:** Web smoke contrast checks a fixed selector list (`h1`, buttons, …) and may show **NOTE — not measured** on photos/gradients — not a FAIL. Use **runtime verify** when the user cares about a specific preview element or control.

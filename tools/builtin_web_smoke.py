@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import os
 import socket
 import threading
 from pathlib import Path, PurePosixPath
@@ -135,8 +136,24 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-def _serve(workspace: Path, port: int) -> http.server.HTTPServer:
-    handler = functools.partial(_QuietHandler, directory=str(workspace.resolve()))
+def _serve(
+    workspace: Path, port: int, replaced_files: dict[str, Path | None] | None = None
+) -> http.server.HTTPServer:
+    root = workspace.resolve()
+    handler_class = _QuietHandler
+    if replaced_files:
+        swap = {
+            os.path.normcase(str(root / rel)): str(src) if src else str(root / rel) + ".missing"
+            for rel, src in replaced_files.items()
+        }
+
+        class _ReplacingHandler(_QuietHandler):
+            def translate_path(self, path: str) -> str:
+                real = super().translate_path(path)
+                return swap.get(os.path.normcase(real), real)
+
+        handler_class = _ReplacingHandler
+    handler = functools.partial(handler_class, directory=str(root))
     return http.server.HTTPServer(("127.0.0.1", port), handler)
 
 

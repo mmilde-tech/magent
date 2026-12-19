@@ -14,6 +14,7 @@ from typing import Any, Literal
 
 import config
 from config import MAX_WORK_CLAIM_RETRIES, PermissionMode, WEB_SMOKE_GATE_MAX_RETRIES
+from core.browser_proof import NOT_PROVEN, BrowserProof, page_code_touched, proof_nudge
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
     read_before_edit_gate_issues,
@@ -641,8 +642,12 @@ def run_runtime_verify_gate(
     if not result.get("ran"):
         return GateStepResult("proceed")
     if result.get("passed"):
-        turn_trust.runtime_verify = "passed"
-        ui.activity_note("Runtime verify gate: passed")
+        # "No JS errors" alone must not count as a verified fix (it would close open issues).
+        checked = bool(result.get("checks_behavior"))
+        turn_trust.runtime_verify = "passed" if checked else "page loads"
+        ui.activity_note(
+            "Runtime verify gate: passed" if checked else "Runtime verify gate: page loads without errors"
+        )
         return GateStepResult("proceed")
     for f in (result.get("failures") or [])[:6]:
         ui.activity_note(f"Runtime verify: {f}")
@@ -676,6 +681,47 @@ def run_runtime_verify_gate(
             "See verify_runtime / .local-agent/runtime-verify.yaml."
         ),
     )
+
+
+def run_browser_proof_gate(
+    *,
+    workspace: Path,
+    touched_paths: set[str],
+    proof: BrowserProof,
+    before: dict[str, Path | None],
+    turn_trust: TurnTrustReport,
+    ui: AgentUI,
+) -> GateStepResult:
+    """Ask for a browser check that shows the fix; after the retries finish, but say so."""
+    if not proof.required or not page_code_touched(touched_paths):
+        return GateStepResult("proceed")
+    from tools.runtime_assertions import _playwright_missing
+
+    if _playwright_missing():
+        turn_trust.browser_proof = NOT_PROVEN
+        return GateStepResult("proceed")
+    verdict = proof.verdict(workspace, before)
+    if verdict == "passed":
+        turn_trust.browser_proof = "passed"
+        ui.activity_note("Browser proof: the check fails on the old files and passes now")
+        return GateStepResult("proceed")
+    turn_trust.browser_proof = NOT_PROVEN
+    if verdict == "unavailable":
+        ui.activity_note("Browser proof: the old files could not be compared")
+        return GateStepResult("proceed")
+    if proof.retries < config.BROWSER_PROOF_GATE_MAX_RETRIES:
+        proof.retries += 1
+        return GateStepResult(
+            "retry",
+            nudge=proof_nudge(verdict),
+            status_line="Checking the fix in the browser before finishing…",
+            activity_line=(
+                f"Browser proof retry {proof.retries}/{config.BROWSER_PROOF_GATE_MAX_RETRIES}: "
+                + ("check also passes on the old files" if verdict == "passes_before" else "no check yet")
+            ),
+        )
+    ui.status("The fix is not proven in the browser — please try it yourself.")
+    return GateStepResult("proceed")
 
 
 def run_verify_gate(

@@ -816,7 +816,7 @@ def _build_tool_schemas() -> list[dict]:
                     '{"expression": "() => document.querySelectorAll(\'canvas\').length > 0", '
                     '"message": "no canvas"}}, {"drag": {"selector": "#handle", "dx": 40, "dy": 0}}, '
                     '{"press": "Delete"}, {"assert_no_js_errors": true}]. '
-                    "Use when preview/UI logic fails but validate_syntax passes."
+                    "Use it to reproduce a reported bug before editing, and again after the fix."
                 ),
                 "parameters": {
                     "type": "object",

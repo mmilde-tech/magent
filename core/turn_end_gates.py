@@ -12,6 +12,7 @@ from typing import Any, Callable
 
 import config
 from core.act_report_gate import missing_act_report_sections
+from core.browser_proof import BrowserProof, files_before
 from core.turn_budget import only_text_changed
 from core.turn_completion import TurnTrustReport
 from core.turn_gates import (
@@ -30,6 +31,7 @@ from core.turn_gates import (
     WorkClaimGateCounters,
     emit_gate_retry,
     run_act_report_gate,
+    run_browser_proof_gate,
     run_delivery_gate,
     run_read_before_edit_gate,
     run_runtime_verify_gate,
@@ -87,6 +89,8 @@ class TurnEndGateContext:
     backups: Any = None
     images_attached: bool = False
     undefined_names: dict[str, dict[str, int]] = field(default_factory=dict)
+    browser_proof: BrowserProof = field(default_factory=BrowserProof)
+    request_change_start: int = 0
     undefined_names_gate_ct: UndefinedNamesGateCounters = field(
         default_factory=UndefinedNamesGateCounters
     )
@@ -168,6 +172,18 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if rv_step.action == "fail":
         return _fail(rv_step, "Runtime verification failed.")
     steps.append((rv_step, "runtime"))
+
+    if all(step.action == "proceed" for step, _name in steps):
+        # Only on files that already load; a syntax error would fail every check.
+        bp_step = run_browser_proof_gate(
+            workspace=ctx.workspace,
+            touched_paths=ctx.touched_paths,
+            proof=ctx.browser_proof,
+            before=files_before(getattr(ctx.backups, "changes", None) or [], ctx.request_change_start),
+            turn_trust=ctx.turn_trust,
+            ui=ctx.ui,
+        )
+        steps.append((bp_step, "browser_proof"))
 
     tr_step = run_test_regression_gate(
         workspace=ctx.workspace,

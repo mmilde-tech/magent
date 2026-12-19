@@ -61,6 +61,8 @@ def evaluate_runtime_verify_gate(
     touched_paths: set[str] | list[str],
 ) -> dict[str, Any]:
     """Run YAML suites that match edited files."""
+    from core.browser_proof import has_assertion
+
     cfg = load_runtime_verify_config(workspace)
     if not cfg:
         return {"ran": False, "passed": True, "suites": []}
@@ -70,6 +72,7 @@ def evaluate_runtime_verify_gate(
     touched = {p.replace("\\", "/") for p in touched_paths}
     results: list[dict[str, Any]] = []
     failures: list[str] = []
+    checks_behavior = False
     for suite in suites:
         if not isinstance(suite, dict):
             continue
@@ -83,6 +86,7 @@ def evaluate_runtime_verify_gate(
         name = str(suite.get("name") or page)
         out = run_runtime_assertions(workspace, page, steps)
         results.append({"name": name, **out})
+        checks_behavior = checks_behavior or (bool(out.get("passed")) and has_assertion(steps))
         if not out.get("success"):
             err = str(out.get("error") or "runtime verify error")
             if config.RUNTIME_VERIFY_SKIP_UNAVAILABLE and "Playwright" in err:
@@ -98,6 +102,7 @@ def evaluate_runtime_verify_gate(
         "ran": True,
         "passed": not failures,
         "failures": failures,
+        "checks_behavior": checks_behavior,
         "suites": results,
     }
 

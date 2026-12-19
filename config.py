@@ -898,6 +898,15 @@ RUNTIME_VERIFY_AUTO_BOOTSTRAP = os.environ.get(
 RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR_ONLY = os.environ.get(
     "MAGENT_RUNTIME_VERIFY_AUTO_BOOTSTRAP_REPAIR", "1"
 ).lower() in ("1", "true", "yes")
+# A bug fix on a static page needs a browser check that fails on the old files and passes now.
+BROWSER_PROOF_GATE_ENABLED = os.environ.get("MAGENT_BROWSER_PROOF_GATE", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
+BROWSER_PROOF_GATE_MAX_RETRIES = int(os.environ.get("MAGENT_BROWSER_PROOF_GATE_MAX_RETRIES", "2"))
+# Tool steps left for reproducing and checking when the gate sends the model back.
+BROWSER_PROOF_STEP_BONUS = int(os.environ.get("MAGENT_BROWSER_PROOF_STEP_BONUS", "8"))
 # JSONL audit beside magent.log (tool calls, confirmations).
 AUDIT_LOG_ENABLED = os.environ.get("MAGENT_AUDIT_LOG", "1").lower() not in ("0", "false", "no")
 # Per-turn summary JSONL (mode, tools, gates) for debugging loops.

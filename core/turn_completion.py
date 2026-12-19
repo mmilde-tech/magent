@@ -41,6 +41,7 @@ class TurnTrustReport:
     read_before_edit: str = _GATE_SKIPPED
     web_smoke: str = _GATE_SKIPPED
     runtime_verify: str = _GATE_SKIPPED
+    browser_proof: str = _GATE_SKIPPED
     verify: str = _GATE_SKIPPED
     project_tests: str = _GATE_SKIPPED
 
@@ -51,6 +52,7 @@ class TurnTrustReport:
             f"Read-before-edit: {self.read_before_edit}",
             f"Web smoke: {self.web_smoke}",
             f"Runtime verify: {self.runtime_verify}",
+            f"Browser proof: {self.browser_proof}",
             f"Verify hooks: {self.verify}",
             f"Project tests: {self.project_tests}",
         ]
@@ -62,6 +64,7 @@ class TurnTrustReport:
             ("Read-before-edit", self.read_before_edit),
             ("Web smoke", self.web_smoke),
             ("Runtime verify", self.runtime_verify),
+            ("Browser proof", self.browser_proof),
             ("Verify hooks", self.verify),
             ("Project tests", self.project_tests),
         ]

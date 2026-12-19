@@ -31,16 +31,16 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• mAgent auto-writes .local-agent/runtime-verify.yaml when needed and runs Playwright checks "
         "at turn end — do not ask the user to create config files or run smoke/scripts.\n"
         "• Call ensure_runtime_verify only if you changed preview/slider IDs and need to refresh the managed yaml.\n"
-        "• When verify_runtime passes (or end-gate runtime verify passed), reply done — no inline test "
+        "• When verify_runtime passes for every step the user described, reply done — no inline test "
         "harnesses, no extra console.log (verify_runtime already returns console messages)."
     )
 
 
 def runtime_verify_passed_guidance() -> str:
     return (
-        "verify_runtime passed — the behavior mAgent can check (preview/sliders/button) looks correct. "
-        "Reply done with a short summary and no more tools. Do not add manual test code or keep digging "
-        "for console.log; the user may confirm in their own browser separately."
+        "verify_runtime passed for these steps. If they cover everything the user described, reply "
+        "done with a short summary. If not, check the missing part with other steps. Do not add "
+        "manual test code to the project."
     )
 
 

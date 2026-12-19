@@ -270,19 +270,35 @@ def user_vision_qa_intent(
     return False
 
 
-_DEFER_EDIT_UNTIL_APPROVED = re.compile(
-    r"(?ius)\b("
-    r"before\s+(you\s+)?(edit|editing|change|changing|modify|modifying|touch(?:ing)?|write|writing)\b|"
-    r"before\s+making\s+(any\s+)?(changes|edits)\b|"
-    r"(?:don'?t|do\s+not)\s+(edit|change|modify|touch)\b|"
-    r"no\s+(file\s+)?edits?\s+(yet|until|for\s+now)\b|"
-    r"without\s+(edit|editing|changing|making\s+changes)\b|"
-    r"wait\s+for\s+(my\s+)?(approval|go[-\s]?ahead|confirmation|ok)\b|"
-    r"until\s+i\s+(approve|confirm|say\s+so)\b|"
-    r"(suggest|propose|recommend)\b.{0,120}\b(before|first)\b|"
-    r"\b(before|first)\b.{0,80}\b(edit|change|changes|editing)\b"
-    r")"
+# Always "not now", whatever else the message says.
+_HOLD_EDITS = re.compile(
+    r"(?iu)\b(?:"
+    r"no\s+(?:file\s+)?edits?\s+(?:yet|until|for\s+now)|"
+    r"without\s+(?:edit|editing|changing|making\s+changes)\b|"
+    r"wait\s+for\s+(?:my\s+)?(?:approval|go[-\s]?ahead|confirmation|ok)|"
+    r"until\s+i\s+(?:approve|confirm|say\s+so)"
+    r")\b"
 )
+# "Do not change …" as an instruction: at the start of a clause. "The colors do not change" is
+# a bug report, not an instruction.
+_DO_NOT_EDIT = re.compile(
+    r"(?imu)(?:^|[.!?;:,\n—–-]|\b(?:but|and|please|just|also|so|you|then))[\s*•]*"
+    r"(?:don['’]?t|do\s+not)\s+(?:edit|change|modify|touch)\b(?P<what>[^.!?;\n]*)"
+)
+_NOTHING_AT_ALL = re.compile(
+    r"(?iu)^\s*(?:$|,|(?:it|them|this|yet|now|any|anything|something|the\s+code|code|(?:the\s+|my\s+)?files?|"
+    r"the\s+project)\b(?!\s+else\b))"
+)
+_BEFORE_EDITING = re.compile(
+    r"(?iu)\bbefore\s+(?:you\s+)?(?:edit|change|modify|touch|write|mak(?:e|ing)\s+(?:any\s+)?(?:changes|edits)|"
+    r"editing|changing|modifying|touching|writing|any\s+(?:changes|edits?))\b"
+)
+_REVIEW_FIRST = re.compile(r"(?iu)\bfirst\b.{0,80}\b(?:edit|change|changes|editing)\b")
+_TALK_FIRST = re.compile(
+    r"(?iu)\b(?:suggest|propose|recommend|show|tell|explain|describe|list|outline|review|ask|discuss|"
+    r"plan|summari[sz]e|read|check\s+with\s+me|let\s+me)\b"
+)
+_FIX_ORDER = re.compile(r"(?iu)\b(?:fix|repair|correct|resolve|solve)\b")
 
 _SUGGEST_IMPROVEMENTS = re.compile(
     r"(?iu)\b(suggest|propose|recommend)\b.{0,96}\b("
@@ -291,17 +307,34 @@ _SUGGEST_IMPROVEMENTS = re.compile(
 )
 
 
-def _touch_ban_with_edit(part: str) -> bool:
-    """'fix X — do not touch Y' limits files. It does not mean 'do not edit yet'."""
-    touch_ban = re.search(r"(?iu)\b(?:don'?t|do\s+not)\s+touch\b", part)
-    other_hold = re.search(
-        r"(?iu)\b(?:don'?t|do\s+not)\s+(?:edit|change|modify)\b",
-        part,
-    )
-    has_edit = bool(
+def _holds_edits(part: str) -> bool:
+    """The message asks for an answer in chat before any file changes.
+
+    Only instructions count. Bug reports are full of the same words ("the first point …
+    changes the curve", "the value does not change"), and reading one of those as a hold
+    leaves the model without edit tools.
+    """
+    if _HOLD_EDITS.search(part):
+        return True
+    wants_work = bool(
         _I18N_FIX.search(part) or _EN_EDIT_FALLBACK.search(part) or _I18N_EDIT.search(part)
     )
-    return bool(touch_ban and has_edit and not other_hold)
+    for m in _DO_NOT_EDIT.finditer(part):
+        what = m.group("what")
+        later = bool(_FIX_ORDER.search(part[m.end():]))
+        if _NOTHING_AT_ALL.search(what):
+            # "Do not edit yet. Repeat my steps … Then fix it." gives an order, not a stop.
+            if not later:
+                return True
+        elif not wants_work:
+            return True  # otherwise "fix X, do not touch Y" only limits the files
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", part):
+        if _BEFORE_EDITING.search(sentence):
+            if _TALK_FIRST.search(sentence) or not _FIX_ORDER.search(part):
+                return True
+        elif _REVIEW_FIRST.search(sentence) and _TALK_FIRST.search(sentence):
+            return True
+    return False
 
 
 def user_defer_edit_intent(user_text: str) -> bool:
@@ -309,9 +342,8 @@ def user_defer_edit_intent(user_text: str) -> bool:
     if not user_text:
         return False
     part = user_message_part(user_text)
-    if _DEFER_EDIT_UNTIL_APPROVED.search(part):
-        if not _touch_ban_with_edit(part):
-            return True
+    if _holds_edits(part):
+        return True
     if user_fix_intent(part):
         return False
     if _SUGGEST_IMPROVEMENTS.search(part) and not re.search(
@@ -373,12 +405,17 @@ def user_has_edit_intent(user_text: str, workspace: Path | None = None) -> bool:
     return False
 
 
+def _functional_break(part: str) -> bool:
+    """A reported malfunction; "do not change the footer" is an instruction, not one."""
+    return bool(_FUNCTIONAL_WEB_BREAK.search(_DO_NOT_EDIT.sub(" ", part)))
+
+
 def user_fix_intent(user_text: str) -> bool:
     if not user_text:
         return False
     if _I18N_FIX.search(user_text):
         return True
-    if _WEB_BROKEN_CUE.search(user_text) or _FUNCTIONAL_WEB_BREAK.search(user_text):
+    if _WEB_BROKEN_CUE.search(user_text) or _functional_break(user_text):
         return True
     if re.search(
         r"(?iu)\b(?:doesn'?t|don'?t|won'?t|does\s+not|isn'?t|aren'?t)\s+\w+",
@@ -506,7 +543,7 @@ def user_contrast_edit_task(user_text: str, workspace: Path | None = None) -> bo
         return False
     if _THEME_SMOKE_CUE.search(part):
         return False
-    if _WEB_BROKEN_CUE.search(part) or _FUNCTIONAL_WEB_BREAK.search(part):
+    if _WEB_BROKEN_CUE.search(part) or _functional_break(part):
         return False
     if user_form_control_repair_turn(user_text, workspace):
         return False
@@ -621,8 +658,9 @@ _FORM_CONTROL_BROKEN = re.compile(
 )
 _FUNCTIONAL_WEB_BREAK = re.compile(
     r"(?iu)\b("
-    r"does\s+not\s+(?:work|change|update|affect)|"
-    r"don'?t\s+(?:work|change|update)|"
+    r"does\s+not\s+(?:work|change|update|affect|move|play|start|open|respond|save|load)|"
+    r"(?:do\s+not|don'?t)\s+(?:work|change|update|move|play|start|open|respond|save|load)|"
+    r"stop(?:s|ped)?\s+working|no\s+longer\s+works?|"
     r"not\s+chang(?:e|ing)|"
     r"clicking\b.*\b(?:does\s+not|won'?t|doesn'?t)|"
     r"work\s+entirely|not\s+work\s+entirely"
@@ -757,7 +795,9 @@ def user_layout_edit_turn(user_text: str, workspace: Path | None = None) -> bool
     if user_wants_smoke_driven_fixes(user_text):
         return False
     part = user_message_part(user_text)
-    if _WEB_BROKEN_CUE.search(part) or user_form_control_repair_turn(user_text, workspace):
+    if _WEB_BROKEN_CUE.search(part) or _functional_break(part):
+        return False  # "the position animation stops working" is a bug, not a layout wish
+    if user_form_control_repair_turn(user_text, workspace):
         return False
     return bool(_LAYOUT_EDIT.search(part))
 
@@ -777,7 +817,7 @@ def user_web_repair_turn(user_text: str, workspace: Path | None = None) -> bool:
         workspace is not None
         and (workspace.resolve() / "index.html").is_file()
         and user_fix_intent(part)
-        and (_WEB_BROKEN_CUE.search(part) or _FUNCTIONAL_WEB_BREAK.search(part))
+        and (_WEB_BROKEN_CUE.search(part) or _functional_break(part))
     ):
         return True
     if user_layout_edit_turn(user_text, workspace) and not _WEB_BROKEN_CUE.search(part):

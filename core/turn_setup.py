@@ -71,6 +71,8 @@ class TurnSetupResult:
     reference_image_paths: list[Path] | None = None
     resumed: bool = False
     resumed_plan: FixPlanState | None = None
+    # A reported bug on a static page: the fix must be shown in the browser.
+    browser_proof: bool = False
 
 
 def resolve_inline_images(
@@ -346,6 +348,15 @@ def setup_turn(
             user_content = user_content.rstrip() + skills_turn_suffix(workspace, fitting)
             ui.activity_note("Skill for this task: " + ", ".join(e.name for e in fitting))
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
+    browser_proof = False
+    if smoke_tools and not (
+        ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn or modes.vision_qa_turn
+    ):
+        from core.browser_proof import browser_proof_user_suffix, bug_report_turn
+
+        browser_proof = bug_report_turn(resume.task if resume is not None else user_text, workspace)
+        if browser_proof and isinstance(user_content, str):
+            user_content = user_content.rstrip() + browser_proof_user_suffix()
     if not modes.vision_qa_turn:
         from core.mcp_hub import prepare_mcp_for_turn
 
@@ -429,4 +440,5 @@ def setup_turn(
         reference_image_paths=reference_image_paths,
         resumed=resume is not None,
         resumed_plan=resumed_plan,
+        browser_proof=browser_proof,
     )

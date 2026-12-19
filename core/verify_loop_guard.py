@@ -132,8 +132,8 @@ REDUNDANT_RUNTIME_VERIFY_RESULT: dict[str, Any] = {
     "passed": True,
     "skipped_redundant": True,
     "message": (
-        "verify_runtime already passed this turn since your last file edit. "
-        "Do not add ad-hoc tests or keep investigating console.log — reply done "
+        "These exact steps already passed since your last file edit. Other steps may still be "
+        "checked; if everything the user described is covered, reply done "
         "with Root cause · What changed · How verified · Not verified."
     ),
 }
