@@ -265,7 +265,13 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 | `core/llm_retry.py` | Transient HTTP retry |
 | `core/context_manager.py` | Trim tool output, token estimates |
 | `core/context_compact.py` | Summarize old turns when context full |
+| `core/turn_history.py` | Before a new turn: keep requests and answers, drop old tool output |
+| `core/turn_economy.py` | Outline first for long files, no second read of visible text, shell-repeat guard |
+| `core/issue_ledger.py` | Open issues + hand-off note in `<workspace>/.local-agent/issues.json`; "continue" resumes it |
+| `tools/file_outline.py` | Line range of each function/class/rule; `read_file(symbol=…)` and the map use it |
 | `core/model_profiles.py` | Per-family temperature / prompt addons |
+
+**Passes:** `AgentSession.run_turn` runs `_run_pass` up to `MAGENT_FIX_PASSES` times (default 4, evals 1). A new pass starts with a fresh context when saved issues are open or the step limit was hit, and only if the last pass changed something. At the step limit the turn reports "Not finished" instead of success.
 
 **Structured tools:** `MAGENT_LLAMA_STRUCTURED_TOOLS`, grammar `grammars/tool-calls.gbnf` — see [EXPERIMENTAL_LLM.md](EXPERIMENTAL_LLM.md).
 
@@ -275,7 +281,7 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 
 ## 11. Vision
 
-- Optional **VLM** on `:8081` (`MAGENT_VISION_LLAMA_MODEL`, `core/vision_bridge.py`).
+- Optional **VLM** on `:8081` (`MAGENT_VISION_LLAMA_MODEL`, `core/vision_bridge.py`). Wrap every call in `llama_server.vision_server()`: it loads the model for that block and unloads it after. Only turns with an attached image use it.
 - User attaches via `/attach`, paste path, or clipboard (Windows).
 - **Vision Q&A:** text-only answer, no project edits.
 - **Vision fix:** summary injected; full edit tools allowed.

@@ -397,6 +397,7 @@ def tool_read_file(
     start_line: int | None = None,
     end_line: int | None = None,
     line_numbers: bool = True,
+    symbol: str = "",
     read_grants: Collection[Path] = (),
 ) -> dict:
     try:
@@ -429,6 +430,17 @@ def tool_read_file(
         return _err(str(e))
     lines = text.splitlines()
     total_lines = len(lines)
+    if symbol.strip() and start_line is None and end_line is None:
+        from tools.file_outline import file_symbols, find_symbol
+
+        hit = find_symbol(text, path, symbol)
+        if hit is None:
+            names = [sym.label() for sym in file_symbols(text, target.suffix)][:80]
+            return _err(
+                f"No {symbol!r} in {path} ({total_lines} lines)."
+                + (" It has (lines, name): " + ", ".join(names) if names else "")
+            )
+        start_line, end_line = hit.start, hit.end
     s = 1 if start_line is None else max(1, int(start_line))
     e = total_lines if end_line is None else min(total_lines, int(end_line))
     if s > total_lines:
@@ -1447,4 +1459,23 @@ def tool_search_in_files(
                 break
         if len(matches) >= max_matches:
             break
+    if not matches and not regex and "|" in query:
+        # Models write a|b and forget regex=true; "no matches" would send them the wrong way.
+        retry = tool_search_in_files(
+            workspace,
+            query,
+            path,
+            max_matches,
+            permission,
+            regex=True,
+            ignore_case=ignore_case,
+            glob=glob,
+            context_lines=context_lines,
+            files_only=files_only,
+            hits_per_file=hits_per_file,
+            read_grants=read_grants,
+        )
+        if retry.get("success") and retry.get("matches"):
+            retry["note"] = "Exact text not found, so this searched for any of the |-separated words."
+            return retry
     return _ok({"query": query, "matches": matches, "truncated": len(matches) >= max_matches})

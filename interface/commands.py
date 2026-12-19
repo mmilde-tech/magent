@@ -657,7 +657,7 @@ def handle_slash_command(
         session.pending_images.append(path)
         ui.status(
             f"Attached {path.name} — sent with your next message "
-            f"(vision bridge via MAGENT_VISION_LLAMA_MODEL / :8081)."
+            f"(vision bridge via MAGENT_VISION_LLAMA_MODEL, loaded only for the image)."
         )
         return CommandResult(True)
 

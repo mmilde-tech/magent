@@ -61,7 +61,7 @@ def _format_entry(record: TurnMemoryRecord) -> str:
     if record.error:
         lines.append(f"- **Error:** {_clip(record.error, 300)}")
     if record.assistant_preview:
-        lines.append(f"- **Summary:** {_clip(record.assistant_preview, 280)}")
+        lines.append(f"- **Summary:** {_clip(record.assistant_preview, 600)}")
     if record.files_modified:
         shown = record.files_modified[-8:]
         lines.append(f"- **Files touched:** {', '.join(shown)}")
@@ -179,6 +179,40 @@ def clear_turn_history(workspace: Path) -> int:
         )
         north.write_text(f"{before.rstrip()}\n\n{AUTO_START}\n{auto}{AUTO_END}{after}", encoding="utf-8")
     return len(entries)
+
+
+def recent_work_suffix(workspace: Path, *, limit: int = 5, max_chars: int = 1500) -> str:
+    """Last changes with their cause, newest first, for the user message."""
+    try:
+        body = _history_path(workspace).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    rows: list[str] = []
+    for entry in reversed(_split_entries(body)):
+        part = {
+            key: line.split(":**", 1)[1].strip()
+            for line in entry.splitlines()
+            for key in ("Task", "Summary", "Files touched")
+            if line.startswith(f"- **{key}:**")
+        }
+        summary = part.get("Summary", "")
+        # Cancelled turns and turns without a reply say nothing about the code.
+        if "Files touched" not in part or not summary or summary.startswith(
+            ("Turn cancelled", "Task finished —")
+        ):
+            continue
+        rows.append(
+            f"- {_clip(part.get('Task', ''), 90)} → {_clip(summary, 260)} [{part['Files touched']}]"
+        )
+        if len(rows) >= limit:
+            break
+    if not rows:
+        return ""
+    text = "\n".join(rows)[:max_chars]
+    return (
+        "\n\n---\n[mAgent recent work] Earlier changes in this project, newest first. "
+        f"Background only, not a request:\n{text}"
+    )
 
 
 def load_session_continuity(workspace: Path, *, max_chars: int = 3200) -> str:

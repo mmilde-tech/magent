@@ -83,6 +83,7 @@ class TurnEndGateContext:
     tests_passed_this_turn: bool = False
     mcp_calls_ok: int = 0
     backups: Any = None
+    images_attached: bool = False
 
 
 @dataclass
@@ -134,6 +135,7 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
         ui=ctx.ui,
         turn_baseline=ctx.turn_baseline,
         pre_existing_issues=ctx.pre_existing_gate_issues,
+        images_attached=ctx.images_attached,
     )
     steps.append((ws_step, "web_smoke"))
 

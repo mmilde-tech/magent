@@ -103,7 +103,6 @@ Then **close every PowerShell window** and open a new one. Windows only gives ne
 
    ```
    [mAgent] Starting llama-server with Qwen3-Coder-30B-A3B-Instruct-Q4_K_S.gguf …
-   [mAgent] Starting vision llama-server with Qwen2.5-VL-… on port 8081 …   ← only if MAGENT_VISION_LLAMA_MODEL is set
    [mAgent] Loading model(s) …
    [mAgent] Coder model ready.
    [mAgent] Vision model ready.
@@ -193,7 +192,7 @@ If llama-server is slow, OOMs, or the GPU sits at 100% with tiny free VRAM, step
 
 Qwen Coder cannot see pixels. mAgent uses a **vision bridge**: a VLM describes the image once; the coder gets **text** (layout, labels, bugs). You keep the **30B coder** for tools; a **small VLM** (e.g. Qwen2.5-VL-3B) handles screenshots.
 
-When you set **`MAGENT_VISION_LLAMA_MODEL`**, mAgent starts a **second** `llama-server` on port **8081** (coder stays on **8080**). Both load when you type `magent` from your **project folder**.
+When you set **`MAGENT_VISION_LLAMA_MODEL`**, mAgent can start a **second** `llama-server` on port **8081** (coder stays on **8080**). It loads only when a message has an image attached, and unloads as soon as the image is described, so the coder keeps the memory the rest of the time.
 
 ### Download the VLM (llama.cpp, not LM Studio required)
 
@@ -224,10 +223,10 @@ Open a **new** terminal, then run `magent`. You should see:
 
 ```
 [mAgent] Starting llama-server with Qwen3-Coder-…
-[mAgent] Starting vision llama-server with Qwen2.5-VL-… on port 8081 …
 [mAgent] Coder model ready.
-[mAgent] Vision model ready.
 ```
+
+The vision model shows up in the activity log only for a message with an image: "Loading vision model …", then "Vision model unloaded".
 
 Ways to send an image (Qwen Coder is text-only; VLM describes, coder acts on the summary):
 
@@ -279,7 +278,7 @@ mAgent then uses LM Studio on `http://127.0.0.1:1234` again, like before.
 | `MAGENT_MAX_AGENT_ITERATIONS` | `40` (`50` if power) | Tool steps allowed per turn |
 | `MAGENT_PROMPT_BUDGET_TOKENS` | auto | Optional fixed chat token cap (overrides auto) |
 | `MAGENT_LM_STUDIO_HOST` | `http://127.0.0.1:8080` in this mode | Address mAgent talks to |
-| `MAGENT_VISION_LLAMA_MODEL` | — | VLM `.gguf` — mAgent starts 2nd llama-server on 8081 |
+| `MAGENT_VISION_LLAMA_MODEL` | — | VLM `.gguf` — loaded on 8081 only while an attached image is read |
 | `MAGENT_VISION_MMPROJ` | auto `mmproj-model-f16.gguf` in model folder | Vision encoder for Qwen2.5-VL |
 | `MAGENT_VISION_LLAMA_ARGS` | `--jinja -c 4096 -ngl 20` | Extra args for the VLM server |
 | `MAGENT_VISION_LLAMA_HOST` | `http://127.0.0.1:8081` | Listen address for auto-started VLM |

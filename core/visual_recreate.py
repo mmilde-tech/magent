@@ -225,13 +225,18 @@ def compare_built_page(
         max_edge=config.VISION_DESCRIBE_MAX_EDGE,
     )
     content = build_user_content(COMPARE_INSTRUCTION, paths)
-    message, err, _progress = complete_chat(
-        create_vision_client(),
-        model=model_id,
-        messages=[{"role": "user", "content": content}],
-        tools=None,
-        stream=False,
-    )
+    from core.llama_server import vision_server
+
+    with vision_server() as start_err:
+        if start_err:
+            return CompareResult(skipped=True, reason=start_err[:200])
+        message, err, _progress = complete_chat(
+            create_vision_client(),
+            model=model_id,
+            messages=[{"role": "user", "content": content}],
+            tools=None,
+            stream=False,
+        )
     if err or message is None:
         return CompareResult(skipped=True, reason=(err or "vision compare failed")[:200])
     body = strip_think_blocks(message.content or "")

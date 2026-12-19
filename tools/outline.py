@@ -12,6 +12,7 @@ from collections.abc import Collection
 from pathlib import Path
 
 from security.workspace_guard import resolve_for_read
+from tools.file_outline import file_symbols
 
 _HTML_ID = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.I)
 _HTML_CLASS = re.compile(r"""\bclass\s*=\s*["']([^"']+)["']""", re.I)
@@ -40,38 +41,26 @@ def tool_outline_file(
         return {"success": False, "error": str(e)}
     suffix = target.suffix.lower()
     outline: list[str] = []
-    if suffix in (".html", ".htm"):
+    symbols = [s.label() for s in file_symbols(text, suffix)]
+    if symbols and suffix not in (".html", ".htm"):
+        outline = symbols[:120]
+    elif suffix in (".html", ".htm"):
         for m in _HTML_TAG.finditer(text):
             outline.append(f"<{m.group(1).lower()}> …")
         ids = sorted({g for g in _HTML_ID.findall(text)})[:40]
         classes = sorted({c.split()[0] for c in _HTML_CLASS.findall(text) if c.strip()})[:40]
         if ids:
             outline.append("ids: " + ", ".join(ids))
+        functions = [s for s in symbols if " #" not in s]
+        if functions:
+            outline.append("script (lines, name): " + ", ".join(functions[:60]))
         if classes:
             outline.append("classes (sample): " + ", ".join(classes))
-    elif suffix == ".css":
-        seen: set[str] = set()
-        for line in text.splitlines():
-            m = _CSS_RULE.match(line)
-            if m:
-                sel = m.group(1).strip()
-                if sel not in seen:
-                    seen.add(sel)
-                    outline.append(sel)
-                if len(outline) >= 60:
-                    break
-    elif suffix in (".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs"):
-        for m in _JS_DECL.finditer(text):
-            name = next((g for g in m.groups() if g), None)
-            if name:
-                outline.append(f"decl: {name}")
-            if len(outline) >= 60:
-                break
     else:
-        outline.append("No outline rules for this extension — use read_file.")
+        outline.append("No functions, classes, or rules found — use read_file.")
     return {
         "success": True,
         "path": path,
-        "outline": outline[:80],
+        "outline": outline[:120],
         "line_count": text.count("\n") + (1 if text else 0),
     }

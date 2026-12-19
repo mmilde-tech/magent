@@ -443,6 +443,10 @@ MAX_UI_FEATURE_ITERATIONS = int(
 MAX_WEB_REPAIR_ITERATIONS = int(os.environ.get("MAGENT_MAX_WEB_REPAIR_ITERATIONS", "28"))
 # Surgical visual edits (colors/contrast/backgrounds on named UI) — avoid 40-step smoke spirals.
 MAX_CONTRAST_EDIT_ITERATIONS = int(os.environ.get("MAGENT_MAX_CONTRAST_EDIT_ITERATIONS", "14"))
+# First whole-file read of a longer file returns its outline instead of the text (0 = off).
+READ_OUTLINE_OVER_LINES = int(os.environ.get("MAGENT_READ_OUTLINE_OVER_LINES", "250"))
+# One request may run this many passes, each with a fresh context, while saved issues are open.
+FIX_PASSES = int(os.environ.get("MAGENT_FIX_PASSES", "4"))
 # Warn/stop when read_file hits the same path this many times in one turn.
 READ_SAME_PATH_WARN = int(os.environ.get("MAGENT_READ_SAME_PATH_WARN", "3"))
 # On read-before-edit block, attach first lines of the file to the tool error (helps local models).

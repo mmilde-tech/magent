@@ -845,7 +845,7 @@ class MAgentApp(App[None]):
                 pass
             self.write_log(
                 f"\n[{SUCCESS}]Screenshot attached[/] [{FG_DIM}]{name} — sent with your next Enter "
-                f"(sidebar: Attachments). Uses vision llama on :8081 when MAGENT_VISION_LLAMA_MODEL is set.[/]\n"
+                f"(sidebar: Attachments). The vision model (MAGENT_VISION_LLAMA_MODEL) loads for the image and unloads after.[/]\n"
             )
             self.notify(f"Attached {name} — press Enter with your prompt.", title="Screenshot", timeout=5)
             return

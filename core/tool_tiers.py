@@ -80,6 +80,11 @@ def tool_tier_active() -> bool:
     return config.HARNESS_SIMPLE_MODES
 
 
+def skill_tools_offered() -> bool:
+    """Whether ACT turns get list_skills / load_skill; prompts must not name missing tools."""
+    return config.TOOL_SKILLS_ENABLED or not tool_tier_active()
+
+
 def _include_static_web_tools(workspace: Path | None) -> bool:
     if workspace is None:
         return False

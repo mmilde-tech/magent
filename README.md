@@ -79,7 +79,7 @@ Or: `magent -w "C:\path\to\your\project"`.
 
 - **Textual UI** — sidebar, status bar + chat log (`Ctrl+Shift+A` copy all, drag-select + `Ctrl+C`); log **does not yank scroll** when you read older lines — scroll to bottom or **End** to follow live output; `Ctrl+Shift+Q` quit
 - **PLAN / ASK / ACT** — `/plan` outline without tools; `/ask` read-only exploration; `/act` edit and run full tools
-- **Dual llama auto-start** — coder **:8080** + optional VLM **:8081** when env is set; one `magent` launch from your project folder
+- **Dual llama auto-start** — coder **:8080**; the optional VLM **:8081** loads only for an attached image and unloads after; one `magent` launch from your project folder
 - **Screenshots / vision bridge** — `Ctrl+Shift+V`, **F2**, `/attach`, or **paste a quoted image path** in the task (`"C:\...\shot.png" describe the image`). VLM on :8081 summarizes once; Qwen Coder gets text. **Describe / read image** = answer only (no `project_tree` or shell). **Fix / build from screenshot** = vision summary + edit tools
 - **Model control** — `/model`, `/model sync` (llama alias or LM Studio load)
 - **Package install prompts** — explicit Allow/Deny before `pip` / `npm` / etc.
@@ -93,7 +93,7 @@ Or: `magent -w "C:\path\to\your\project"`.
 - **`/settings`** — list/toggle trust gates and smoke options (saved in `.local-agent/ui_settings.json`; no sidebar clutter)
 - **Syntax gate (Phase A)** + **validators (Phase B)** — universal lint, py/js/css/html, React TS via `tsc`/esbuild; `/status` shows toolchain. See [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) for Phases C–E.
 - **Edit diffs** — after `write_file` / `edit_file` / `apply_patch`, colored unified diff in chat (`path +N -M`); `/diff path` anytime
-- **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; **`repo_map`** ranked workspace symbols (auto on fix turns; `MAGENT_REPO_MAP_*`); project rules from `.local-agent/rules.md` or `AGENTS.md`
+- **`apply_patch`** — unified-diff hunks with **fuzzy locate** (wrong `@@` lines, blank context, tab/space); gate nudges to `read_file` + `edit_file` when context fails; **`outline_file`** for quick HTML/CSS/JS structure; **`repo_map`** ranked workspace symbols (auto on every edit turn; `MAGENT_REPO_MAP_*`); project rules from `.local-agent/rules.md` or `AGENTS.md`
 - **Browser smoke** — Playwright in the mAgent venv (`run_web_smoke`, `/smoke`); contrast on gradients uses conservative rules (no false “white on white” on gradient headers); unmeasurable backgrounds show **NOTE — not measured**, not FAIL — [docs/PLAYWRIGHT_VERIFY.md](docs/PLAYWRIGHT_VERIFY.md)
 - **Runtime verify** — `verify_runtime` / auto-generated `.local-agent/runtime-verify.yaml` on web-repair turns (preview + sliders); gate blocks “done” when behavior fails — [docs/RUNTIME_VERIFY.md](docs/RUNTIME_VERIFY.md)
 - **`/verbose`** — toggles fuller model streaming text in the activity log (**on by default**; saved in `/settings` → `stream_verbose`; `MAGENT_STREAM_VERBOSE=0` for compact)

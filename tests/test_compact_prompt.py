@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import config
 from config import PermissionMode
@@ -18,9 +19,13 @@ class CompactPromptTests(unittest.TestCase):
                 (ws / "index.html").write_text("<html></html>", encoding="utf-8")
                 config.SYSTEM_PROMPT_WEB_INLINE = False
                 prompt = build_system_prompt(ws, PermissionMode.EDIT)
-                self.assertIn("load_skill verify-work", prompt)
-                self.assertIn("web-design-baseline", prompt)
                 self.assertIn("run_tests", prompt)
+                self.assertIn("symbol=name", prompt)
+                # Prompts may name the skill tools only when the turn offers them.
+                with patch.object(config, "TOOL_SKILLS_ENABLED", False):
+                    self.assertNotIn("load_skill", build_system_prompt(ws, PermissionMode.EDIT))
+                with patch.object(config, "TOOL_SKILLS_ENABLED", True):
+                    self.assertIn("load_skill", build_system_prompt(ws, PermissionMode.EDIT))
         finally:
             config.SYSTEM_PROMPT_WEB_INLINE = prev_w
 

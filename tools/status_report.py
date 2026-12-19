@@ -82,7 +82,7 @@ def vision_line(model_id: str) -> str:
         host = config.VISION_LM_HOST or "(not set)"
         return (
             f"Vision bridge: {config.VISION_MODEL_ID or '?'} @ {host} "
-            + ("(auto llama :8081)" if config.VISION_LLAMA_ENABLED else "(external)")
+            + ("(loads only for attached images)" if config.VISION_LLAMA_ENABLED else "(external)")
         )
     if model_supports_vision(model_id):
         return f"Vision (smoke QA): supported for model {model_id}"

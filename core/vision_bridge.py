@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from openai import OpenAI
 
@@ -54,6 +55,8 @@ def create_vision_client() -> OpenAI:
 def apply_vision_bridge_for_text_model(
     user_text: str,
     image_paths: list[Path],
+    *,
+    on_status: Callable[[str], None] | None = None,
 ) -> tuple[str, list[Path], str | None, str | None]:
     """
     When the coding model is text-only, describe attachments via VLM and clear image_paths.
@@ -73,7 +76,14 @@ def apply_vision_bridge_for_text_model(
     from core.intent_signals import user_visual_recreate_intent
 
     recreate = user_visual_recreate_intent(user_text)
-    augmented, v_err = describe_user_images(image_paths, user_text)
+    from core.llama_server import vision_server
+
+    # The vision model is in memory only while it looks at these images.
+    with vision_server(on_status) as start_err:
+        if start_err:
+            augmented, v_err = user_text, start_err
+        else:
+            augmented, v_err = describe_user_images(image_paths, user_text)
     if v_err:
         names = ", ".join(p.name for p in image_paths)
         return (

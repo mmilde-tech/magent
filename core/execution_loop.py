@@ -58,7 +58,6 @@ from core.turn_completion import (
     DeliveryGateReport,
     TurnTrustReport,
     assistant_disk_path_crosscheck,
-    assistant_text_after_disk_edits,
 )
 from core.turn_mode import TurnModeReport
 from core.turn_setup import setup_turn
@@ -124,7 +123,7 @@ from security.permissions import can_run_shell
 from tools.verification import EDIT_TOUCH_TOOLS
 
 
-from core.text_sanitize import is_reasoning_only_reply, strip_think_blocks  # noqa: E402
+from core.text_sanitize import strip_think_blocks  # noqa: E402
 from core.verify_loop_guard import (
     REDUNDANT_RUNTIME_VERIFY_RESULT,
     REDUNDANT_SMOKE_RESULT,
@@ -218,15 +217,6 @@ def identical_tool_call_should_stop(seen_count: int, tool_name: str = "") -> boo
     return seen_count > MAX_IDENTICAL_TOOL_CALLS
 
 
-def _last_assistant_raw(messages: list[dict[str, Any]]) -> str:
-    for m in reversed(messages):
-        if m.get("role") == "assistant":
-            c = m.get("content")
-            if isinstance(c, str):
-                return c
-    return ""
-
-
 def _sanitize_messages_for_persist(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Drop reasoning blocks from stored assistant text (smaller sessions, less re-sent noise)."""
     from core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
@@ -288,6 +278,19 @@ class AgentRunResult:
 
 
 @dataclass
+class _PassOutcome:
+    """What one pass over the task left behind (see AgentSession.run_turn)."""
+
+    plan: Any = None
+    edits: int = 0
+    step_limit: bool = False
+    edit_turn: bool = False
+    touched: set[str] = field(default_factory=set)
+    issues_closed: int = 0
+    resumed: bool = False
+
+
+@dataclass
 class AgentSession:
     workspace: Path
     model_id: str
@@ -322,6 +325,7 @@ class AgentSession:
     _last_prompt_token_est: int = 0
     _turn_tool_schemas: list[dict] | None = None
     active_turns: int = field(default=0, repr=False)
+    _pass: _PassOutcome = field(default_factory=_PassOutcome, repr=False)
 
     @property
     def turn_running(self) -> bool:
@@ -510,7 +514,9 @@ class AgentSession:
     ) -> AgentRunResult:
         from core.edit_evals_autocheck import post_turn_auto_plumbing
         from core.fix_plan import resolve_open_issues_on_turn_success
+        from core.issue_ledger import parse_fixed_ids
 
+        open_before = len(fix_plan_state.open_issues()) if fix_plan_state else 0
         resolve_open_issues_on_turn_success(
             fix_plan_state,
             syntax_gate=turn_trust.syntax,
@@ -519,7 +525,10 @@ class AgentSession:
             project_tests=turn_trust.project_tests,
             verify_hooks=turn_trust.verify,
             run_check_passed=run_check_passed,
+            fixed_ids=parse_fixed_ids(assistant_text),
         )
+        if fix_plan_state:
+            self._pass.issues_closed += open_before - len(fix_plan_state.open_issues())
         auto_failed, auto_note = post_turn_auto_plumbing(
             self.workspace, touched_paths, ui, self.permission
         )
@@ -708,6 +717,180 @@ class AgentSession:
         *,
         image_paths: list[Path] | None = None,
     ) -> AgentRunResult:
+        """Run the request; while saved issues stay open, go on in passes with a fresh context.
+
+        A pass that fills the context re-reads the project. Starting the next issue from the
+        saved ledger costs a few thousand tokens instead.
+        """
+        from core.issue_ledger import load_ledger
+
+        undo_marks = len(self._turn_undo_marks)
+        touched: set[str] = set()
+        iterations = 0
+        self.active_turns += 1
+        try:
+            # Passes hand over through the saved ledger, which a private session never writes.
+            passes = 1 if self._is_private() else max(1, config.FIX_PASSES)
+            for number in range(1, passes + 1):
+                self._pass = _PassOutcome()
+                result = self._run_pass(
+                    user_text,
+                    ui,
+                    image_paths=image_paths if number == 1 else None,
+                    next_pass=number > 1,
+                )
+                done = self._pass
+                iterations += result.iterations
+                touched |= done.touched
+                self._save_task_state(user_text, result, resumed=number > 1)
+                ledger = load_ledger(self.workspace) if done.edit_turn else None
+                if (
+                    number >= passes
+                    or self.cancel_event.is_set()
+                    or ledger is None
+                    or not (done.step_limit or (result.finished and ledger.open_issues()))
+                    or not (done.edits or done.issues_closed)
+                ):
+                    break
+                left = len(ledger.open_issues())
+                ui.activity_note(
+                    f"Pass {number} done — going on with a fresh context"
+                    + (f" ({left} open issue(s))." if left else ".")
+                )
+        finally:
+            self.active_turns = max(0, self.active_turns - 1)
+            # One request is one /undo step, however many passes it took.
+            del self._turn_undo_marks[undo_marks + 1 :]
+        if iterations != result.iterations:
+            self.last_turn_touched = touched
+            result.iterations = iterations
+        return result
+
+    def _is_private(self) -> bool:
+        """Desktop incognito sessions leave nothing in the project."""
+        return self.session_record is not None and self.session_record.id.startswith("priv-")
+
+    def _save_task_state(
+        self, user_text: str, result: AgentRunResult, *, resumed: bool, final: bool = True
+    ) -> None:
+        """Save what is done and what is left, so the next pass or session need not start over."""
+        from core.issue_ledger import (
+            TaskLedger,
+            close_issues,
+            load_ledger,
+            parse_fixed_ids,
+            resumable,
+            save_ledger,
+        )
+
+        done = self._pass
+        if not done.edit_turn or self._is_private():
+            return
+        if final:
+            done.issues_closed += close_issues(
+                done.plan,
+                finished=result.finished,
+                edited=done.edits > 0,
+                touched=done.touched,
+                fixed_ids=parse_fixed_ids(result.assistant_text),
+            )
+        previous = load_ledger(self.workspace)
+        goes_on = previous is not None and (
+            resumed or done.resumed or resumable(self.workspace, user_text) is not None
+        )
+        if not goes_on and done.plan is None and result.finished:
+            return  # a small task that ended normally leaves nothing to resume
+        issues = list(done.plan.issues) if done.plan is not None else []
+        ledger = TaskLedger(task=user_text, issues=issues)
+        if goes_on:
+            ids = {i.id for i in issues}
+            ledger.task = previous.task
+            ledger.files = previous.files
+            # A new report replaces open issues; finished ones stay on record.
+            ledger.issues = [
+                i for i in previous.issues if i.id not in ids and (i.status != "open" or not issues)
+            ] + issues
+        project_files = {p for p in done.touched if not p.startswith(".local-agent/")}
+        ledger.files = sorted(set(ledger.files) | project_files)
+        ledger.handoff = result.assistant_text.strip() or (previous.handoff if goes_on else "")
+        ledger.finished = result.finished
+        save_ledger(self.workspace, ledger)
+
+    def _handoff_note(self, ui: AgentUI, *, step: int, tools: list[dict[str, Any]] | None) -> str:
+        """At the step limit: one short reply that says what is fixed and what comes next."""
+        if self.cancel_event.is_set():
+            return ""
+        push_guidance(
+            self.messages,
+            "The step limit is reached. Do not call tools. In at most 150 words write: what is "
+            "fixed, what you found (file, function, cause), and the exact next step. Last line: "
+            "`Fixed: <issue ids>` or `Fixed: none`.",
+        )
+        ui.activity_note("Step limit — writing a hand-off note…")
+        ui.llm_wait_start(
+            step,
+            self.model_id,
+            context_tokens_est=chars_to_token_estimate(estimate_message_chars(self.messages)),
+        )
+        try:
+            # Same tool list as before: another one would make the server read everything again.
+            message, err, progress = complete_chat(
+                self.client,
+                model=self.model_id,
+                messages=self.messages,
+                tools=tools,
+                stream=False,
+                should_cancel=self.cancel_event.is_set,
+                thinking=False,
+            )
+        finally:
+            ui.llm_wait_end()
+        if err or message is None:
+            return ""
+        self._note_llm_usage(ui, progress)
+        note = strip_think_blocks(message.content or "").strip()
+        if note:
+            self.messages.append({"role": "assistant", "content": note})
+            ui.assistant_message(note)
+        return note
+
+    def _stopped_at_step_limit(
+        self,
+        ui: AgentUI,
+        *,
+        user_text: str,
+        tools: list[dict[str, Any]] | None,
+        iteration: int,
+        touched_paths: set[str],
+        final_text: str,
+    ) -> AgentRunResult:
+        self._pass.step_limit = True
+        note = self._handoff_note(ui, step=iteration, tools=tools) or final_text
+        self.persist(last_user_preview=user_text)
+        files = ", ".join(sorted(touched_paths)[:6])
+        return AgentRunResult(
+            False,
+            assistant_text=note,
+            iterations=iteration,
+            error=(
+                f"Not finished: stopped at the {iteration}-step limit. "
+                + (f"Changed so far: {files}. " if files else "No file was changed. ")
+                + (
+                    'Send "continue" to go on.'
+                    if self._is_private()
+                    else 'Progress is saved — send "continue" to go on from there.'
+                )
+            ),
+        )
+
+    def _run_pass(
+        self,
+        user_text: str,
+        ui: AgentUI,
+        *,
+        image_paths: list[Path] | None = None,
+        next_pass: bool = False,
+    ) -> AgentRunResult:
         image_paths = list(image_paths or [])
         self.cancel_event.clear()
         config.STREAM_VERBOSE = self.stream_verbose
@@ -731,6 +914,7 @@ class AgentSession:
             ui=ui,
             trim_messages_cb=self.trim_messages,
             read_grants=self.read_grants,
+            next_pass=next_pass,
         )
         if turn.model_error:
             return AgentRunResult(False, error=turn.model_error)
@@ -779,13 +963,25 @@ class AgentSession:
         ctx = turn.tool_context
         ctx.should_cancel = self.cancel_event.is_set
         edit_turn_temp = turn.edit_turn_temperature
-        fix_plan_state = None
+        fix_plan_state = turn.resumed_plan
+        self._pass.plan = fix_plan_state
+        self._pass.resumed = turn.resumed
+        self._pass.edit_turn = not (
+            read_only_turn or tool_free_turn or vision_qa_turn or self.ask_mode
+        )
         pinned_read_ids: set[str] = set()
         pins_by_path: dict[str, str] = {}
         edit_failures_by_path: dict[str, int] = {}
         from core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
 
+        from core.turn_history import collapse_finished_turns
+
         strip_harness_suffixes_from_prior_user_messages(self.messages)
+        self.messages, collapsed = collapse_finished_turns(self.messages, force=next_pass)
+        if collapsed:
+            # The old file text is gone from the conversation, so it no longer counts as read.
+            self.paths_read_session.clear()
+            self.path_read_digests_session.clear()
         self.messages.append({"role": "user", "content": user_content})
         self._turn_messages_backup = copy.deepcopy(self.messages)
         if image_paths:
@@ -855,6 +1051,10 @@ class AgentSession:
         repeat_nudge_sent = False
         invalid_tool_json_streak = 0
         abort_invalid_tool_json = False
+        from core.turn_economy import ReadLedger, ShellRepeatGuard
+
+        read_ledger = ReadLedger(self.workspace)
+        shell_repeats = ShellRepeatGuard()
         read_path_counts: dict[str, int] = {}
         read_repeat_nudge: set[str] = set()
         no_progress_by_path: dict[str, int] = {}
@@ -969,6 +1169,7 @@ class AgentSession:
                             ui=ui,
                             turn_baseline=turn_baseline,
                             pre_existing_issues=pre_existing_gate_issues,
+                            images_attached=bool(reference_images),
                         )
                         if ws_cap.action == "retry":
                             bonus = config.WEB_SMOKE_STEP_BONUS_ITERATIONS
@@ -994,12 +1195,6 @@ class AgentSession:
                                     "Try /clear, then a short prompt naming the smoke selectors."
                                 ),
                             )
-                        last_raw_cap = _last_assistant_raw(self.messages)
-                        detail = (
-                            "reasoning-only (hidden tags)"
-                            if is_reasoning_only_reply(last_raw_cap)
-                            else "empty"
-                        )
                         gate_cap = evaluate_syntax_gate(
                             self.workspace,
                             touched_paths,
@@ -1046,21 +1241,13 @@ class AgentSession:
                             )
                         turn_trust.syntax = "passed"
                         ui.syntax_gate_summary(gate_cap)
-                        wrap = assistant_text_after_disk_edits(
-                            final_text,
-                            turn_trust,
-                            last_reply_detail=detail,
-                        )
-                        return self.finish_successful_turn(
+                        return self._stopped_at_step_limit(
                             ui,
                             user_text=user_text,
-                            assistant_text=wrap,
-                            touched_paths=touched_paths,
-                            turn_trust=turn_trust,
+                            tools=tools,
                             iteration=iteration,
-                            fix_plan_state=fix_plan_state,
-                            run_check_passed=ctx.run_check_passed_this_turn,
-                            fuzzy_edits=non_exact_edits,
+                            touched_paths=touched_paths,
+                            final_text=final_text,
                         )
                     break
                 iteration += 1
@@ -1949,6 +2136,26 @@ class AgentSession:
                                         result = cap_tool_result(
                                             name, execute_tool(name, args, ctx)
                                         )
+                                elif name == "read_file" and (
+                                    known := read_ledger.answer_without_reading(
+                                        arg_dict, self.messages
+                                    )
+                                ):
+                                    result = known
+                                    ui.activity_note(
+                                        f"{tool_path}: outline first (long file)."
+                                        if known.get("outline_only")
+                                        else f"{tool_path}: already in context, not read again."
+                                    )
+                                elif name == "run_terminal" and (
+                                    shell_stop := shell_repeats.check(
+                                        str(arg_dict.get("command") or "")
+                                    )
+                                ):
+                                    result = {"success": False, "error": shell_stop}
+                                    ui.activity_note(
+                                        "Stopped repeating almost the same shell command."
+                                    )
                                 elif name == "verify_runtime" and runtime_passed_since_edit:
                                     result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
                                     ui.activity_note(
@@ -1980,6 +2187,8 @@ class AgentSession:
                                             ),
                                         )
                                     ctx.write_cut_off = False
+                                    if name == "run_terminal" and shell_repeats.hint:
+                                        batch_guidance.attach_hint(result, shell_repeats.hint)
                             if name == "update_plan":
                                 act = str(arg_dict.get("action", "read") or "read").lower()
                                 if result.get("success") and act in ("set", "append", "clear"):
@@ -2032,6 +2241,14 @@ class AgentSession:
                                 ] = ctx.turn_tool_step
                             if name == "report_issues" and result.get("success"):
                                 fix_plan_state = ctx.fix_plan
+                                self._pass.plan = fix_plan_state
+                                # Saved now: a cancelled turn must not lose the diagnosis.
+                                self._save_task_state(
+                                    user_text,
+                                    AgentRunResult(False),
+                                    resumed=next_pass,
+                                    final=False,
+                                )
                                 if fix_plan_state:
                                     hint = fix_plan_state.focus_nudge()
                                     if hint:
@@ -2063,7 +2280,14 @@ class AgentSession:
                             if name == "inline_scripts" and result.get("success"):
                                 # It read the page itself; do not ask the model to read it again.
                                 record_path_read(paths_read_this_turn, tool_path)
-                            if name in ("read_file", "read_block") and result.get("success"):
+                            if result.get("already_read"):
+                                record_path_read(paths_read_this_turn, tool_path)
+                            elif (
+                                name in ("read_file", "read_block")
+                                and result.get("success")
+                                and not result.get("outline_only")
+                            ):
+                                read_ledger.record(tool_path, tc.id, result)
                                 record_path_read(paths_read_this_turn, tool_path)
                                 from core.context_pins import register_pin, tool_result_path
 
@@ -2178,6 +2402,7 @@ class AgentSession:
                             if isinstance(rel_path, str) and rel_path.strip():
                                 if result.get("success"):
                                     touched_paths.add(rel_path.strip())
+                                    shell_repeats.file_changed()
                                     rel_norm = rel_path.strip()
                                     if result.get("no_progress"):
                                         no_progress_by_path[rel_norm] = (
@@ -2605,6 +2830,7 @@ class AgentSession:
                         tests_passed_this_turn=ctx.tests_passed_this_turn,
                         mcp_calls_ok=ctx.mcp_calls_ok,
                         backups=self.backups,
+                        images_attached=bool(reference_images),
                     )
                 )
                 if gates_out.fail_error:
@@ -2807,11 +3033,13 @@ class AgentSession:
                         "Try /clear, a shorter question, or /ask."
                     ),
                 )
-            return AgentRunResult(
-                False,
-                assistant_text=final_text,
-                iterations=max_iters,
-                error=f"Stopped after {max_iters} tool steps (safety limit).",
+            return self._stopped_at_step_limit(
+                ui,
+                user_text=user_text,
+                tools=tools,
+                iteration=iteration,
+                touched_paths=touched_paths,
+                final_text=final_text,
             )
         finally:
             self.active_turns = max(0, self.active_turns - 1)
@@ -2827,6 +3055,9 @@ class AgentSession:
                 )
             ui.end_turn_activity()
             self.last_turn_touched = {p.replace("\\", "/") for p in touched_paths}
+            self._pass.plan = fix_plan_state
+            self._pass.edits = successful_edits
+            self._pass.touched = set(self.last_turn_touched)
             if len(self.backups.changes) > turn_change_start:
                 self._turn_undo_marks.append(turn_change_start)
             trust_fields = (
@@ -2876,7 +3107,7 @@ class AgentSession:
             if vision_bridge_configured():
                 ui.activity_note("Describing image(s) with vision model for the coder…")
             user_text, image_paths, v_status, v_err = apply_vision_bridge_for_text_model(
-                user_text, image_paths
+                user_text, image_paths, on_status=ui.activity_note
             )
             if v_err:
                 ui.error(f"Vision bridge: {v_err[:220]}")

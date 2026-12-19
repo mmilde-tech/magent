@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from tools.file_outline import file_symbols
 from tools.outline import _CSS_RULE, _HTML_ID, _HTML_TAG, _JS_DECL
 from tools.path_ignore import load_gitignore_rules, should_skip_file, should_skip_walk_dir
 
@@ -153,6 +154,9 @@ class _FileIndex:
     names: frozenset[str]  # words in symbol names
     path: frozenset[str]  # words in the path
     symbols: tuple[tuple[str, int], ...]
+    outline: tuple[tuple[str, int], ...]  # what the map shows: no nested helpers
+    idents: frozenset[str]
+    lines: int
 
 
 @lru_cache(maxsize=8000)
@@ -173,7 +177,37 @@ def _index(path: str, rel: str, mtime_ns: int, size: int) -> _FileIndex:
         names=frozenset(_terms(" ".join(s for s, _ in symbols if not s.startswith("<")))),
         path=frozenset(_terms(rel)),
         symbols=symbols,
+        outline=tuple((s.name, s.start) for s in file_symbols(text, Path(path).suffix)) or symbols,
+        idents=frozenset(_IDENT.findall(text)),
+        lines=text.count("\n") + 1,
     )
+
+
+_CODE_ONLY = (".py", *_SCRIPT_SUFFIXES, *_GENERIC_SUFFIXES)
+
+
+def _uses(indexes: dict[str, _FileIndex]) -> dict[str, list[str]]:
+    """For each code file: other files whose top-level names it mentions, most names first."""
+    owners: dict[str, set[str]] = {}
+    for rel, idx in indexes.items():
+        if rel.endswith(_CODE_ONLY):
+            for name, _line in idx.outline:
+                if len(name) > 3 and "." not in name:
+                    owners.setdefault(name, set()).add(rel)
+    unique = {name: next(iter(files)) for name, files in owners.items() if len(files) == 1}
+    out: dict[str, list[str]] = {}
+    for rel, idx in indexes.items():
+        if not rel.endswith((*_CODE_ONLY, ".html", ".htm")):
+            continue
+        by_file: dict[str, list[str]] = {}
+        for name in sorted(idx.idents & unique.keys()):
+            if unique[name] != rel:
+                by_file.setdefault(unique[name], []).append(name)
+        out[rel] = [
+            f"{other} ({', '.join(names[:4])}{', …' if len(names) > 4 else ''})"
+            for other, names in sorted(by_file.items(), key=lambda kv: -len(kv[1]))[:5]
+        ]
+    return out
 
 
 def _indexes(workspace: Path, files: list[Path]) -> dict[str, _FileIndex]:
@@ -252,21 +286,26 @@ def build_repo_map_text(
     scores = _score(indexes, asked)
     ranked = sorted(scores, key=lambda rel: (-scores[rel], rel))[: max(1, max_files)]
     # Far behind the best match is noise that costs context.
-    floor = scores[ranked[0]] * 0.25
+    floor = scores[ranked[0]] * (0.25 if len(indexes) > 25 else 0.0)
     ranked = [rel for rel in ranked if scores[rel] >= floor]
 
-    lines = ["# repo_map (best match first; name:line — read_file the lines you need)"]
+    # A small project fits whole, so the model need not open files to learn what is in them.
+    per_file = 40 if len(ranked) <= 12 and len(indexes) <= 25 else 14
+    uses = _uses(indexes) if len(indexes) <= 400 else {}
+    lines = ["# repo_map (best match first; name:line — read_file(path, symbol=name) for one part)"]
     if query:
         lines.append(f"# query: {query.strip()[:120]}")
     lines += [f"# workspace files scanned: {len(indexes)}", ""]
     for rel in ranked:
-        syms = indexes[rel].symbols
+        syms = indexes[rel].outline
         # Symbols that share a word with the task first, then file order.
-        show = sorted(syms, key=lambda s: -len(terms.intersection(_terms(s[0]))))[:14]
-        lines.append(f"## {rel}")
+        show = sorted(syms, key=lambda s: -len(terms.intersection(_terms(s[0]))))[:per_file]
+        lines.append(f"## {rel} ({indexes[rel].lines} lines)")
         if show:
             more = f", … +{len(syms) - len(show)} more" if len(syms) > len(show) else ""
             lines.append("  " + ", ".join(f"{n}:{ln}" for n, ln in show) + more)
+        if uses.get(rel):
+            lines.append("  uses " + "; ".join(uses[rel]))
         if sum(len(x) + 1 for x in lines) >= max_chars:
             lines.append("… (truncated — call repo_map with a narrower query)")
             break

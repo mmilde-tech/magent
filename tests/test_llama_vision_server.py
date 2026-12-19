@@ -49,27 +49,63 @@ class LlamaVisionServerTests(unittest.TestCase):
         llama_server._vision_proc = None
         self.tmp.cleanup()
 
-    def test_starts_both_servers(self) -> None:
-        proc = MagicMock()
-        proc.poll.return_value = None
+    def _servers(self):
+        """Popen stub: a started port is healthy until its process is stopped."""
+        self.up: set[str] = set()
 
-        def health_for(host: str | None = None) -> int | None:
-            _ = host
-            health_for.n = getattr(health_for, "n", 0) + 1
-            if health_for.n <= 6:
-                return None
-            if health_for.n <= 8:
-                return 503
-            return 200
+        def popen(cmd, **_kw):
+            port = cmd[cmd.index("--port") + 1]
+            self.up.add(port)
+            proc = MagicMock()
+            proc.poll.return_value = None
+            proc.terminate.side_effect = lambda: self.up.discard(port)
+            return proc
 
-        with patch.object(llama_server, "_health_status", side_effect=health_for), patch(
-            "subprocess.Popen", return_value=proc
-        ) as popen:
+        return patch("subprocess.Popen", side_effect=popen), patch.object(
+            llama_server,
+            "_health_status",
+            side_effect=lambda host: 200 if host.rsplit(":", 1)[1] in self.up else None,
+        )
+
+    def test_startup_loads_only_the_coder(self) -> None:
+        popen, health = self._servers()
+        with popen as started, health:
             self.assertIsNone(llama_server.ensure_all_running(lambda _m: None))
-        self.assertEqual(popen.call_count, 2)
-        vision_cmd = popen.call_args_list[1].args[0]
-        self.assertIn("--mmproj", vision_cmd)
-        self.assertEqual(vision_cmd[vision_cmd.index("--port") + 1], "8081")
+        self.assertEqual(started.call_count, 1)
+        self.assertEqual(self.up, {"8080"})
+
+    def test_vision_loads_for_the_job_and_unloads_after_it(self) -> None:
+        popen, health = self._servers()
+        with popen as started, health:
+            llama_server.ensure_all_running(lambda _m: None)
+            with self.assertRaises(ValueError), llama_server.vision_server() as err:
+                self.assertIsNone(err)
+                self.assertIn("8081", self.up)
+                self.assertIn("--mmproj", started.call_args.args[0])
+                with llama_server.vision_server():
+                    pass
+                self.assertIn("8081", self.up)  # still needed by the outer block
+                raise ValueError
+        self.assertEqual(self.up, {"8080"})
+        self.assertIsNone(llama_server._vision_proc)
+
+    def test_foreign_vision_server_is_left_running(self) -> None:
+        popen, health = self._servers()
+        with popen as started, health:
+            self.up.add("8081")
+            with llama_server.vision_server() as err:
+                self.assertIsNone(err)
+            self.assertEqual(started.call_count, 0)
+        self.assertIn("8081", self.up)
+
+    def test_vision_failure_keeps_the_coder(self) -> None:
+        self.mmproj.unlink()
+        popen, health = self._servers()
+        with popen, health:
+            llama_server.ensure_all_running(lambda _m: None)
+            with llama_server.vision_server() as err:
+                self.assertIn("mmproj not found", err)
+        self.assertEqual(self.up, {"8080"})
 
 
 if __name__ == "__main__":

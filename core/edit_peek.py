@@ -114,8 +114,8 @@ def format_outline_peek(workspace: Path, path: str) -> str:
     rows = ol.get("outline") or []
     if not rows:
         return f"Outline ({path}): (empty) — read_file with line_numbers near your edit target."
-    body = "\n".join(f"  • {r}" for r in rows[:35])
+    body = "\n".join(f"  • {r}" for r in rows[:60])
     return (
         f"Outline ({path}, {ol.get('line_count', '?')} lines):\n{body}\n"
-        "Pick a symbol/id above — read_block or read_file that span, then edit."
+        "Pick a name above — read_file(path, symbol=name), then edit."
     )

@@ -19,7 +19,7 @@ class FixIssue:
     fix: str
     root_cause: str = ""
     references_checked: list[str] = field(default_factory=list)
-    status: str = "open"  # open | done | cannot
+    status: str = "open"  # open | done | unverified | cannot
 
 
 @dataclass
@@ -28,7 +28,7 @@ class FixPlanState:
 
     def __str__(self) -> str:
         """Plain text for UIs (Desktop shows this in the chat)."""
-        marks = {"done": "✓", "cannot": "?"}
+        marks = {"done": "✓", "unverified": "~", "cannot": "?"}
         return "Fix plan: " + " · ".join(
             f"{marks.get(i.status, '○')} {i.file or 'project'} — {i.problem}" for i in self.issues
         )
@@ -50,6 +50,8 @@ class FixPlanState:
         for item in self.issues:
             if item.status == "done":
                 mark = "[green]✓[/]"
+            elif item.status == "unverified":
+                mark = "[yellow]~[/]"
             elif item.status == "cannot":
                 mark = "[yellow]?[/]"
             else:
@@ -148,6 +150,7 @@ def resolve_open_issues_on_turn_success(
     project_tests: str = "skipped",
     verify_hooks: str = "skipped",
     run_check_passed: bool = False,
+    fixed_ids: set[str] | None = None,
 ) -> None:
     """Mark fix-plan issues done only after verification passed — not syntax alone."""
     if state is None:
@@ -165,6 +168,11 @@ def resolve_open_issues_on_turn_success(
         return
     touched = {p.replace("\\", "/").lower() for p in touched_paths}
     for issue in list(state.open_issues()):
+        if fixed_ids is not None:
+            # The model listed what it fixed; the rest stays open even in a touched file.
+            if issue.id in fixed_ids:
+                issue.status = "done"
+            continue
         norm_file = issue.file.replace("\\", "/").lower() if issue.file else ""
         if not norm_file:
             continue

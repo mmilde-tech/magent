@@ -381,6 +381,7 @@ def run_web_smoke_gate(
     ui: AgentUI,
     turn_baseline: object | None = None,
     pre_existing_issues: list[dict] | None = None,
+    images_attached: bool = False,
 ) -> GateStepResult:
     if touched_paths and counters.file_url_retries < 1:
         from tools.inline_scripts import file_url_gate_nudge
@@ -445,6 +446,8 @@ def run_web_smoke_gate(
         web_smoke.passed
         and config.BUILTIN_WEB_SMOKE_VISION_REVIEW
         and web_smoke.artifacts
+        # The separate vision model loads only for turns where the user attached an image.
+        and (images_attached or not config.VISION_LLAMA_ENABLED)
         and (
             user_visual_qa_intent(user_text)
             or (

@@ -260,14 +260,16 @@ def _build_tool_schemas() -> list[dict]:
             "function": {
                 "name": "read_file",
                 "description": (
-                    "Read a text file from the workspace. For large files use start_line/end_line "
-                    "(1-based inclusive). Set line_numbers true for grep-friendly output; "
-                    "content uses real newlines (one line per row). Check complete_file_in_this_response."
+                    "Read a text file from the workspace. To see one function, class, or CSS rule pass "
+                    "symbol (e.g. resizeElement, Cart.total, .card). Otherwise use start_line/end_line "
+                    "(1-based inclusive). A long file read without either returns its outline first. "
+                    "Check complete_file_in_this_response."
                 ),
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "path": {"type": "string"},
+                        "symbol": {"type": "string"},
                         "start_line": {"type": "integer"},
                         "end_line": {"type": "integer"},
                         "line_numbers": {"type": "boolean", "default": True},
@@ -1340,6 +1342,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 start_line=args.get("start_line"),
                 end_line=args.get("end_line"),
                 line_numbers=bool(args.get("line_numbers", True)),
+                symbol=str(args.get("symbol") or ""),
                 read_grants=ctx.read_grants,
             )
         if name == "read_block":

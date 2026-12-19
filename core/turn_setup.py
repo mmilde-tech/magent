@@ -46,6 +46,8 @@ from core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge
 from core.tool_registry import ToolContext, openai_tool_schemas
 
 if TYPE_CHECKING:
+    from core.fix_plan import FixPlanState
+    from core.issue_ledger import TaskLedger
     from interface.terminal_ui import AgentUI
     from security.backups import BackupStore
 
@@ -67,6 +69,8 @@ class TurnSetupResult:
     model_error: str | None = None
     edit_turn_temperature: float | None = None
     reference_image_paths: list[Path] | None = None
+    resumed: bool = False
+    resumed_plan: FixPlanState | None = None
 
 
 def resolve_inline_images(
@@ -138,7 +142,7 @@ def apply_vision_bridge_if_needed(
             else:
                 ui.activity_note("Describing image(s) with vision model for the coder…")
         user_text, image_paths, v_status, v_err = apply_vision_bridge_for_text_model(
-            user_text, image_paths
+            user_text, image_paths, on_status=ui.activity_note
         )
         if v_err:
             ui.error(f"Vision bridge: {v_err[:220]}")
@@ -161,6 +165,7 @@ def build_user_message_content(
     workspace: Path,
     *,
     ask_mode: bool,
+    resume: TaskLedger | None = None,
 ) -> str | list[dict[str, Any]]:
     user_content: str | list[dict[str, Any]] = (
         build_user_content(user_text, image_paths) if image_paths else user_text
@@ -240,14 +245,31 @@ def build_user_message_content(
         from tools.inline_scripts import file_url_turn_suffix
 
         # A known cause with a one-call fix needs no issue list first.
-        fp_suf = file_url_turn_suffix(workspace, user_text) or fix_plan_turn_suffix(
-            user_text, ask_mode=ask_mode
-        )
+        if resume is not None:
+            from core.issue_ledger import resume_suffix
+
+            # A saved plan replaces the request to make a new one.
+            fp_suf = resume_suffix(resume)
+            if not resume.issues:
+                fp_suf += fix_plan_turn_suffix(resume.task, ask_mode=ask_mode)
+        else:
+            fp_suf = file_url_turn_suffix(workspace, user_text) or fix_plan_turn_suffix(
+                user_text, ask_mode=ask_mode
+            )
         if fp_suf and fp_suf not in user_content:
             user_content = user_content.rstrip() + fp_suf
-        rm_suf = repo_map_turn_suffix(workspace, user_text, ask_mode=ask_mode)
+        map_text = user_text
+        if resume is not None:
+            now = next(iter(resume.open_issues()), None)
+            map_text = f"{now.file} {now.symbol_or_lines} {now.problem}" if now else resume.task
+        no_map = state.read_only_turn or state.tool_free_turn or state.snapshot_copy_turn
+        rm_suf = "" if no_map else repo_map_turn_suffix(workspace, map_text, ask_mode=ask_mode)
         if rm_suf and rm_suf not in user_content:
             user_content = user_content.rstrip() + rm_suf
+        if resume is None and not state.tool_free_turn:
+            from memory.project_history import recent_work_suffix
+
+            user_content = user_content.rstrip() + recent_work_suffix(workspace)
     return user_content
 
 
@@ -264,6 +286,7 @@ def setup_turn(
     ui: AgentUI,
     trim_messages_cb: Any,
     read_grants: set[Path] | None = None,
+    next_pass: bool = False,
 ) -> TurnSetupResult:
     from core.agent_profile import apply_agent_profile
 
@@ -292,8 +315,24 @@ def setup_turn(
         file_scope_summary=edit_file_scope.summary if edit_file_scope.active else "",
         workspace=workspace,
     )
+    resume = resumed_plan = None
+    if not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn):
+        from core.fix_plan import FixPlanState
+        from core.issue_ledger import load_ledger, resumable
+
+        resume = load_ledger(workspace) if next_pass else resumable(workspace, user_text)
+        if resume is not None:
+            waiting = resume.open_issues()
+            ui.activity_note(f"Going on with the saved task — {len(waiting)} open issue(s).")
+            resumed_plan = FixPlanState(issues=waiting) if waiting else None
     user_content = build_user_message_content(
-        user_text, image_paths, modes, edit_file_scope, workspace, ask_mode=ask_mode
+        user_text,
+        image_paths,
+        modes,
+        edit_file_scope,
+        workspace,
+        ask_mode=ask_mode,
+        resume=resume,
     )
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
     if not modes.vision_qa_turn:
@@ -375,4 +414,6 @@ def setup_turn(
         model_error=model_error,
         edit_turn_temperature=edit_turn_temperature,
         reference_image_paths=reference_image_paths,
+        resumed=resume is not None,
+        resumed_plan=resumed_plan,
     )

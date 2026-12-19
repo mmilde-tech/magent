@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -142,13 +143,18 @@ def review_smoke_screenshots(
     content = build_user_content(_VISION_PROMPT, vision_paths)
     same_host = vision_id == model_id and not vision_bridge_configured()
     v_client = client if same_host else create_vision_client()
-    message, err, _progress = complete_chat(
-        v_client,
-        model=vision_id,
-        messages=[{"role": "user", "content": content}],
-        tools=None,
-        stream=False,
-    )
+    from core.llama_server import vision_server
+
+    with nullcontext() if same_host else vision_server() as start_err:
+        if start_err:
+            return {"passed": True, "skipped": True, "reason": start_err[:200], "model_id": model_id}
+        message, err, _progress = complete_chat(
+            v_client,
+            model=vision_id,
+            messages=[{"role": "user", "content": content}],
+            tools=None,
+            stream=False,
+        )
     if err or message is None:
         return {
             "passed": True,

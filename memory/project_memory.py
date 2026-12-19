@@ -98,6 +98,26 @@ def load_project_memory_summary(workspace: Path, max_chars: int = 2800) -> str:
     return body
 
 
+def load_stable_project_memory(workspace: Path, max_chars: int = 2800) -> str:
+    """The user's manual notes plus analyzed project files; nothing that changes every turn."""
+    root = project_memory_root(workspace)
+    parts: list[str] = []
+    try:
+        north = (root / NORTH_STAR_FILE).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        north = ""
+    notes = north.split("## Manual notes", 1)[1].strip() if "## Manual notes" in north else ""
+    if notes:
+        parts.append(f"## Notes from the user\n{notes}")
+    for name in FILES:
+        fp = root / name
+        text = fp.read_text(encoding="utf-8", errors="replace").strip() if fp.is_file() else ""
+        if text and "Not yet analyzed" not in text:
+            parts.append(f"## {name}\n{text}")
+    body = "\n\n".join(parts)
+    return body if len(body) <= max_chars else body[:max_chars] + "\n… (truncated)"
+
+
 def list_memory_files(workspace: Path) -> list[str]:
     root = project_memory_root(workspace)
     if not root.is_dir():

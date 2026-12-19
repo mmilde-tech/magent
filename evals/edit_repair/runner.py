@@ -261,6 +261,8 @@ def run_live_fixture(
     prev_mcp = (os.environ.get("MAGENT_MCP"), _config.MCP_ENABLED)
     os.environ["MAGENT_MCP"] = "0"
     _config.MCP_ENABLED = False
+    # Scores compare single passes.
+    prev_passes, _config.FIX_PASSES = _config.FIX_PASSES, 1
 
     import sys
 
@@ -385,6 +387,7 @@ def run_live_fixture(
         else:
             os.environ["MAGENT_MCP"] = prev_mcp[0]
         _config.MCP_ENABLED = prev_mcp[1]
+        _config.FIX_PASSES = prev_passes
     return results
 
 

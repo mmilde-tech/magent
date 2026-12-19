@@ -219,8 +219,8 @@ def _truncate_tool_content(text: str, limit: int) -> str:
                 "path": path,
                 "total_lines": parsed.get("total_lines"),
                 "note": (
-                    "Earlier read_file output was removed from context. "
-                    "read_file this path again before editing."
+                    "Earlier read_file output was removed from context. If you still need it, read "
+                    "only that part again (symbol or start_line/end_line)."
                 ),
             }
             return json.dumps(stub, ensure_ascii=False)
