@@ -42,6 +42,7 @@ _FENCE_PATCH = re.compile(r"```[\w]*\n[\s\S]*?^[-+]\s", re.MULTILINE)
 def paths_mentioned(text: str, *, workspace: Path | None = None) -> set[str]:
     if not text:
         return set()
+    text = intent_signals.without_urls(text)
     found: set[str] = set()
     for m in _PATH_RE.finditer(text):
         raw = m.group(1).replace("\\", "/").lstrip("./")
@@ -253,6 +254,7 @@ def html_paths_referenced_in_user_message(user_text: str) -> set[str]:
     """Every .html/.htm path the user typed (workspace-relative, deduped)."""
     if not user_text:
         return set()
+    user_text = intent_signals.without_urls(user_text)
     found: set[str] = set()
     found |= paths_mentioned(user_text)
     for m in _HTML_FILE_LOOSE.finditer(user_text):

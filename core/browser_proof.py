@@ -24,7 +24,15 @@ BROWSER_PROOF_TAG = "[mAgent browser proof]"
 NOT_PROVEN = "not proven"
 
 _PAGE_CODE_SUFFIXES = (".js", ".mjs", ".cjs", ".html", ".htm")
-_ASSERT_STEPS = ("assert_evaluate", "assert_computed_style", "assert_style_changed")
+_ASSERT_STEPS = (
+    "assert_evaluate",
+    "assert_computed_style",
+    "assert_style_changed",
+    "assert_canvas_drawn",
+    "assert_canvas_animates",
+)
+PAGE_CHECK_TAG = "[mAgent page check]"
+_MAX_EXTRA_RETRIES = 2
 _MAX_BASELINE_RUNS = 3
 
 _BUG_REPORT = re.compile(
@@ -83,6 +91,87 @@ def browser_proof_user_suffix() -> str:
     )
 
 
+# "Nothing is shown", not "the pencil draws the wrong line".
+_NOTHING_SHOWN = re.compile(
+    r"(?iu)\b(?:render\w*|animat\w*|blank|black|empty|webgl|shader\w*|"
+    r"nothing\s+(?:\w+\s+){0,2}(?:shown|displayed|visible|drawn|happens|appears)|"
+    r"(?:white|dark)\s+(?:screen|page|canvas)|"
+    r"schwarz\w*|leer\w*|animaci\w*|negr[ao]|noir\w*|анимаци\w*|черен|празн\w*)\b"
+)
+_MOTION = re.compile(r"(?iu)\b(?:animat\w*|mov(?:e|es|ing)|frozen|animaci\w*|анимаци\w*)\b")
+
+
+@dataclass
+class PageCheck:
+    """What mAgent itself saw in the browser before the first edit."""
+
+    page: str
+    report: str
+    steps: list[dict[str, Any]] = field(default_factory=list)
+
+    def user_suffix(self) -> str:
+        text = (
+            f"\n\n---\n{PAGE_CHECK_TAG} mAgent opened {self.page} in a browser just now. Measured:\n"
+            f"{self.report}\n"
+            "Start from these facts; reading the code or a syntax check does not disprove them."
+        )
+        if self.steps:
+            call = json.dumps({"page": self.page, "steps": self.steps})
+            text += (
+                f"\nAfter each fix call verify_runtime with {call}. It fails now. If it still fails, "
+                "its message names the next cause: there can be more than one."
+            )
+        return text
+
+
+def _page_of(user_text: str, workspace: Path) -> str:
+    low = user_text.lower()
+    for path in sorted(workspace.glob("*.html")):
+        if path.name.lower() != "index.html" and path.name.lower() in low:
+            return path.name
+    return "index.html"
+
+
+def check_page_before_fix(user_text: str, workspace: Path) -> PageCheck | None:
+    """Open the reported page; None when nothing is visibly wrong or no browser is there."""
+    from core.intent_signals import user_message_part
+    from tools.runtime_assertions import run_runtime_assertions
+
+    part = user_message_part(user_text or "")
+    page = _page_of(part, workspace)
+    steps: list[dict[str, Any]] = []
+    if _NOTHING_SHOWN.search(part):
+        steps = [{"assert_canvas_animates" if _MOTION.search(part) else "assert_canvas_drawn": True}]
+    try:
+        out = run_runtime_assertions(
+            workspace,
+            page,
+            [{"evaluate": "() => document.querySelectorAll('canvas').length"}, *steps],
+        )
+    except Exception:  # a browser problem must not stop the turn
+        return None
+    if not out.get("success") or out.get("passed"):
+        return None
+    has_canvas = any(v.get("value") not in ("0", 0) for v in out.get("values") or [])
+    if not has_canvas:
+        steps = []
+    lines = [
+        "- " + re.sub(r"^Step \d+: ", "", f)
+        for f in out.get("failures") or []
+        if has_canvas or "no canvas on the page" not in f
+    ]
+    lines = [f"- JavaScript error: {e}" for e in out.get("js_errors") or []] + [
+        line for line in lines if not line.startswith("- JavaScript error")
+    ]
+    lines += [
+        f"- Console {m}"
+        for m in dict.fromkeys(out.get("console") or [])
+        # ReadPixels warnings come from the check itself.
+        if m.startswith(("error", "warning")) and "ReadPixels" not in m
+    ][:5]
+    return PageCheck(page, "\n".join(lines), steps) if lines else None
+
+
 def _normalized(steps: Any) -> list[dict[str, Any]]:
     from tools.runtime_assertions import normalize_step
 
@@ -126,6 +215,9 @@ class BrowserProof:
 
     required: bool = False
     retries: int = 0
+    page_check: PageCheck | None = None
+    extra_retries: int = 0
+    _last_problem: str = ""
     passed: dict[str, tuple[str, list[dict[str, Any]]]] = field(default_factory=dict)
     _fails_before: dict[str, bool | None] = field(default_factory=dict)
 
@@ -145,6 +237,28 @@ class BrowserProof:
 
     def already_passed(self, args: dict[str, Any]) -> bool:
         return _key(args.get("page"), args.get("steps")) in self.passed
+
+    def page_problem(self, workspace: Path) -> str:
+        """Run the check that failed before the fix again; '' when it passes or cannot run."""
+        check = self.page_check
+        if check is None or not check.steps:
+            return ""
+        from tools.runtime_assertions import run_runtime_assertions
+
+        try:
+            out = run_runtime_assertions(workspace, check.page, check.steps)
+        except Exception:  # a browser problem must not stop the turn
+            return ""
+        self.record({"page": check.page, "steps": check.steps}, out)
+        if not out.get("success") or out.get("passed"):
+            return ""
+        problem = "\n".join(str(f) for f in out.get("failures") or [])
+        kind = re.sub(r"\d+", "", problem)
+        if self._last_problem and kind != self._last_problem:
+            # One cause is gone and the next one shows: that is progress, not a failed try.
+            self.extra_retries = min(self.extra_retries + 1, _MAX_EXTRA_RETRIES)
+        self._last_problem = kind
+        return problem
 
     def verdict(self, workspace: Path, before: dict[str, Path | None]) -> str:
         """'passed' | 'no_check' | 'passes_before' | 'unavailable'."""
@@ -194,6 +308,15 @@ def proof_nudge(verdict: str) -> str:
         "the code do not prove it. Call verify_runtime with the user's steps and an "
         f"assert_evaluate for what they expect, for example {_EXAMPLE}. "
         "If it fails, fix the cause and run it again."
+    )
+
+
+def page_problem_nudge(check: PageCheck, problem: str) -> str:
+    call = json.dumps({"page": check.page, "steps": check.steps})
+    return (
+        f"{PAGE_CHECK_TAG} Not fixed. mAgent opened {check.page} with your edits and the user would "
+        f"still see nothing:\n{problem}\nFix this cause with small edit_file edits, then call "
+        f"verify_runtime with {call}."
     )
 
 

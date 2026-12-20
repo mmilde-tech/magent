@@ -10,7 +10,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.project_profile import ProjectKind, detect_project_profile, delivery_requires_index_html
+from core.project_profile import (
+    ProjectKind,
+    delivery_requires_index_html,
+    detect_project_profile,
+    get_project_profile,
+)
 from core.turn_integrity import delivery_gate_issues
 
 
@@ -77,6 +82,15 @@ class ProjectProfileTests(unittest.TestCase):
                 file_digests_before={},
             )
             self.assertTrue(any("index.html was not edited" in i for i in issues))
+
+    def test_folder_becomes_a_web_page_in_the_same_process(self) -> None:
+        """Desktop stays open while mAgent builds the page; every browser gate depends on this."""
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            self.assertEqual(get_project_profile(ws).kind, ProjectKind.UNKNOWN)
+            (ws / "index.html").write_text("<html></html>", encoding="utf-8")
+            self.assertEqual(get_project_profile(ws).kind, ProjectKind.STATIC_WEB)
+            self.assertTrue(get_project_profile(ws).static_http_smoke)
 
 
 if __name__ == "__main__":

@@ -73,6 +73,8 @@ class WebBehaviorDiscovery:
     page: str = "index.html"
     app_root: str | None = None
     preview: str | None = None
+    #: The preview is a <canvas>: its picture is pixels, never a CSS background.
+    preview_is_canvas: bool = False
     generate_btn: str | None = None
     range_sliders: list[str] = field(default_factory=list)
     stops_container: str | None = None
@@ -200,6 +202,11 @@ def discover_web_behaviors(workspace: Path) -> WebBehaviorDiscovery | None:
     if m := _APP_ID.search(html):
         disc.app_root = f"#{m.group(1)}"
     disc.preview = _pick_preview(html, scripts)
+    if disc.preview:
+        pid = re.escape(disc.preview[1:])
+        disc.preview_is_canvas = bool(
+            re.search(rf"""(?is)<canvas\b[^>]*\bid\s*=\s*["']{pid}["']""", html)
+        )
     btn_id: str | None = None
     if m := _BTN_ID.search(html):
         btn_id = m.group(1)
@@ -406,7 +413,10 @@ def build_suite_from_discovery(disc: WebBehaviorDiscovery) -> dict[str, Any]:
 
     preview = disc.preview
     style_prop = "backgroundImage"
-    if preview:
+    if preview and disc.preview_is_canvas:
+        steps.append({"assert_canvas_drawn": preview})
+        preview = None  # pixel changes after a click are not a computed style
+    elif preview:
         steps.append(
             {
                 "assert_computed_style": {
@@ -447,7 +457,7 @@ def build_suite_from_discovery(disc: WebBehaviorDiscovery) -> dict[str, Any]:
         steps.append({"wait_for": f"{disc.stops_container} input[type=range]", "timeout_ms": 5000})
 
     for sel in sliders[:5]:
-        target = preview or disc.app_root
+        target = preview or (None if disc.preview_is_canvas else disc.app_root)
         if not target:
             break
         steps.append(

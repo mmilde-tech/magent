@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from enum import Enum
-from functools import lru_cache
 from pathlib import Path
 
 
@@ -112,13 +111,9 @@ def detect_project_profile(workspace: Path) -> ProjectProfile:
     return ProjectProfile(ProjectKind.UNKNOWN, False, tuple(reasons))
 
 
-@lru_cache(maxsize=64)
-def cached_project_profile(workspace_key: str) -> ProjectProfile:
-    return detect_project_profile(Path(workspace_key))
-
-
 def get_project_profile(workspace: Path) -> ProjectProfile:
-    return cached_project_profile(str(workspace.resolve()))
+    """Not cached: an empty folder becomes a web page while the same process keeps running."""
+    return detect_project_profile(workspace)
 
 
 def delivery_requires_index_html(

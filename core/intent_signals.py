@@ -180,9 +180,19 @@ _EN_EDIT_FALLBACK = re.compile(
 )
 
 
+_URL = re.compile(r"(?i)\b(?:file|https?)://[^\s<>\"'`]+")
+_ABSOLUTE_PATH = re.compile(r"(?i)(?<![\w/])(?:[a-z]:[\\/]|/)[^\s<>\"'`]+")
+
+
+def without_urls(text: str) -> str:
+    """A pasted address (browser error, stack trace) is not a workspace path."""
+    return _URL.sub(" ", text or "")
+
+
 def paths_in_message(text: str, *, workspace: Path | None = None) -> set[str]:
     if not text:
         return set()
+    text = without_urls(text)
     found: set[str] = set()
     for m in _PATH_RE.finditer(text):
         raw = m.group(1).replace("\\", "/").lstrip("./")
@@ -199,9 +209,10 @@ def paths_in_message(text: str, *, workspace: Path | None = None) -> set[str]:
 
 
 def html_paths_in_message(text: str) -> set[str]:
+    text = without_urls(text)
     out: set[str] = set()
     out |= paths_in_message(text)
-    for m in _HTML_FILE_LOOSE.finditer(text or ""):
+    for m in _HTML_FILE_LOOSE.finditer(text):
         raw = m.group(1).replace("\\", "/").lstrip("./")
         if ".." not in raw:
             out.add(raw)
@@ -1074,7 +1085,7 @@ def user_requests_missing_html_path(
     if not user_has_edit_intent(user_text, workspace):
         return []
     missing: list[str] = []
-    for rel in sorted(html_paths_in_message(user_text)):
+    for rel in sorted(html_paths_in_message(_ABSOLUTE_PATH.sub(" ", without_urls(user_text)))):
         norm = rel.replace("\\", "/")
         if norm.lower() == "index.html":
             continue

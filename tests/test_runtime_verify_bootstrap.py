@@ -161,5 +161,19 @@ class RuntimeVerifyBootstrapTests(unittest.TestCase):
             self.assertEqual(out.get("reason"), "user_owned")
 
 
+    def test_canvas_preview_is_checked_for_pixels_not_a_background(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "index.html").write_text(
+                '<div id="app"><canvas id="preview"></canvas>'
+                '<input type="range" id="speed"></div>',
+                encoding="utf-8",
+            )
+            suite = build_suite_from_discovery(discover_web_behaviors(ws))
+            text = str(suite["steps"])
+            self.assertIn("{'assert_canvas_drawn': '#preview'}", text)
+            self.assertNotIn("backgroundImage", text)
+
+
 if __name__ == "__main__":
     unittest.main()

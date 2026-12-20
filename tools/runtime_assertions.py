@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from security.workspace_guard import resolve_in_workspace
+from tools.canvas_probe import INIT_SCRIPT, canvas_failure, probe_canvases
 
 _MAX_EXPRESSION_LEN = 4000
 _MAX_STEPS = 24
@@ -119,8 +120,11 @@ STEP_FORMAT_HELP = (
     '{"evaluate": "() => document.title"} (its value is returned), '
     '{"assert_evaluate": {"expression": "() => !!document.querySelector(\'canvas\')", '
     '"message": "no canvas"}}, {"assert_no_js_errors": true}, '
+    '{"assert_canvas_drawn": "#canvas"} (not blank), {"assert_canvas_animates": "#canvas"}, '
     '{"assert_computed_style": {"selector": "body", "property": "color", ...}}.'
 )
+
+CANVAS_STEPS = ("assert_canvas_drawn", "assert_canvas_animates")
 
 _TYPE_ALIASES = {
     "wait_for": "wait_for", "waitfor": "wait_for", "wait_for_selector": "wait_for",
@@ -132,6 +136,7 @@ _TYPE_ALIASES = {
     "click": "click", "fill": "fill", "hover": "hover", "type": "fill",
     "press": "press", "key": "press", "keypress": "press", "drag": "drag",
     "assert_no_js_errors": "assert_no_js_errors", "no_js_errors": "assert_no_js_errors",
+    "assert_canvas_drawn": "assert_canvas_drawn", "assert_canvas_animates": "assert_canvas_animates",
 }
 
 
@@ -171,6 +176,8 @@ def normalize_step(step: dict[str, Any]) -> dict[str, Any]:
         return {"drag": {k: v for k, v in step.items() if k not in ("type", "action")}}
     if target == "assert_no_js_errors":
         return {"assert_no_js_errors": True}
+    if target in CANVAS_STEPS:
+        return {target: sel or True}
     return step
 
 
@@ -241,6 +248,7 @@ def _run_step(
     js_errors: list[str],
     idx: int,
     values: list[dict[str, Any]] | None = None,
+    coverage: Any = None,
 ) -> None:
     step = normalize_step(step)
     if step.get("sleep_ms"):
@@ -290,6 +298,20 @@ def _run_step(
             msg = eval_assert.get("message") or "assert_evaluate returned falsy"
             raise RuntimeAssertionError(f"{msg} (got {_shorten(got, 200)})")
         return
+
+    for name in CANVAS_STEPS:
+        if want := step.get(name):
+            if isinstance(want, dict):
+                want = want.get("selector")
+            selector = want if isinstance(want, str) else "canvas"
+            motion = name == "assert_canvas_animates"
+            rows = probe_canvases(page, selector, motion=motion)
+            if canvas_failure(rows, motion=motion) is None:
+                return
+            chain = ""
+            if coverage is not None and any(not r["context"] and not r["refused"] for r in rows):
+                chain = coverage(r"\.getContext\s*\(")
+            raise RuntimeAssertionError(canvas_failure(rows, motion=motion, chain=chain) or "")
 
     if step.get("assert_no_js_errors"):
         if js_errors:
@@ -343,6 +365,27 @@ def _run_step(
     if len(shown) > 160:
         shown = shown[:160] + "…"
     raise StepFormatError(f"Unknown runtime step {shown}. {STEP_FORMAT_HELP}")
+
+
+def _start_coverage(page: Any, workspace: Path) -> Any:
+    """Chromium block coverage, read on demand: which code never ran (None if unavailable)."""
+    from tools.call_chain import load_scripts, never_ran
+
+    try:
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Profiler.enable")
+        cdp.send("Profiler.startPreciseCoverage", {"callCount": True, "detailed": True})
+    except Exception:  # not Chromium, or the protocol changed: the facts are only a hint
+        return None
+
+    def explain(pattern: str) -> str:
+        try:
+            result = cdp.send("Profiler.takePreciseCoverage").get("result") or []
+            return never_ran(load_scripts(workspace, result), pattern)
+        except Exception:
+            return ""
+
+    return explain
 
 
 def run_runtime_assertions(
@@ -424,6 +467,10 @@ def run_runtime_assertions(
                 }
             try:
                 pg = browser.new_page(viewport={"width": 1280, "height": 720})
+                coverage = None
+                if any(isinstance(s, dict) and set(CANVAS_STEPS) & set(normalize_step(s)) for s in steps):
+                    pg.add_init_script(INIT_SCRIPT)
+                    coverage = _start_coverage(pg, workspace)
                 pg.on("pageerror", lambda err: js_errors.append(str(err)))
                 pg.on("console", lambda m: console.append(_shorten(f"{m.type}: {m.text}", 300)))
                 resp = pg.goto(url, wait_until="domcontentloaded", timeout=25_000)
@@ -441,7 +488,7 @@ def run_runtime_assertions(
                         failures.append(f"Step {i + 1}: must be an object")
                         break
                     try:
-                        _run_step(pg, step, js_errors, i, values)
+                        _run_step(pg, step, js_errors, i, values, coverage)
                         steps_run = i + 1
                     except StepFormatError as e:
                         failures.append(f"Step {i + 1}: {e}")
@@ -468,6 +515,7 @@ def run_runtime_assertions(
                 browser.close()
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=2)
 
     if not failures and js_errors:
@@ -482,6 +530,8 @@ def run_runtime_assertions(
     }
     if values:
         out["values"] = values
+    if js_errors:
+        out["js_errors"] = [e[:300] for e in js_errors[:3]]
     if console:
         out["console"] = console[-20:]
     if failures and format_error:

@@ -136,6 +136,13 @@ class _QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
+class _PageServer(http.server.ThreadingHTTPServer):
+    """A page asks for all its scripts at once; the default queue of 5 refuses some of them."""
+
+    daemon_threads = True
+    request_queue_size = 64
+
+
 def _serve(
     workspace: Path, port: int, replaced_files: dict[str, Path | None] | None = None
 ) -> http.server.HTTPServer:
@@ -154,7 +161,7 @@ def _serve(
 
         handler_class = _ReplacingHandler
     handler = functools.partial(handler_class, directory=str(root))
-    return http.server.HTTPServer(("127.0.0.1", port), handler)
+    return _PageServer(("127.0.0.1", port), handler)
 
 
 def capture_static_page_screenshot(
@@ -203,6 +210,7 @@ def capture_static_page_screenshot(
         return msg[:300]
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=5)
     if not dest.is_file() or dest.stat().st_size == 0:
         return "screenshot file was empty"
@@ -464,6 +472,7 @@ def _execute_web_smoke(
         return report
     finally:
         server.shutdown()
+        server.server_close()
         thread.join(timeout=5)
 
     if failures:

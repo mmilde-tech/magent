@@ -810,7 +810,9 @@ def _build_tool_schemas() -> list[dict]:
                     "Use a page in a real browser: click, drag, press, hover, fill, read values. "
                     "Steps: wait_for, click, fill, hover, press, drag, evaluate (value is returned), "
                     "assert_computed_style, assert_style_changed, assert_evaluate, "
-                    "assert_no_js_errors, sleep_ms. Returns values and console messages. "
+                    "assert_no_js_errors, assert_canvas_drawn, assert_canvas_animates, sleep_ms. "
+                    "Returns values and console messages. "
+                    'A canvas stays blank or does not move: {"assert_canvas_animates": "#id"} says why. '
                     "Each step is an object keyed by the step name, e.g. "
                     '[{"wait_for": "canvas"}, {"sleep_ms": 1500}, {"assert_evaluate": '
                     '{"expression": "() => document.querySelectorAll(\'canvas\').length > 0", '

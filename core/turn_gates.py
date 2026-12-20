@@ -14,7 +14,13 @@ from typing import Any, Literal
 
 import config
 from config import MAX_WORK_CLAIM_RETRIES, PermissionMode, WEB_SMOKE_GATE_MAX_RETRIES
-from core.browser_proof import NOT_PROVEN, BrowserProof, page_code_touched, proof_nudge
+from core.browser_proof import (
+    NOT_PROVEN,
+    BrowserProof,
+    page_code_touched,
+    page_problem_nudge,
+    proof_nudge,
+)
 from core.read_before_edit import (
     ReadBeforeEditGateReport,
     read_before_edit_gate_issues,
@@ -699,6 +705,21 @@ def run_browser_proof_gate(
 
     if _playwright_missing():
         turn_trust.browser_proof = NOT_PROVEN
+        return GateStepResult("proceed")
+    problem = proof.page_problem(workspace)
+    if problem and proof.page_check is not None:
+        # Also when the model's own check passes: the user still sees nothing.
+        turn_trust.browser_proof = NOT_PROVEN
+        limit = config.BROWSER_PROOF_GATE_MAX_RETRIES + proof.extra_retries
+        if proof.retries < limit:
+            proof.retries += 1
+            return GateStepResult(
+                "retry",
+                nudge=page_problem_nudge(proof.page_check, problem),
+                status_line="The page still shows nothing in the browser — fixing…",
+                activity_line=f"Page check retry {proof.retries}/{limit}: {problem[:160]}",
+            )
+        ui.status("The page still shows nothing in the browser — this is not fixed.")
         return GateStepResult("proceed")
     verdict = proof.verdict(workspace, before)
     if verdict == "passed":

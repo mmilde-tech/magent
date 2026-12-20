@@ -1096,7 +1096,7 @@ class AgentSession:
         no_progress_by_path: dict[str, int] = {}
         smoke_passed_since_edit = False
         runtime_passed_since_edit = False
-        browser_proof = BrowserProof(required=turn.browser_proof)
+        browser_proof = BrowserProof(required=turn.browser_proof, page_check=turn.page_check)
         syntax_valid_since_edit = False
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0

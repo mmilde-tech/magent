@@ -46,6 +46,7 @@ from core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge
 from core.tool_registry import ToolContext, openai_tool_schemas
 
 if TYPE_CHECKING:
+    from core.browser_proof import PageCheck
     from core.fix_plan import FixPlanState
     from core.issue_ledger import TaskLedger
     from interface.terminal_ui import AgentUI
@@ -73,6 +74,7 @@ class TurnSetupResult:
     resumed_plan: FixPlanState | None = None
     # A reported bug on a static page: the fix must be shown in the browser.
     browser_proof: bool = False
+    page_check: PageCheck | None = None
 
 
 def resolve_inline_images(
@@ -349,14 +351,26 @@ def setup_turn(
             ui.activity_note("Skill for this task: " + ", ".join(e.name for e in fitting))
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
     browser_proof = False
+    page_check = None
     if smoke_tools and not (
         ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn or modes.vision_qa_turn
     ):
-        from core.browser_proof import browser_proof_user_suffix, bug_report_turn
+        from core.browser_proof import (
+            browser_proof_user_suffix,
+            bug_report_turn,
+            check_page_before_fix,
+        )
 
-        browser_proof = bug_report_turn(resume.task if resume is not None else user_text, workspace)
+        report = resume.task if resume is not None else user_text
+        browser_proof = bug_report_turn(report, workspace)
+        if browser_proof:
+            ui.activity_note("Opening the page in a browser to see the problem…")
+            page_check = check_page_before_fix(report, workspace)
         if browser_proof and isinstance(user_content, str):
             user_content = user_content.rstrip() + browser_proof_user_suffix()
+            if page_check is not None:
+                user_content += page_check.user_suffix()
+                ui.activity_note("Page check: " + page_check.report.splitlines()[0][2:200])
     if not modes.vision_qa_turn:
         from core.mcp_hub import prepare_mcp_for_turn
 
@@ -441,4 +455,5 @@ def setup_turn(
         resumed=resume is not None,
         resumed_plan=resumed_plan,
         browser_proof=browser_proof,
+        page_check=page_check,
     )

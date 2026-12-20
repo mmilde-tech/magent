@@ -161,6 +161,8 @@ When the user reports wrong behavior of a static page and HTML/JS was edited, th
 | `MAGENT_BROWSER_PROOF_GATE_MAX_RETRIES` | `2` | How often the model is sent back |
 | `MAGENT_BROWSER_PROOF_STEP_BONUS` | `8` | Tool steps it gets for that late in a turn |
 
+**Page check.** For such a report mAgent opens the page itself before the first edit and gives the model what it measured: JavaScript and console errors and, when the message is about something that is not rendered or animated, the state of the canvas (`tools/canvas_probe.py`): never started, nothing drawn, or a shader that reads a texture without content. The same check runs again at the end of the turn. While it fails the fix is **not proven**, even if the model's own check passes. Each newly found cause gives one more retry (at most 2 extra). The steps are also open to the model: `{"assert_canvas_drawn": "#id"}` and `{"assert_canvas_animates": "#id"}`.
+
 Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`docs/RUNTIME_VERIFY.md`**.
 
 **Contrast vs behavior:** Web smoke contrast checks a fixed selector list (`h1`, buttons, …) and may show **NOTE — not measured** on photos/gradients — not a FAIL. Use **runtime verify** when the user cares about a specific preview element or control.
