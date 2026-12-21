@@ -20,6 +20,7 @@ A refusal goes back to the model as a tool error so the run continues instead of
 from __future__ import annotations
 
 import json
+import os
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -111,6 +112,8 @@ def _delete_reaches_outside(cmd: str, workspace: Path | None) -> bool:
             if is_find:
                 continue
             return True
+        if os.name != "nt" and re.match(r"(?:[a-z]:[\\/]|\\\\)", low):
+            return True  # C:\Users or \\server\share: never inside a POSIX workspace
         try:
             p = Path(tok)
             target = (p if p.is_absolute() or p.anchor else ws / p).resolve()
