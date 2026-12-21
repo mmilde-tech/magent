@@ -61,6 +61,20 @@ class AskModeTests(unittest.TestCase):
         )
         self.assertIn(ASK_MODE_ADDON.strip()[:40], prompt)
 
+    def test_prompt_states_build_capability(self) -> None:
+        # "Can you build X?" must not be answered as out of scope (seen in Ask + read-only).
+        for asking in (True, False):
+            prompt = build_system_prompt_for_turn(
+                Path("."), PermissionMode.READ_ONLY, asking=asking
+            )
+            self.assertIn("You can build any software", prompt)
+            self.assertIn("Never call a task outside your scope", prompt)
+            self.assertNotIn("coding assistant", prompt)
+        ask_prompt = build_system_prompt_for_turn(
+            Path("."), PermissionMode.READ_ONLY, asking=True
+        )
+        self.assertIn("not what you can build", ask_prompt)
+
     def test_mode_status_line(self) -> None:
         session = AgentSession(workspace=Path("."), model_id="t", permission=PermissionMode.EDIT)
         self.assertIn("ACT", mode_status_line(session))

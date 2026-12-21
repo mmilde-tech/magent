@@ -1345,6 +1345,16 @@ class AgentSession:
                                 hint, iteration, self.model_id, progress=progress
                             )
 
+                    from core.thinking_policy import step_thinking
+
+                    # After a truncated reasoning reply, thinking stays off for one step.
+                    step_think = (
+                        False
+                        if thinking_off_next
+                        else step_thinking(
+                            self.model_id, self.messages, iteration=iteration
+                        )
+                    )
                     message, llm_err, llm_progress = complete_chat(
                         self.client,
                         model=self.model_id,
@@ -1355,7 +1365,7 @@ class AgentSession:
                         should_cancel=self.cancel_event.is_set,
                         temperature=edit_turn_temp,
                         workspace=self.workspace,
-                        thinking=False if thinking_off_next else None,
+                        thinking=step_think,
                     )
                     thinking_off_next = False
                     if self.cancel_event.is_set():
@@ -1392,6 +1402,7 @@ class AgentSession:
                             should_cancel=self.cancel_event.is_set,
                             temperature=edit_turn_temp,
                             workspace=self.workspace,
+                            thinking=step_think,
                         )
                     if (
                         llm_err
@@ -1439,6 +1450,7 @@ class AgentSession:
                                 should_cancel=self.cancel_event.is_set,
                                 temperature=edit_turn_temp,
                                 workspace=self.workspace,
+                                thinking=step_think,
                             )
                     if not llm_err and message is not None:
                         self._note_llm_usage(ui, llm_progress)
@@ -1470,6 +1482,7 @@ class AgentSession:
                             should_cancel=self.cancel_event.is_set,
                             temperature=edit_turn_temp,
                             workspace=self.workspace,
+                            thinking=step_think,
                         )
                         if not llm_err and message is not None:
                             self._note_llm_usage(ui, llm_progress)

@@ -227,6 +227,14 @@ SETTING_REGISTRY: list[SettingSpec] = [
         hint="Qwen/Gemma prompt add-ons",
     ),
     SettingSpec(
+        "adaptive_thinking",
+        "ADAPTIVE_THINKING_ENABLED",
+        "bool",
+        "Adaptive thinking",
+        "LLM",
+        hint="Qwen4: think only on plan/recovery steps",
+    ),
+    SettingSpec(
         "edit_file_relaxed",
         "EDIT_FILE_RELAXED_MATCH",
         "bool",

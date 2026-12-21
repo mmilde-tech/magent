@@ -17,12 +17,19 @@ class ModelProfile:
     key: str
     prompt_addon: str
     temperature: float | None = None
+    # Hybrid thinking models: think on planning/recovery steps only (core/thinking_policy.py).
+    adaptive_thinking: bool = False
+    # Sampling for steps that think; non-thinking steps use temperature/top_p.
+    thinking_temperature: float | None = None
+    thinking_top_p: float | None = None
+    top_p: float | None = None
+    top_k: int | None = None
 
 
 def _match_key(model_id: str) -> str:
     low = model_id.lower()
     if "qwen4" in low or ("qwen" in low and "35b" in low and "a3b" in low):
-        return "qwen_coder"
+        return "qwen4"
     if "qwen" in low and "coder" in low:
         return "qwen_coder"
     if "qwen" in low:
@@ -49,6 +56,22 @@ _PROFILES: dict[str, ModelProfile] = {
         prompt_addon=(
             "\n## Model profile (Qwen Coder)\n"
             "- Use edit_file after read_file; tool JSON is usually reliable.\n"
+            "- For new pages: create index.html with write_file before polishing CSS tokens.\n"
+        ),
+    ),
+    "qwen4": ModelProfile(
+        key="qwen4",
+        temperature=0.3,
+        top_p=0.8,
+        top_k=20,
+        adaptive_thinking=True,
+        # Qwen model cards advise against low temperatures while thinking (repetition loops).
+        thinking_temperature=0.6,
+        thinking_top_p=0.95,
+        prompt_addon=(
+            "\n## Model profile (Qwen4)\n"
+            "- Keep reasoning short: decide the next tool call, then make it.\n"
+            "- Use edit_file after read_file; call several independent reads in one step.\n"
             "- For new pages: create index.html with write_file before polishing CSS tokens.\n"
         ),
     ),
@@ -103,6 +126,14 @@ def profile_prompt_addon(model_id: str | None) -> str:
     if not config.MODEL_PROFILES_ENABLED:
         return ""
     return resolve_model_profile(model_id).prompt_addon
+
+
+def adaptive_thinking_profile(model_id: str | None) -> ModelProfile | None:
+    """The profile when it switches thinking per step, else None."""
+    if not config.MODEL_PROFILES_ENABLED or not config.ADAPTIVE_THINKING_ENABLED:
+        return None
+    prof = resolve_model_profile(model_id)
+    return prof if prof.adaptive_thinking else None
 
 
 def profile_temperature(model_id: str | None) -> float | None:

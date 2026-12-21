@@ -30,7 +30,7 @@ from config import (
 from core.llm_limits import effective_llm_max_tokens
 from core.llm_retry import call_with_llm_retries, is_transient_llm_error
 from core.llm_tools_mode import experimental_tool_choice, prepare_chat_tools
-from core.model_profiles import profile_temperature
+from core.model_profiles import adaptive_thinking_profile, profile_temperature
 from core.context_manager import estimate_message_chars
 from core.llm_stream_stats import (
     StreamProgress,
@@ -154,14 +154,34 @@ def complete_chat(
         if temp_override is not None:
             kwargs["temperature"] = temp_override
     if LLAMA_SERVER_ENABLED:
+        extra: dict[str, Any] = {}
+        adaptive = adaptive_thinking_profile(model)
+        top_p: float | None = None
+        top_k: int | None = None
+        if adaptive is not None:
+            top_p, top_k = adaptive.top_p, adaptive.top_k
+            if thinking is not False:
+                # Thinking steps: no low edit-turn temperature (reasoning loops on it).
+                if adaptive.thinking_temperature is not None:
+                    kwargs["temperature"] = adaptive.thinking_temperature
+                if adaptive.thinking_top_p is not None:
+                    top_p = adaptive.thinking_top_p
+        # Explicit env settings win over the profile.
         if LLM_TOP_P is not None:
-            kwargs["top_p"] = LLM_TOP_P
+            top_p = LLM_TOP_P
         if LLM_TOP_K is not None:
-            kwargs["top_k"] = LLM_TOP_K
+            top_k = LLM_TOP_K
+        if top_p is not None:
+            kwargs["top_p"] = top_p
+        # Not OpenAI parameters: the SDK only passes them through extra_body.
+        if top_k is not None:
+            extra["top_k"] = top_k
         if LLM_REPEAT_PENALTY is not None:
-            kwargs["repeat_penalty"] = LLM_REPEAT_PENALTY
-        if thinking is False:
-            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+            extra["repeat_penalty"] = LLM_REPEAT_PENALTY
+        if thinking is not None:
+            extra["chat_template_kwargs"] = {"enable_thinking": bool(thinking)}
+        if extra:
+            kwargs["extra_body"] = extra
 
     def _emit(hint: str) -> None:
         if on_live:

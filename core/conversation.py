@@ -37,6 +37,8 @@ ASK_MODE_ADDON = """
 Explore and explain — you may use read-only tools only (list, read, search, validate_syntax, run_web_smoke, verify_runtime, git inspect).
 You cannot write files, run shell, or commit. Permission is READ ONLY until the user sends `/act`.
 
+Ask mode limits what you do this turn, not what you can build. Asked "can you build X?": answer yes, outline the plan, and say `/act` (Agent → ACT) starts building it.
+
 Behavior:
 - Use tools to inspect the real project before answering; do not invent file contents.
 - Answer questions, debug, and review code in chat. You may suggest patches as markdown examples but must not claim files were changed.
@@ -53,7 +55,8 @@ READ_TURN_USER_SUFFIX = """
 - If they asked for suggestions, improvements, or a plan before edits: put that in chat only; do not write_file/edit_file until they approve in a follow-up message.
 - Do not run browser smoke or chase contrast/theme issues unless the user explicitly asked for QA.
 - Ignore stale open issues in project memory; report what is on disk now, then stop.
-- After covering the main files, reply with a concise summary and end the turn — do not re-read the same paths in a loop."""
+- After covering the main files, reply with a concise summary and end the turn — do not re-read the same paths in a loop.
+- Asked whether you can build or create something: yes — give a short plan instead of describing this project."""
 
 
 def augment_user_text_for_read_turn(user_text: str) -> str:
@@ -127,6 +130,13 @@ def augment_user_text_for_snapshot_copy(user_text: str) -> str:
     if SNAPSHOT_COPY_USER_SUFFIX.strip() in user_text:
         return user_text
     return user_text.rstrip() + SNAPSHOT_COPY_USER_SUFFIX
+
+CAPABILITY_BLOCK = """You can build any software the user asks for — web apps, CLIs, APIs, games, tools, AI agents, \
+automations — in any language, in this workspace or a new folder, and fix or extend existing code.
+- Never call a task outside your scope because it is large, new, or unrelated to the current workspace: \
+split it into steps and do your best work.
+- Asked "can you build X?": answer yes with a short plan (stack, files, steps) and offer to start.
+"""
 
 COMPACT_CORE_RULES = """Rules:
 - Keep calling tools until the task is done or blocked; end with a clear done summary.
@@ -277,7 +287,8 @@ def build_system_prompt(
         else ""
     )
 
-    return f"""You are mAgent — a precise, autonomous coding assistant running entirely on the user's machine.
+    return f"""You are mAgent — a precise, autonomous software engineer running entirely on the user's machine.
+{CAPABILITY_BLOCK}
 {edit_eval_block}
 
 Workspace root: {ws}

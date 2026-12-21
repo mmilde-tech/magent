@@ -612,6 +612,12 @@ CONTEXT_PIN_READS_ENABLED = os.environ.get("MAGENT_CONTEXT_PIN_READS", "1").lowe
     "false",
     "no",
 )
+# Hybrid thinking models (Qwen4): think on planning/recovery steps, not routine tool calls.
+ADAPTIVE_THINKING_ENABLED = os.environ.get("MAGENT_ADAPTIVE_THINKING", "1").lower() not in (
+    "0",
+    "false",
+    "no",
+)
 # Structured report_issues + fix-plan focus for fix turns.
 FIX_PLAN_ENABLED = os.environ.get("MAGENT_FIX_PLAN", "1").lower() not in (
     "0",

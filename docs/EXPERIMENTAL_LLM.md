@@ -7,6 +7,7 @@ All flags below are **off by default** except where noted. Override with environ
 | `MAGENT_LLM_HTTP_RETRIES` | `3` | Transient HTTP retries (timeout, connection reset, 5xx) |
 | `MAGENT_LLM_HTTP_RETRY_BASE_SEC` | `1.5` | Exponential backoff base (seconds) |
 | `MAGENT_MODEL_PROFILES` | on (`1`) | Qwen/Gemma/DeepSeek prompt add-ons + optional temperature |
+| `MAGENT_ADAPTIVE_THINKING` | on (`1`) | Hybrid thinking models (Qwen4 profile, llama-server): think on the first step and after a failed tool or gate nudge; skip reasoning on routine steps. Thinking steps use temp 0.6 / top_p 0.95 |
 | `MAGENT_EDIT_FILE_RELAXED` | on (`1`) | Whitespace-tolerant `edit_file` when exact match fails |
 | `MAGENT_LLM_JSON_TOOLS` | **off** (`0`) | Set `strict: true` on tool schemas (LM Studio support varies) |
 | `MAGENT_LLAMA_STRUCTURED_TOOLS` | **`1` if llama-server**, else `0` | `0` off · `1` parse chat · `2` repair · `3` prefer GBNF first |
