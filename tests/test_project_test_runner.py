@@ -46,6 +46,85 @@ class ProjectTestRunnerTests(unittest.TestCase):
             assert spec is not None
             self.assertEqual(spec.runner, "npm")
 
+    def test_npm_init_placeholder_is_not_a_test_runner(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "package.json").write_text(
+                json.dumps({"scripts": {"test": 'echo "Error: no test specified" && exit 1'}}),
+                encoding="utf-8",
+            )
+            spec = detect_test_runner(ws)
+            self.assertTrue(spec is None or spec.runner != "npm")
+
+    def test_placeholder_with_js_tests_uses_node_test(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "package.json").write_text(
+                json.dumps({"scripts": {"test": 'echo "Error: no test specified" && exit 1'}}),
+                encoding="utf-8",
+            )
+            (ws / "tests").mkdir()
+            (ws / "tests" / "math.test.mjs").write_text("", encoding="utf-8")
+            (ws / "tests" / "helpers.mjs").write_text("", encoding="utf-8")
+            (ws / "node_modules" / "x" / "tests").mkdir(parents=True)
+            (ws / "node_modules" / "x" / "tests" / "dep.test.js").write_text("", encoding="utf-8")
+            with patch("core.project_test_runner.shutil.which", return_value="node"):
+                spec = detect_test_runner(ws)
+            assert spec is not None
+            self.assertEqual(spec.runner, "node")
+            self.assertEqual(
+                spec.argv, ["node", "--test", "--test-reporter=tap", "tests/math.test.mjs"]
+            )
+
+    def test_real_npm_script_still_wins_over_node_files(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "package.json").write_text(
+                json.dumps({"scripts": {"test": "vitest run"}}), encoding="utf-8"
+            )
+            (ws / "tests").mkdir()
+            (ws / "tests" / "a.test.js").write_text("", encoding="utf-8")
+            with patch("core.project_test_runner.shutil.which", return_value="npm"):
+                spec = detect_test_runner(ws)
+            assert spec is not None
+            self.assertEqual(spec.runner, "npm")
+
+    def test_parse_node_tap_output(self) -> None:
+        from core.project_test_runner import _parse_node_tap_output
+
+        out = (
+            "# Subtest: tests\\\\math.test.mjs\n"
+            "not ok 1 - tests\\\\math.test.mjs\n"
+            "ok 2 - tests/parser.test.mjs\n"
+            "    ok 1 - nested case # SKIP\n"
+        )
+        passed, failed = _parse_node_tap_output(out)
+        self.assertEqual(failed, ["tests/math.test.mjs"])
+        self.assertIn("tests/parser.test.mjs", passed)
+
+    @unittest.skipUnless(shutil.which("node"), "node not installed")
+    def test_run_node_tests_reports_failing_file(self) -> None:
+        from core.project_test_runner import run_detected_tests
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "package.json").write_text(
+                json.dumps({"scripts": {"test": 'echo "Error: no test specified" && exit 1'}}),
+                encoding="utf-8",
+            )
+            (ws / "tests").mkdir()
+            (ws / "tests" / "ok.test.mjs").write_text("console.log('PASS');\n", encoding="utf-8")
+            (ws / "tests" / "bad.test.mjs").write_text(
+                "console.log('FAIL: expected 4, got 5'); process.exit(1);\n", encoding="utf-8"
+            )
+            out = run_detected_tests(ws)
+            self.assertEqual(out.runner, "node")
+            self.assertFalse(out.success)
+            self.assertEqual(out.failed_ids, ["tests/bad.test.mjs"])
+            self.assertIn("tests/ok.test.mjs", out.passed_ids)
+            only_ok = run_detected_tests(ws, test_filter="ok.test")
+            self.assertTrue(only_ok.success, only_ok.output_tail)
+
     def test_run_tests_structured_result(self) -> None:
         from tests.helpers.pytest_venv import ensure_pytest_venv
 

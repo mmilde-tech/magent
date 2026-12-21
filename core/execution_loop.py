@@ -130,10 +130,12 @@ from core.verify_loop_guard import (
     REDUNDANT_RUNTIME_VERIFY_RESULT,
     REDUNDANT_SMOKE_RESULT,
     REDUNDANT_VALIDATE_RESULT,
+    VERIFIED_DONE_GUIDANCE,
     is_verify_only_tool_batch,
     should_finish_after_verify_tools,
     should_stop_redundant_verify_loop,
     verify_batch_all_ok,
+    verified_done_fallback_summary,
 )
 
 
@@ -886,6 +888,55 @@ class AgentSession:
             ui.assistant_message(note)
         return note
 
+    def _verified_done_summary(
+        self,
+        ui: AgentUI,
+        *,
+        step: int,
+        tools: list[dict[str, Any]] | None,
+        touched_paths: set[str],
+    ) -> str:
+        """Final reply when mAgent ends the loop after verification passed.
+
+        The model's last step was only verify tool calls, so it wrote no text yet. Ask once
+        for the summary; if that is empty too, report from turn state instead of failing a
+        turn whose work is on disk and verified.
+        """
+        note = ""
+        if not self.cancel_event.is_set():
+            push_guidance(
+                self.messages,
+                VERIFIED_DONE_GUIDANCE,
+                trigger="verified_done_summary",
+            )
+            ui.activity_note("Verification passed — writing the summary…")
+            ui.llm_wait_start(
+                step,
+                self.model_id,
+                context_tokens_est=chars_to_token_estimate(estimate_message_chars(self.messages)),
+            )
+            try:
+                # Same tool list as before: another one would make the server read everything again.
+                message, err, progress = complete_chat(
+                    self.client,
+                    model=self.model_id,
+                    messages=self.messages,
+                    tools=tools,
+                    stream=False,
+                    should_cancel=self.cancel_event.is_set,
+                    thinking=False,
+                )
+            finally:
+                ui.llm_wait_end()
+            if not err and message is not None:
+                self._note_llm_usage(ui, progress)
+                note = strip_think_blocks(message.content or "").strip()
+        if not note:
+            note = verified_done_fallback_summary(touched_paths)
+        self.messages.append({"role": "assistant", "content": note})
+        ui.assistant_message(note)
+        return note
+
     def _stopped_at_step_limit(
         self,
         ui: AgentUI,
@@ -1293,6 +1344,7 @@ class AgentSession:
                 if _rec is not None:
                     _rec.step_started(iteration)
                 iter_tool_count = 0
+                verified_done = False
                 if read_only_turn and iteration == max_iters - 1:
                     ui.activity_note(
                         "Read turn — next step should be your summary (no more tools)."
@@ -2755,6 +2807,7 @@ class AgentSession:
                         else []
                     )
                     if should_stop_redundant_verify_loop(batch_names, verify_results_batch):
+                        verified_done = True
                         final_text = assistant_content or final_text
                         ui.activity_note(
                             "Verification already passed — ending tool loop (reply done, "
@@ -2776,6 +2829,7 @@ class AgentSession:
                             else config.MAX_VERIFY_ONLY_TOOL_STEPS
                         ),
                     ):
+                        verified_done = True
                         final_text = assistant_content or final_text
                         ui.activity_note(
                             "Verification green — ending turn (no more smoke/validate loop)."
@@ -2786,6 +2840,11 @@ class AgentSession:
                 if assistant_content:
                     ui.assistant_message(assistant_content)
                 final_text = assistant_content
+                if verified_done and not final_text.strip():
+                    # mAgent ended the loop after a verify-only step: that step has no text.
+                    final_text = self._verified_done_summary(
+                        ui, step=iteration, tools=tools, touched_paths=touched_paths
+                    )
                 if _rec is not None and not tool_calls:
                     _rec.step_finished(iteration, tool_count=0)
 

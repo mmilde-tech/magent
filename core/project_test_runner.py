@@ -72,7 +72,7 @@ def _npm_runner(workspace: Path) -> tuple[list[str], str] | None:
     except (OSError, json.JSONDecodeError):
         return None
     scripts = data.get("scripts") or {}
-    if not scripts.get("test"):
+    if not scripts.get("test") or is_npm_placeholder_test(str(scripts["test"])):
         return None
     if (workspace / "pnpm-lock.yaml").is_file() and shutil.which("pnpm"):
         return (["pnpm", "test"], "npm")
@@ -81,6 +81,44 @@ def _npm_runner(workspace: Path) -> tuple[list[str], str] | None:
     if shutil.which("npm"):
         return (["npm", "test"], "npm")
     return None
+
+
+def is_npm_placeholder_test(script: str) -> bool:
+    """`npm init` default: always exits 1, so it says nothing about the code."""
+    return "no test specified" in script.lower()
+
+
+_NODE_TEST_FILE = re.compile(r"\.(?:test|spec)\.(?:js|mjs|cjs)$")
+_NODE_TEST_DIRS = ("tests", "test", "__tests__")
+
+
+def find_node_test_files(workspace: Path) -> list[str]:
+    """`*.test.js|mjs|cjs` / `*.spec.*` in tests/, test/, __tests__/ or the root (relative, sorted)."""
+    ws = workspace.resolve()
+    found: list[str] = []
+    for f in ws.iterdir() if ws.is_dir() else []:
+        if f.is_file() and _NODE_TEST_FILE.search(f.name):
+            found.append(f.name)
+    for d in _NODE_TEST_DIRS:
+        base = ws / d
+        if not base.is_dir():
+            continue
+        for root, dirs, files in os.walk(base):
+            dirs[:] = [x for x in dirs if not x.startswith(".") and x != "node_modules"]
+            for name in files:
+                if _NODE_TEST_FILE.search(name):
+                    found.append((Path(root) / name).relative_to(ws).as_posix())
+    return sorted(dict.fromkeys(found))
+
+
+def _node_test_runner(workspace: Path) -> list[str] | None:
+    if not (workspace / "package.json").is_file() or not shutil.which("node"):
+        return None
+    files = find_node_test_files(workspace)
+    if not files:
+        return None
+    # Explicit files: newer Node reads a bare directory argument as a glob.
+    return ["node", "--test", "--test-reporter=tap", *files]
 
 
 def _has_pytest_project(workspace: Path) -> bool:
@@ -113,6 +151,9 @@ def detect_test_runner(workspace: Path, rel: str = ".") -> TestRunnerSpec | None
     if npm:
         argv, name = npm
         return TestRunnerSpec(runner=name, argv=argv, cwd=ws)
+    node = _node_test_runner(ws)
+    if node:
+        return TestRunnerSpec(runner="node", argv=node, cwd=ws)
     if (ws / "go.mod").is_file() and shutil.which("go"):
         return TestRunnerSpec(runner="go", argv=["go", "test", "./..."], cwd=ws)
     if (ws / "Cargo.toml").is_file() and shutil.which("cargo"):
@@ -189,6 +230,18 @@ def _parse_pytest_output(combined: str) -> tuple[list[str], list[str], list[str]
     return passed, failed, errors[:20]
 
 
+_TAP_RESULT = re.compile(r"^\s*(ok|not ok) \d+ - (.+?)\s*(?:#.*)?$", re.MULTILINE)
+
+
+def _parse_node_tap_output(combined: str) -> tuple[list[str], list[str]]:
+    passed: list[str] = []
+    failed: list[str] = []
+    for status, name in _TAP_RESULT.findall(combined):
+        name = name.replace("\\\\", "/").replace("\\", "/")
+        (failed if status == "not ok" else passed).append(name)
+    return list(dict.fromkeys(passed)), list(dict.fromkeys(failed))
+
+
 def _parse_go_test_output(combined: str) -> tuple[list[str], list[str]]:
     failed = list(dict.fromkeys(_GO_TEST_FAIL.findall(combined)))
     return [], failed
@@ -259,6 +312,12 @@ def run_detected_tests(
         py = resolve_project_python(workspace)
         target = path if path and path != "." else "."
         argv = _apply_pytest_filter(_pytest_argv(py, target), test_filter)
+    elif spec.runner == "node" and test_filter and test_filter.strip():
+        # A filter names test files from the detected list (substring match).
+        wanted = test_filter.strip().replace("\\", "/")
+        picked = [f for f in argv[3:] if wanted in f]
+        if picked:
+            argv = argv[:3] + picked
     cmd_display = " ".join(argv)
     timeout = max(30, min(int(timeout_sec), 600))
     cwd = spec.cwd or workspace.resolve()
@@ -306,6 +365,8 @@ def run_detected_tests(
     errors: list[str] = []
     if spec.runner == "pytest":
         passed, failed, errors = _parse_pytest_output(combined)
+    elif spec.runner == "node":
+        passed, failed = _parse_node_tap_output(combined)
     elif spec.runner == "go":
         passed, failed = _parse_go_test_output(combined)
     elif spec.runner == "cargo":

@@ -137,3 +137,20 @@ REDUNDANT_RUNTIME_VERIFY_RESULT: dict[str, Any] = {
         "with Root cause · What changed · How verified · Not verified."
     ),
 }
+
+VERIFIED_DONE_GUIDANCE = (
+    "Verification passed and mAgent ended the tool loop. Do not call tools. Write the final "
+    "reply now: Root cause · What changed (files) · How verified · Not verified."
+)
+
+
+def verified_done_fallback_summary(touched_paths: set[str]) -> str:
+    """Report written by mAgent when the model gave no summary after verification passed."""
+    files = sorted(touched_paths)
+    shown = ", ".join(files[:8]) + (f" (+{len(files) - 8} more)" if len(files) > 8 else "")
+    changed = f"Changed: {shown}." if files else "No files changed this turn."
+    return (
+        "Done — verification passed (the model gave no summary; this note is from mAgent).\n"
+        f"- {changed}\n"
+        "- How verified: mAgent's checks passed after the last edit; see the tool results above."
+    )
