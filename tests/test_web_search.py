@@ -103,6 +103,65 @@ class WebSearchParsingTests(unittest.TestCase):
                 mock.patch.object(config, "WEB_SEARCH_BRAVE_API_KEY", "k"):
             self.assertEqual(web_search.search_backend(), "brave")
 
+    def setUp(self) -> None:
+        patcher = mock.patch.object(web_search.time, "sleep")
+        self.sleep = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _fake_ddgs(self, outcomes: dict):
+        calls: list[str] = []
+
+        class FakeDDGS:
+            def __init__(self, **kw) -> None:
+                pass
+
+            def text(self, query, max_results, backend):
+                calls.append(backend)
+                out = outcomes[backend]
+                if isinstance(out, list) and out and isinstance(out[0], list):
+                    out = out.pop(0)  # per-call outcomes
+                if isinstance(out, Exception):
+                    raise out
+                return out
+
+        return FakeDDGS, calls
+
+    def test_ddgs_falls_through_to_next_engine(self) -> None:
+        row = {"title": "Q", "href": "https://huggingface.co/q", "body": "b"}
+        fake, calls = self._fake_ddgs(
+            {"bing": TimeoutError("timed out"), "google": [], "yahoo": [row], "brave": [row]}
+        )
+        with mock.patch.dict("sys.modules", {"ddgs": mock.Mock(DDGS=fake)}), \
+                mock.patch.object(config, "WEB_SEARCH_DDGS_BACKENDS", "bing,google,yahoo,brave"):
+            rows = web_search._search_ddgs("q", 3)
+        self.assertEqual(calls, ["bing", "google", "yahoo"])
+        self.assertEqual(rows[0]["url"], "https://huggingface.co/q")
+
+    def test_ddgs_all_engines_fail_reports_each(self) -> None:
+        fake, _calls = self._fake_ddgs({"bing": TimeoutError("t1"), "google": TimeoutError("t2")})
+        with mock.patch.dict("sys.modules", {"ddgs": mock.Mock(DDGS=fake)}), \
+                mock.patch.object(config, "WEB_SEARCH_DDGS_BACKENDS", "bing,google"):
+            with self.assertRaises(RuntimeError) as ctx:
+                web_search._search_ddgs("q", 3)
+        self.assertIn("bing", str(ctx.exception))
+        self.assertIn("google", str(ctx.exception))
+
+    def test_ddgs_no_results_anywhere_is_empty_not_error(self) -> None:
+        fake, _calls = self._fake_ddgs({"bing": [], "google": []})
+        with mock.patch.dict("sys.modules", {"ddgs": mock.Mock(DDGS=fake)}), \
+                mock.patch.object(config, "WEB_SEARCH_DDGS_BACKENDS", "bing,google"):
+            self.assertEqual(web_search._search_ddgs("q", 3), [])
+
+    def test_ddgs_quick_failed_pass_retries_once(self) -> None:
+        row = {"title": "Q", "href": "https://example.org/q", "body": "b"}
+        fake, calls = self._fake_ddgs({"google": [[], [row]], "yahoo": [[], []]})
+        with mock.patch.dict("sys.modules", {"ddgs": mock.Mock(DDGS=fake)}), \
+                mock.patch.object(config, "WEB_SEARCH_DDGS_BACKENDS", "google,yahoo"):
+            rows = web_search._search_ddgs("q", 3)
+        self.assertEqual(calls, ["google", "yahoo", "google"])
+        self.assertEqual(len(rows), 1)
+        self.sleep.assert_called_once()
+
     def test_html_to_text_drops_scripts_and_keeps_title(self) -> None:
         title, text = web_search.html_to_text(
             "<html><head><title>T</title><script>evil()</script></head>"

@@ -836,6 +836,9 @@ WEB_SEARCH_ASK_ENABLED = os.environ.get("MAGENT_WEB_SEARCH_ASK", "0").strip().lo
 WEB_SEARCH_SEARXNG_URL = os.environ.get("MAGENT_WEB_SEARCH_SEARXNG_URL", "").strip()
 WEB_SEARCH_BRAVE_API_KEY = os.environ.get("MAGENT_BRAVE_API_KEY", "").strip()
 WEB_SEARCH_MAX_RESULTS = int(os.environ.get("MAGENT_WEB_SEARCH_MAX_RESULTS", "5"))
+# ddgs engines tried in order (first with results wins); "auto" = ddgs' random pick.
+WEB_SEARCH_DDGS_BACKENDS = os.environ.get("MAGENT_WEB_SEARCH_DDGS_BACKENDS", "google,yahoo,bing,brave,mojeek,duckduckgo")
+WEB_SEARCH_DDGS_TIMEOUT_SEC = int(os.environ.get("MAGENT_WEB_SEARCH_DDGS_TIMEOUT", "6"))
 WEB_FETCH_MAX_CHARS = int(os.environ.get("MAGENT_WEB_FETCH_MAX_CHARS", "6000"))
 WEB_SEARCH_MAX_CALLS_PER_TURN = int(os.environ.get("MAGENT_WEB_SEARCH_MAX_CALLS", "6"))
 

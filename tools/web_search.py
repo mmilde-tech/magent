@@ -13,6 +13,7 @@ import html
 import ipaddress
 import re
 import socket
+import time
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
@@ -116,10 +117,39 @@ def _ddgs_available() -> bool:
     return True
 
 
+def _ddgs_backends() -> list[str]:
+    raw = config.WEB_SEARCH_DDGS_BACKENDS
+    return [b.strip() for b in raw.split(",") if b.strip()] or ["auto"]
+
+
 def _search_ddgs(query: str, limit: int) -> list[dict]:
+    """Try engines in a fixed order: ddgs "auto" picks at random and can spend 30 s+ on
+    engines that time out or bot-check (Startpage, DuckDuckGo) before giving up."""
     from ddgs import DDGS
 
-    rows = DDGS().text(query, max_results=limit) or []
+    errors: list[str] = []
+    rows: list[dict] = []
+    started = time.monotonic()
+    # Engines briefly refuse bursts ("No results found"); a quick failed pass gets one retry.
+    for attempt in range(2):
+        if attempt:
+            if rows or time.monotonic() - started > 10:
+                break
+            time.sleep(2.0)
+            errors = []
+        for backend in _ddgs_backends():
+            try:
+                rows = DDGS(timeout=config.WEB_SEARCH_DDGS_TIMEOUT_SEC).text(
+                    query, max_results=limit, backend=backend
+                ) or []
+            except Exception as exc:
+                errors.append(f"{backend}: {type(exc).__name__}: {str(exc)[:80]}")
+                continue
+            if rows:
+                break
+            errors.append(f"{backend}: no results")
+    if not rows and errors and not all(e.endswith("no results") for e in errors):
+        raise RuntimeError("; ".join(errors))
     return [
         {
             "title": str(x.get("title") or "")[:200],
