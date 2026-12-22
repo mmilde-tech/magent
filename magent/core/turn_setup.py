@@ -11,46 +11,46 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import config
-from config import PermissionMode
-from core import lmstudio
-from core.conversation import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core import lmstudio
+from magent.core.conversation import (
     augment_user_text_for_read_turn,
     augment_user_text_for_snapshot_copy,
     augment_user_text_for_vision_fix,
     augment_user_text_for_vision_qa,
     augment_user_text_for_visual_recreate,
 )
-from core.edit_file_scope import (
+from magent.core.edit_file_scope import (
     UserEditFileScope,
     edit_file_scope_user_suffix,
     parse_user_edit_file_scope,
 )
-from core.edit_turn_guidance import form_control_repair_user_suffix, web_repair_user_suffix
-from core.stability_guidance import (
+from magent.core.edit_turn_guidance import form_control_repair_user_suffix, web_repair_user_suffix
+from magent.core.stability_guidance import (
     extend_existing_suffix,
     revert_turn_suffix,
     snapshot_copy_turn_suffix,
     usages_first_suffix,
 )
-from core.intent_signals import turn_scope_user_suffix, user_revert_turn
-from core.turn_mode import (
+from magent.core.intent_signals import turn_scope_user_suffix, user_revert_turn
+from magent.core.turn_mode import (
     TurnModeReport,
     TurnModeState,
     build_turn_mode_report,
     compute_turn_mode_state,
     include_web_smoke_tools,
 )
-from core.vision import build_user_content, model_supports_vision
-from core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge_configured
-from core.tool_registry import ToolContext, openai_tool_schemas
+from magent.core.vision import build_user_content, model_supports_vision
+from magent.core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge_configured
+from magent.core.tool_registry import ToolContext, openai_tool_schemas
 
 if TYPE_CHECKING:
-    from core.browser_proof import PageCheck
-    from core.fix_plan import FixPlanState
-    from core.issue_ledger import TaskLedger
-    from interface.terminal_ui import AgentUI
-    from security.backups import BackupStore
+    from magent.core.browser_proof import PageCheck
+    from magent.core.fix_plan import FixPlanState
+    from magent.core.issue_ledger import TaskLedger
+    from magent.interface.terminal_ui import AgentUI
+    from magent.security.backups import BackupStore
 
 
 @dataclass
@@ -83,7 +83,7 @@ def resolve_inline_images(
     image_paths: list[Path],
     ui: AgentUI,
 ) -> tuple[str, list[Path]]:
-    from core.image_ref_paths import (
+    from magent.core.image_ref_paths import (
         augment_user_text_with_image_markers,
         resolve_user_image_paths,
     )
@@ -137,7 +137,7 @@ def apply_vision_bridge_if_needed(
     vision_bridged = False
     if image_paths and not use_vision:
         if vision_bridge_configured():
-            from core.intent_signals import user_visual_recreate_intent
+            from magent.core.intent_signals import user_visual_recreate_intent
 
             if user_visual_recreate_intent(user_text):
                 ui.activity_note(
@@ -202,7 +202,7 @@ def build_user_message_content(
         and not state.snapshot_copy_turn
         and config.HARNESS_SIMPLE_MODES
     ):
-        from core.harness_turn import harness_edit_turn_suffix
+        from magent.core.harness_turn import harness_edit_turn_suffix
 
         hs = harness_edit_turn_suffix(user_text, state)
         if hs and hs not in user_content:
@@ -220,7 +220,7 @@ def build_user_message_content(
         if scope and scope.strip() not in user_content:
             user_content = user_content.rstrip() + scope
     if isinstance(user_content, str):
-        from core.syntax_remediation import runtime_behavior_hint
+        from magent.core.syntax_remediation import runtime_behavior_hint
 
         if state.visual_recreate_turn and state.vision_fix_turn and not ask_mode:
             user_content = augment_user_text_for_visual_recreate(user_content)
@@ -243,14 +243,14 @@ def build_user_message_content(
         ext = extend_existing_suffix(user_text, workspace)
         if ext and ext not in user_content:
             user_content = user_content.rstrip() + ext
-        from core.fix_plan_turn import fix_plan_turn_suffix
-        from core.repo_map_turn import repo_map_turn_suffix
+        from magent.core.fix_plan_turn import fix_plan_turn_suffix
+        from magent.core.repo_map_turn import repo_map_turn_suffix
 
-        from tools.inline_scripts import file_url_turn_suffix
+        from magent.tools.inline_scripts import file_url_turn_suffix
 
         # A known cause with a one-call fix needs no issue list first.
         if resume is not None:
-            from core.issue_ledger import resume_suffix
+            from magent.core.issue_ledger import resume_suffix
 
             # A saved plan replaces the request to make a new one.
             fp_suf = resume_suffix(resume)
@@ -271,7 +271,7 @@ def build_user_message_content(
         if rm_suf and rm_suf not in user_content:
             user_content = user_content.rstrip() + rm_suf
         if resume is None and not state.tool_free_turn:
-            from memory.project_history import recent_work_suffix
+            from magent.memory.project_history import recent_work_suffix
 
             user_content = user_content.rstrip() + recent_work_suffix(workspace)
     return user_content
@@ -292,7 +292,7 @@ def setup_turn(
     read_grants: set[Path] | None = None,
     next_pass: bool = False,
 ) -> TurnSetupResult:
-    from core.agent_profile import apply_agent_profile
+    from magent.core.agent_profile import apply_agent_profile
 
     profile_note = apply_agent_profile(workspace)
     if profile_note and "applied" in profile_note.lower():
@@ -321,8 +321,8 @@ def setup_turn(
     )
     resume = resumed_plan = None
     if not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn):
-        from core.fix_plan import FixPlanState
-        from core.issue_ledger import load_ledger, resumable
+        from magent.core.fix_plan import FixPlanState
+        from magent.core.issue_ledger import load_ledger, resumable
 
         resume = load_ledger(workspace) if next_pass else resumable(workspace, user_text)
         if resume is not None:
@@ -343,7 +343,7 @@ def setup_turn(
         and isinstance(user_content, str)
         and not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn)
     ):
-        from core.skills import select_skills, skills_turn_suffix
+        from magent.core.skills import select_skills, skills_turn_suffix
 
         fitting = select_skills(workspace, resume.task if resume is not None else user_text)
         if fitting:
@@ -355,7 +355,7 @@ def setup_turn(
     if smoke_tools and not (
         ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn or modes.vision_qa_turn
     ):
-        from core.browser_proof import (
+        from magent.core.browser_proof import (
             browser_proof_user_suffix,
             bug_report_turn,
             check_page_before_fix,
@@ -372,7 +372,7 @@ def setup_turn(
                 user_content += page_check.user_suffix()
                 ui.activity_note("Page check: " + page_check.report.splitlines()[0][2:200])
     if not modes.vision_qa_turn:
-        from core.mcp_hub import prepare_mcp_for_turn
+        from magent.core.mcp_hub import prepare_mcp_for_turn
 
         prepare_mcp_for_turn(workspace)
     # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
@@ -426,8 +426,8 @@ def setup_turn(
             "Agent is ASK — file edits and update_plan write need ACT (/act or sidebar Agent → ACT)."
         )
     edit_turn_temperature: float | None = None
-    from config import EDIT_TURN_TEMPERATURE, EDIT_TURN_TEMPERATURE_ENABLED
-    from core.intent_signals import user_fix_intent
+    from magent.config import EDIT_TURN_TEMPERATURE, EDIT_TURN_TEMPERATURE_ENABLED
+    from magent.core.intent_signals import user_fix_intent
 
     if (
         EDIT_TURN_TEMPERATURE_ENABLED

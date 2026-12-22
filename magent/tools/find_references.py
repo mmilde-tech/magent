@@ -12,10 +12,10 @@ from collections import defaultdict
 from collections.abc import Collection
 from pathlib import Path
 
-from config import PermissionMode
-from security.protected_paths import protected_path_reason
-from security.workspace_guard import is_readable_path, read_path_label, resolve_for_read
-from tools.filesystem import MAX_READ_BYTES, TextReadFailure, read_workspace_text_file
+from magent.config import PermissionMode
+from magent.security.protected_paths import protected_path_reason
+from magent.security.workspace_guard import is_readable_path, read_path_label, resolve_for_read
+from magent.tools.filesystem import MAX_READ_BYTES, TextReadFailure, read_workspace_text_file
 
 _SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent", ".pytest_cache"}
 _SKIP_SUFFIX = {

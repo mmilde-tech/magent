@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-from config import THINK_TAG_NAMES
+from magent.config import THINK_TAG_NAMES
 
 _THINK_OPEN = re.compile(
     r"(?i)\b(?:" + "|".join(re.escape(t) for t in THINK_TAG_NAMES) + r")\b"

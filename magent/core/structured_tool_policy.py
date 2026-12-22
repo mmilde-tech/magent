@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-import config
-from core.tool_call_parse import enrich_message_tool_calls, tool_calls_need_structured_retry
+from magent import config
+from magent.core.tool_call_parse import enrich_message_tool_calls, tool_calls_need_structured_retry
 from openai.types.chat import ChatCompletionMessage
 
 HardenOutcome = Literal[
@@ -40,8 +40,8 @@ def describe_tool_problem(message: ChatCompletionMessage) -> str:
     if not message.tool_calls:
         return "no tool_calls in API response"
     parts: list[str] = []
-    from core.tool_args_required import missing_required_tool_args
-    from core.turn_repair import parse_tool_arguments
+    from magent.core.tool_args_required import missing_required_tool_args
+    from magent.core.turn_repair import parse_tool_arguments
 
     for tc in message.tool_calls:
         name = (tc.function.name or "").strip() or "?"

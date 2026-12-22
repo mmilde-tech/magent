@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from tools.file_outline import file_symbols
-from tools.outline import _CSS_RULE, _HTML_ID, _HTML_TAG, _JS_DECL
-from tools.path_ignore import load_gitignore_rules, should_skip_file, should_skip_walk_dir
+from magent.tools.file_outline import file_symbols
+from magent.tools.outline import _CSS_RULE, _HTML_ID, _HTML_TAG, _JS_DECL
+from magent.tools.path_ignore import load_gitignore_rules, should_skip_file, should_skip_walk_dir
 
 _SKIP_DIRS = {"venv", "dist", "build", "target", "vendor", "out", "coverage"}
 _SCRIPT_SUFFIXES = (".js", ".ts", ".tsx", ".jsx", ".mjs", ".cjs", ".vue", ".svelte")

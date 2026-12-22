@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 import tempfile
 
-from core.intent_signals import (
+from magent.core.intent_signals import (
     turn_contrast_edit_suffix,
     user_contrast_edit_task,
     user_scoped_edit_turn,

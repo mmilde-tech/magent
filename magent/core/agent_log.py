@@ -11,8 +11,8 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
-import config
-from config import STATE_DIR
+from magent import config
+from magent.config import STATE_DIR
 
 _LOGGER: logging.Logger | None = None
 _AUDIT_LOGGER: logging.Logger | None = None

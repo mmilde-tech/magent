@@ -5,17 +5,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from core.repo_map import build_repo_map_text, score_files, collect_source_files
-from core.repo_map_turn import repo_map_turn_suffix
-from core.tool_registry import ToolContext, execute_tool
-from config import PermissionMode
-from security.backups import BackupStore
+from magent import config
+from magent.core.repo_map import build_repo_map_text, score_files, collect_source_files
+from magent.core.repo_map_turn import repo_map_turn_suffix
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
 
 
 class RepoMapTests(unittest.TestCase):
     def test_finds_the_right_file_in_a_real_project(self) -> None:
-        from evals.repo_map.run import ranks
+        from magent.evals.repo_map.run import ranks
 
         missed = [task for task, rank in ranks() if not 0 < rank <= 5]
         self.assertLessEqual(len(missed), 2, missed)

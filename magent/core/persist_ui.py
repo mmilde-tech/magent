@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from memory.session_memory import SESSION_SAVE_FAILED_USER_HINT
+from magent.memory.session_memory import SESSION_SAVE_FAILED_USER_HINT
 
 
 @dataclass

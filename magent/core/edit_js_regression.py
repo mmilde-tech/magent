@@ -10,11 +10,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import config
-from core.edit_result_enrich import revert_region_excerpt
-from security.backups import BackupStore
-from security.protected_paths import normalize_rel_path
-from tools.web_console_probe import new_js_errors_since_baseline, probe_entry_page_js_errors
+from magent import config
+from magent.core.edit_result_enrich import revert_region_excerpt
+from magent.security.backups import BackupStore
+from magent.security.protected_paths import normalize_rel_path
+from magent.tools.web_console_probe import new_js_errors_since_baseline, probe_entry_page_js_errors
 
 _WEB_SUFFIXES = frozenset({".js", ".mjs", ".cjs", ".html", ".htm", ".css", ".scss"})
 

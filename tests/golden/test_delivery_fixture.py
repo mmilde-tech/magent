@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from core.turn_integrity import (
+from magent.core.turn_integrity import (
     delivery_gate_issues,
     snapshot_html_digests_for_delivery,
 )

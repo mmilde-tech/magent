@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from core.figma_config import (
+from magent.core.figma_config import (
     figma_bridge_script,
     figma_install_issue,
     figma_root,
@@ -114,7 +114,7 @@ def invoke_figma_tool(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
 
 
 def tool_figma_dispatch(tool_name: str, args: dict[str, Any]) -> dict[str, Any]:
-    from core.figma_tool_schemas import FIGMA_TOOL_NAMES
+    from magent.core.figma_tool_schemas import FIGMA_TOOL_NAMES
 
     if tool_name not in FIGMA_TOOL_NAMES:
         return {"success": False, "error": f"Unknown Figma tool: {tool_name}"}

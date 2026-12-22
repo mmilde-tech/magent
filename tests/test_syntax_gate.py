@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.verification import (
+from magent.tools.verification import (
     SyntaxGateReport,
     evaluate_syntax_gate,
     syntax_gate_nudge_message,

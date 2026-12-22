@@ -6,8 +6,8 @@
 
 from __future__ import annotations
 
-import config
-from interface.terminal_ui import AgentUI
+from magent import config
+from magent.interface.terminal_ui import AgentUI
 
 
 def maybe_extend_step_budget(

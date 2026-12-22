@@ -8,9 +8,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import config
-from core.tool_registry import openai_tool_schemas
-from core.tool_schema_compact import (
+from magent import config
+from magent.core.tool_registry import openai_tool_schemas
+from magent.core.tool_schema_compact import (
     compact_tool_schemas,
     estimate_tool_schema_tokens,
     filter_schemas_for_workspace,
@@ -57,7 +57,7 @@ def test_filter_drops_maintainer_tools_outside_install(tmp_path: Path):
 
 def test_act_tool_schema_under_token_budget():
     root = Path(__file__).resolve().parents[1]
-    from core.tool_registry import _build_tool_schemas
+    from magent.core.tool_registry import _build_tool_schemas
 
     config.TOOL_SCHEMA_COMPACT = False
     raw_tokens = estimate_tool_schema_tokens(_build_tool_schemas())

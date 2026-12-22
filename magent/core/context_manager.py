@@ -8,19 +8,19 @@ from __future__ import annotations
 import json
 from typing import Any, Callable  # noqa: F401 — used by trim_context hooks
 
-from core.turn_guidance import is_context_compact_summary
-from core.turn_repair import repair_orphan_tool_calls, sanitize_tool_history
+from magent.core.turn_guidance import is_context_compact_summary
+from magent.core.turn_repair import repair_orphan_tool_calls, sanitize_tool_history
 
-import config
-from config import (
+from magent import config
+from magent.config import (
     CONTEXT_STALE_TOOL_MAX_CHARS,
     CONTEXT_TOOL_CALL_ARG_MAX_CHARS,
     CONTEXT_TOOL_RESULT_MAX_CHARS,
     CONTEXT_TRIM_TARGET_RATIO,
     CONTEXT_WARN_RATIO,
 )
-from core.llm_limits import effective_context_char_limit
-from core.llm_stream_stats import format_token_count
+from magent.core.llm_limits import effective_context_char_limit
+from magent.core.llm_stream_stats import format_token_count
 
 WarnFn = Callable[[str], None] | None
 CompactFn = Callable[[list[dict[str, Any]], int], tuple[list[dict[str, Any]], bool]] | None
@@ -38,7 +38,7 @@ def message_char_budget(
     """Char budget for chat messages only (tool schemas billed separately on the wire)."""
     limit = max_chars if max_chars is not None else effective_context_char_limit(model_id)
     if tool_schemas:
-        from core.tool_schema_compact import estimate_tool_schema_chars
+        from magent.core.tool_schema_compact import estimate_tool_schema_chars
 
         reserve = estimate_tool_schema_chars(tool_schemas) + _CONTEXT_TOOLS_TEMPLATE_FUDGE_CHARS
         limit = max(12_000, limit - reserve)
@@ -188,7 +188,7 @@ def repair_tool_arguments(arguments: str, *, max_chars: int | None = None) -> st
         parsed = _parse_tool_json(text)
         valid = False
     if parsed is None:
-        from tools.write_file_guard import peek_write_file_path
+        from magent.tools.write_file_guard import peek_write_file_path
 
         path = peek_write_file_path(text)
         if path:
@@ -364,7 +364,7 @@ def _shrink_tool_results(
             continue
         c = m.get("content")
         if isinstance(c, str) and len(c) > CONTEXT_TOOL_RESULT_MAX_CHARS:
-            from core.context_pins import parse_tool_payload, re_read_stub
+            from magent.core.context_pins import parse_tool_payload, re_read_stub
 
             parsed = parse_tool_payload(c)
             if parsed and parsed.get("path"):
@@ -377,7 +377,7 @@ def _shrink_tool_results(
 
 def _latest_user_turn(messages: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Pin the user's task message when trimming (skip gate nudges)."""
-    from core.turn_guidance import is_gate_nudge_content
+    from magent.core.turn_guidance import is_gate_nudge_content
 
     for m in reversed(messages):
         if m.get("role") != "user":
@@ -496,7 +496,7 @@ def trim_context(
         on_warn("Compressed old tool output and dropped early messages to fit context.")
 
     if on_read_unpinned:
-        from core.context_pins import parse_tool_payload
+        from magent.core.context_pins import parse_tool_payload
 
         for m in messages:
             if m.get("role") != "tool":

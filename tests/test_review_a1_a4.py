@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.lmstudio import LlmInfo
+from magent.core.lmstudio import LlmInfo
 
 
 class ReviewQuickFixesTests(unittest.TestCase):
@@ -16,7 +16,7 @@ class ReviewQuickFixesTests(unittest.TestCase):
         self.assertNotIsInstance(m, str)
 
     def test_overlay_help_markup_balanced(self) -> None:
-        from interface.overlay_command_ui import OverlayCollectUI
+        from magent.interface.overlay_command_ui import OverlayCollectUI
 
         ui = OverlayCollectUI()
         # Must not raise rich.errors.MarkupError

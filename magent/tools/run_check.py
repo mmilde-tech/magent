@@ -8,14 +8,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import PermissionMode
-from core.project_test_runner import (
+from magent.config import PermissionMode
+from magent.core.project_test_runner import (
     build_edit_check_command,
     outcome_to_tool_dict,
     run_argv_command,
 )
-from security.permissions import can_write
-from security.workspace_guard import resolve_in_workspace
+from magent.security.permissions import can_write
+from magent.security.workspace_guard import resolve_in_workspace
 
 
 def _pick_kind(workspace: Path, kind: str, path: str) -> str:
@@ -50,7 +50,7 @@ def tool_run_check(
     if not built:
         if path.strip():
             # Nothing to run for this file type (HTML, CSS, TS without tsc, ...): check its syntax.
-            from tools.verification import tool_validate_syntax
+            from magent.tools.verification import tool_validate_syntax
 
             return {**tool_validate_syntax(workspace, path), "runner": "validate_syntax"}
         return {

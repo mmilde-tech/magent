@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from core.guidance_merge import merge_guidance_notes
-from core.turn_guidance import push_guidance
+from magent.core.guidance_merge import merge_guidance_notes
+from magent.core.turn_guidance import push_guidance
 
 TrimFn = Callable[[], None]
 _HINT_MAX = 600

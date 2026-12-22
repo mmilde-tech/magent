@@ -10,13 +10,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.project_profile import (
+from magent.core.project_profile import (
     ProjectKind,
     delivery_requires_index_html,
     detect_project_profile,
     get_project_profile,
 )
-from core.turn_integrity import delivery_gate_issues
+from magent.core.turn_integrity import delivery_gate_issues
 
 
 class ProjectProfileTests(unittest.TestCase):

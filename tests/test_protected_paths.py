@@ -11,8 +11,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
-from security.confirm import tool_needs_confirmation
-from security.protected_paths import (
+from magent.security.confirm import tool_needs_confirmation
+from magent.security.protected_paths import (
     is_protected_workspace_path,
     normalize_rel_path,
     protected_path_reason_resolved,

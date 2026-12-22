@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from openai import OpenAI
 
-from config import LLM_TIMEOUT_SEC, LM_STUDIO_API_KEY, LM_STUDIO_BASE_URL
+from magent.config import LLM_TIMEOUT_SEC, LM_STUDIO_API_KEY, LM_STUDIO_BASE_URL
 
 
 def create_lm_studio_client() -> OpenAI:

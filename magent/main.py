@@ -11,14 +11,14 @@ from __future__ import annotations
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
 
-from config import AGENT_STATE_DIR
-from core.persist_ui import report_persist_to_ui
-from core.startup import bootstrap, parse_args
-from core.terminal_env import configure_stdio_utf8
-from interface.commands import handle_slash_command
-from interface.terminal_ui import AgentUI, console, prompt_markup
-from interface.textual_app import run_textual_app
-from memory.project_memory import load_project_memory_summary
+from magent.config import AGENT_STATE_DIR
+from magent.core.persist_ui import report_persist_to_ui
+from magent.core.startup import bootstrap, parse_args
+from magent.core.terminal_env import configure_stdio_utf8
+from magent.interface.commands import handle_slash_command
+from magent.interface.terminal_ui import AgentUI, console, prompt_markup
+from magent.interface.textual_app import run_textual_app
+from magent.memory.project_memory import load_project_memory_summary
 
 
 def main_classic(session, model_id, workspace, permission, lm_online) -> int:
@@ -47,7 +47,7 @@ def main_classic(session, model_id, workspace, permission, lm_online) -> int:
             line = prompt_session.prompt(prompt_markup()).strip()
         except (EOFError, KeyboardInterrupt):
             report_persist_to_ui(ui, session.persist())
-            from core import llama_server
+            from magent.core import llama_server
 
             llama_server.shutdown_on_agent_exit()
             console.print("\n[muted]Goodbye.[/]")
@@ -59,7 +59,7 @@ def main_classic(session, model_id, workspace, permission, lm_online) -> int:
         if line.startswith("/"):
             result = handle_slash_command(line, session=session, ui=ui)
             if result.should_exit:
-                from core import llama_server
+                from magent.core import llama_server
 
                 llama_server.shutdown_on_agent_exit()
                 console.print("[muted]Goodbye.[/]")
@@ -72,8 +72,8 @@ def main_classic(session, model_id, workspace, permission, lm_online) -> int:
         try:
             run = session.run_turn(line, ui, image_paths=images)
         except Exception as exc:
-            from core.execution_loop import AgentRunResult
-            from core.turn_repair import repair_orphan_tool_calls
+            from magent.core.execution_loop import AgentRunResult
+            from magent.core.turn_repair import repair_orphan_tool_calls
 
             try:
                 session.messages = repair_orphan_tool_calls(session.messages)

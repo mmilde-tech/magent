@@ -10,10 +10,10 @@ from __future__ import annotations
 import difflib
 from pathlib import Path
 
-from security.backups import BackupStore
-from security.protected_paths import normalize_rel_path
+from magent.security.backups import BackupStore
+from magent.security.protected_paths import normalize_rel_path
 
-import config
+from magent import config
 
 
 def _numbered_excerpt(lines: list[str], start: int, end: int, *, cap: int = 1500) -> str:
@@ -89,7 +89,7 @@ def enrich_edit_result(
         if excerpt:
             out["after_excerpt"] = excerpt
         if config.EDIT_NO_PROGRESS_ENABLED:
-            from core.edit_no_progress import is_no_progress_edit
+            from magent.core.edit_no_progress import is_no_progress_edit
 
             if is_no_progress_edit(before, after, norm):
                 out["no_progress"] = True

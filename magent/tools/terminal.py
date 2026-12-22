@@ -10,15 +10,15 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
-from config import PermissionMode
-from core.shell_runtime import (
+from magent.config import PermissionMode
+from magent.core.shell_runtime import (
     ShellCancelled,
     prepare_shell_command,
     run_shell_command,
     shell_name,
 )
-from security.permissions import can_run_shell
-from security.shell_exfil import shell_exfil_blocked
+from magent.security.permissions import can_run_shell
+from magent.security.shell_exfil import shell_exfil_blocked
 
 BLOCKED_PATTERNS = [
     re.compile(r"(?:^|[;&|]\s*)format(?:\s|$)", re.I),
@@ -87,7 +87,7 @@ def tool_run_terminal(
     if exfil:
         return {"success": False, "error": exfil}
     if background:
-        from core.background_processes import start
+        from magent.core.background_processes import start
 
         try:
             return start(

@@ -41,12 +41,12 @@ CI runs these on Ubuntu and Windows for every pull request. Keep them green.
 ## Rules for pull requests
 
 1. **Small, focused diffs** that match the style of the file you touch.
-2. **Trust gates and intent routing are safety-critical** (`core/turn_end_gates.py`, `core/turn_gates.py`,
-   `core/intent_signals.py`, `security/`): every behaviour change there needs tests in `tests/`.
+2. **Trust gates and intent routing are safety-critical** (`magent/core/turn_end_gates.py`, `magent/core/turn_gates.py`,
+   `magent/core/intent_signals.py`, `magent/security/`): every behaviour change there needs tests in `tests/`.
 3. **Fixes must be general.** No code paths, fixtures or prompts written for one particular project,
    machine, path or model file.
 4. **No personal data or machine paths** in code, tests or docs (use examples like `C:\projects\my-site`).
-5. Do **not** commit `evals/edit_repair/baselines/` scores, `.local-agent/` state, sessions, logs, model
+5. Do **not** commit `magent/evals/edit_repair/baselines/` scores, `.local-agent/` state, sessions, logs, model
    files or secrets.
 6. Update the docs that describe what you changed (README, `docs/`, `AGENTS.md`) in the same pull request,
    and add a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).

@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.issue_ledger import LEDGER_REL, RESUME_TAG, load_ledger
+from magent import config
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.issue_ledger import LEDGER_REL, RESUME_TAG, load_ledger
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -36,13 +36,13 @@ class FixPassesTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self.tmp.name)
         self.patches = [patch.object(config, flag, False) for flag in _FLAGS] + [
-            patch("core.execution_loop.lmstudio.llm_detail", return_value=None),
-            patch("core.execution_loop.lmstudio.ensure_model_loaded"),
+            patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None),
+            patch("magent.core.execution_loop.lmstudio.ensure_model_loaded"),
             patch(
-                "core.execution_loop.lmstudio.reconcile_model_choice",
+                "magent.core.execution_loop.lmstudio.reconcile_model_choice",
                 return_value=("fake-model", None),
             ),
-            patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock()),
+            patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock()),
         ]
         for p in self.patches:
             p.start()
@@ -66,7 +66,7 @@ class FixPassesTests(unittest.TestCase):
             self.tools_sent.append(kwargs.get("tools"))
             return replies.pop(0) if replies else make_chat_completion("Nothing more to do.")
 
-        with patch("core.execution_loop.complete_chat", side_effect=chat):
+        with patch("magent.core.execution_loop.complete_chat", side_effect=chat):
             return self.session.run_turn(text, self.ui)
 
     def two_bugs(self) -> None:

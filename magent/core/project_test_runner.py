@@ -416,7 +416,7 @@ def test_run_consent_signature(workspace: Path) -> str:
 
 
 def test_baseline_cache_key(workspace: Path) -> str:
-    from core.test_baseline_cache_key import test_baseline_cache_key as _key
+    from magent.core.test_baseline_cache_key import test_baseline_cache_key as _key
 
     return _key(workspace)
 

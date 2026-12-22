@@ -8,13 +8,13 @@ from __future__ import annotations
 from collections.abc import Collection
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from security.permissions import can_write
-from security.protected_paths import protected_path_reason_resolved
-from security.workspace_guard import resolve_for_read, resolve_in_workspace
-from tools.block_resolve import BlockSpan, resolve_block_span
-from tools import filesystem as fs_tools
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.security.permissions import can_write
+from magent.security.protected_paths import protected_path_reason_resolved
+from magent.security.workspace_guard import resolve_for_read, resolve_in_workspace
+from magent.tools.block_resolve import BlockSpan, resolve_block_span
+from magent.tools import filesystem as fs_tools
 
 
 def tool_read_block(

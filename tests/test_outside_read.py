@@ -13,10 +13,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.tool_registry import ToolContext, execute_tool
-from security.confirm import outside_read_request, tool_needs_confirmation
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.confirm import outside_read_request, tool_needs_confirmation
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -152,7 +152,7 @@ class OutsideReadTests(unittest.TestCase):
             permission=PermissionMode.EDIT,
             streaming=False,
         )
-        loop = "core.execution_loop."
+        loop = "magent.core.execution_loop."
         with (
             patch(
                 loop + "complete_chat",

@@ -18,7 +18,7 @@ import symtable
 import warnings
 from pathlib import Path
 
-from security.protected_paths import normalize_rel_path
+from magent.security.protected_paths import normalize_rel_path
 
 _JS = (".js", ".mjs", ".cjs")
 _HTML = (".html", ".htm")
@@ -117,7 +117,7 @@ def _python(text: str) -> dict[str, int]:
 
 def _script_code(text: str, suffix: str) -> str:
     """Masked script text at its original offsets, so line numbers stay right."""
-    from tools.inline_scripts import _SCRIPT, _attr, mask_js
+    from magent.tools.inline_scripts import _SCRIPT, _attr, mask_js
 
     if suffix not in _HTML:
         return mask_js(text)
@@ -165,7 +165,7 @@ def _js_uses(code: str) -> tuple[dict[str, int], set[str]]:
 
 
 def _javascript(workspace: Path, path: Path) -> dict[str, int]:
-    from core.repo_map import collect_source_files
+    from magent.core.repo_map import collect_source_files
 
     files = [p for p in collect_source_files(workspace) if p.suffix.lower() in (*_JS, *_HTML)]
     if path.resolve() not in {p.resolve() for p in files}:
@@ -209,7 +209,7 @@ def new_undefined_names(
     workspace: Path, rel_path: str, before_text: str | None
 ) -> dict[str, dict[str, int]]:
     """Undefined names this edit caused: in the file, and in files that used what it removed."""
-    from tools.file_outline import file_symbols
+    from magent.tools.file_outline import file_symbols
 
     rel = normalize_rel_path(rel_path) or rel_path.replace("\\", "/")
     path = workspace / rel
@@ -230,7 +230,7 @@ def new_undefined_names(
     }
     if not removed:
         return out
-    from core.repo_map import collect_source_files
+    from magent.core.repo_map import collect_source_files
 
     for file in collect_source_files(workspace)[:_MAX_FILES]:
         if file.suffix.lower() not in (*_JS, *_HTML):

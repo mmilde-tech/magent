@@ -13,8 +13,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from security.workspace_guard import resolve_in_workspace
-from tools.canvas_probe import INIT_SCRIPT, canvas_failure, probe_canvases
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.canvas_probe import INIT_SCRIPT, canvas_failure, probe_canvases
 
 _MAX_EXPRESSION_LEN = 4000
 _MAX_STEPS = 24
@@ -369,7 +369,7 @@ def _run_step(
 
 def _start_coverage(page: Any, workspace: Path) -> Any:
     """Chromium block coverage, read on demand: which code never ran (None if unavailable)."""
-    from tools.call_chain import load_scripts, never_ran
+    from magent.tools.call_chain import load_scripts, never_ran
 
     try:
         cdp = page.context.new_cdp_session(page)
@@ -414,7 +414,7 @@ def run_runtime_assertions(
 
     served = ""
     if re.match(r"https?://", page.strip(), re.I):
-        from core.background_processes import served_url
+        from magent.core.background_processes import served_url
 
         served = served_url(workspace, page) or ""
         if not served:
@@ -433,7 +433,7 @@ def run_runtime_assertions(
 
     from playwright.sync_api import sync_playwright
 
-    from tools.builtin_web_smoke import _free_port, _serve
+    from magent.tools.builtin_web_smoke import _free_port, _serve
 
     port = _free_port()
     server = _serve(workspace, port, replaced_files)

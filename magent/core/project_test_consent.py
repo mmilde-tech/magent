@@ -10,8 +10,8 @@ import json
 from pathlib import Path
 from typing import Literal
 
-import config
-from core.project_test_runner import detected_test_command, test_run_consent_signature
+from magent import config
+from magent.core.project_test_runner import detected_test_command, test_run_consent_signature
 
 ConsentChoice = Literal["once", "always", "never", "cancel"]
 

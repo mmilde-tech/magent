@@ -16,17 +16,24 @@ from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
 
-# Release version (keep equal to pyproject.toml; Desktop reports it as core_version).
-__version__ = "0.2.0"
+from magent import paths as _paths
+from magent.__about__ import __version__  # noqa: F401 — Desktop reports it as core_version
 
-APP_DIR = Path(__file__).resolve().parent
+# Bundled data (starter skills, grammars, bridge scripts, fingerprints).
+PACKAGE_DIR = Path(__file__).resolve().parent
+# Install folder: the git checkout / kit folder (holds .venv, models/, run.bat). For a pip install this is
+# site-packages, so nothing user-owned may be written here unless kit mode says so.
+APP_DIR = PACKAGE_DIR.parent
 
-from core.kit_config import apply_kit_environment
+from magent.core.kit_config import apply_kit_environment
 
-apply_kit_environment(APP_DIR)
+_KIT = apply_kit_environment(APP_DIR)
 
-AGENT_STATE_DIR = APP_DIR / ".local-agent"
-# sessions/, backups/, logs/ live under STATE_DIR (default: .local-agent, not repo root).
+# Global agent state (settings, MCP config/auth, model catalog, global memory) — see magent/paths.py.
+AGENT_STATE_DIR = _paths.resolve_agent_state_dir(APP_DIR, kit_mode=_KIT.kit_root is not None)
+if not os.environ.get("MAGENT_AGENT_STATE_DIR"):
+    _paths.migrate_install_state(_paths.install_state_dir(APP_DIR), AGENT_STATE_DIR)
+# sessions/, backups/, logs/ live under STATE_DIR (default: AGENT_STATE_DIR).
 STATE_DIR = (
     Path(os.environ["MAGENT_STATE_DIR"])
     if os.environ.get("MAGENT_STATE_DIR")

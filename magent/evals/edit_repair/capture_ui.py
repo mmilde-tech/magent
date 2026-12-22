@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from interface.terminal_ui import AgentUI
+from magent.interface.terminal_ui import AgentUI
 
 
 @dataclass

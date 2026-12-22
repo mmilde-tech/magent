@@ -21,12 +21,12 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from security.permissions import can_write
-from security.protected_paths import protected_path_reason_resolved
-from security.workspace_guard import resolve_in_workspace
-from tools.text_encoding import TextReadFailure, read_workspace_text_file
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.security.permissions import can_write
+from magent.security.protected_paths import protected_path_reason_resolved
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.text_encoding import TextReadFailure, read_workspace_text_file
 
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
 _SCRIPT = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.I | re.S)

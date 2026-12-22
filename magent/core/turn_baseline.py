@@ -11,9 +11,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import config
-from core.syntax_error_norm import normalize_syntax_error_message
-from tools import verification as verify_tools
+from magent import config
+from magent.core.syntax_error_norm import normalize_syntax_error_message
+from magent.tools import verification as verify_tools
 
 
 @dataclass
@@ -100,7 +100,7 @@ def capture_turn_baseline(
         base.syntax_by_path[norm.lower()] = check
     if include_web_smoke:
         try:
-            from tools.builtin_web_smoke import tool_run_web_smoke
+            from magent.tools.builtin_web_smoke import tool_run_web_smoke
 
             smoke = tool_run_web_smoke(workspace, skip_if_unavailable=True)
             errs = [
@@ -113,7 +113,7 @@ def capture_turn_baseline(
             base.web_smoke = None
     if include_page_console and config.EDIT_JS_PROBE_BASELINE:
         try:
-            from tools.web_console_probe import probe_entry_page_js_errors
+            from magent.tools.web_console_probe import probe_entry_page_js_errors
 
             probe = probe_entry_page_js_errors(workspace)
             if probe.get("success") and not probe.get("skipped"):
@@ -131,7 +131,7 @@ def filter_syntax_gate_with_baseline(
     """Drop failures that only repeat baseline issues."""
     if baseline is None:
         return report, []
-    from tools.verification import SyntaxGateReport
+    from magent.tools.verification import SyntaxGateReport
 
     pre_existing_summary: list[dict] = []
     new_failures: list[dict] = []

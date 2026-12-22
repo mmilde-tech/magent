@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import PermissionMode
-from core.edit_evals_autocheck import (
+from magent.config import PermissionMode
+from magent.core.edit_evals_autocheck import (
     harness_paths_touched,
     user_edit_eval_direct_request,
     user_edit_eval_intent,
 )
-from tools.run_edit_evals import find_edit_eval_repo, tool_run_edit_evals
+from magent.tools.run_edit_evals import find_edit_eval_repo, tool_run_edit_evals
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,8 +31,9 @@ def test_tool_plumbing_in_repo():
 
 
 def test_harness_touched_prefixes():
-    assert harness_paths_touched({"core/execution_loop.py"}, ROOT)
-    assert harness_paths_touched({"tools/patch_apply.py"}, ROOT)
+    assert harness_paths_touched({"magent/core/execution_loop.py"}, ROOT)
+    assert harness_paths_touched({"magent/tools/patch_apply.py"}, ROOT)
+    assert not harness_paths_touched({"core/execution_loop.py"}, ROOT)
     assert not harness_paths_touched({"README.md"}, ROOT)
 
 

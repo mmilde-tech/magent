@@ -16,11 +16,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evals.edit_repair.mid.materialize import is_mid_fixture, materialize  # noqa: E402
+from magent.evals.edit_repair.mid.materialize import is_mid_fixture, materialize  # noqa: E402
 
 FIXTURES_ROOT = Path(__file__).resolve().parent / "fixtures"
 BASELINES_DIR = Path(__file__).resolve().parent / "baselines"
@@ -52,7 +52,7 @@ def load_live_checkpoint() -> dict | None:
 def resolve_eval_model(model: str | None) -> str:
     if model and str(model).strip() and str(model).strip() != "unknown":
         return str(model).strip()
-    import config
+    from magent import config
 
     mid = getattr(config, "MODEL_ID", None) or ""
     if mid and str(mid).strip() and str(mid).strip() != "unknown":
@@ -179,7 +179,7 @@ def run_plumbing(fixture_dir: Path) -> PlumbingResult:
     guard = fixture_dir / "must_still_pass.py"
     ok_check, out_check = _run_script(check, workspace=fixture_dir / "project")
     ok_guard, out_guard = _run_script(guard, workspace=fixture_dir / "project")
-    from core.tool_schema_compact import sanitize_eval_output
+    from magent.core.tool_schema_compact import sanitize_eval_output
 
     ws = fixture_dir / "project"
     return PlumbingResult(
@@ -231,10 +231,10 @@ def run_live_fixture(
     progress_label: str = "",
     on_run_complete: Callable[[LiveResult], None] | None = None,
 ) -> list[LiveResult]:
-    from core import lmstudio
-    from core.startup import bootstrap
-    from core.terminal_env import configure_stdio_utf8
-    from evals.edit_repair.capture_ui import EvalCaptureUI
+    from magent.core import lmstudio
+    from magent.core.startup import bootstrap
+    from magent.core.terminal_env import configure_stdio_utf8
+    from magent.evals.edit_repair.capture_ui import EvalCaptureUI
 
     configure_stdio_utf8()
     if not lmstudio.is_reachable():
@@ -254,7 +254,7 @@ def run_live_fixture(
 
     prev_act_gate = os.environ.get("MAGENT_ACT_REPORT_GATE")
     os.environ["MAGENT_ACT_REPORT_GATE"] = "0"
-    import config as _config
+    from magent import config as _config
 
     _config.ACT_REPORT_GATE_ENABLED = False
     # The developer's own MCP servers must not change scores (or be called by an eval).
@@ -412,8 +412,8 @@ def summarize_live(rows: list[LiveResult]) -> dict:
 
 
 def _llm_run_metadata(model: str | None) -> dict:
-    import config
-    from core import lmstudio
+    from magent import config
+    from magent.core import lmstudio
 
     meta: dict = {
         "model": model or getattr(config, "MODEL_ID", ""),

@@ -8,8 +8,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from config import PermissionMode
-from core.conversation import BUG_FIX_PROCEDURE, build_system_prompt_for_turn
+from magent.config import PermissionMode
+from magent.core.conversation import BUG_FIX_PROCEDURE, build_system_prompt_for_turn
 
 
 def test_act_turn_includes_bug_fix_procedure():

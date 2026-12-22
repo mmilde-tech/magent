@@ -17,12 +17,12 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.project_profile import ProjectKind, _read_package_json, get_project_profile
-from security.permissions import can_run_shell
-from tools.builtin_web_smoke import GATE_TITLE, WEB_TOUCH_SUFFIXES, _touched_web_files
-from tools.project_verify import VerifyGateReport
+from magent import config
+from magent.config import PermissionMode
+from magent.core.project_profile import ProjectKind, _read_package_json, get_project_profile
+from magent.security.permissions import can_run_shell
+from magent.tools.builtin_web_smoke import GATE_TITLE, WEB_TOUCH_SUFFIXES, _touched_web_files
+from magent.tools.project_verify import VerifyGateReport
 
 _VITE_LOCAL = re.compile(r"https?://(?:127\.0\.0\.1|localhost):(\d+)", re.I)
 _DEV_PORTS = (5173, 3000, 4173, 8080, 5174)

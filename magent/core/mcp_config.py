@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-import config
+from magent import config
 
 _SAFE = re.compile(r"[^a-zA-Z0-9]+")
 _VAR = re.compile(r"\$\{([^}]+)\}")

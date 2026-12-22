@@ -9,12 +9,12 @@ import time
 from dataclasses import dataclass
 from typing import Any, Literal
 
-import config
-from config import CONTEXT_WARN_RATIO
-from core.context_manager import estimate_message_chars, message_char_budget
-from core.llm_limits import loaded_context_tokens
-from core.llm_stream_stats import chars_to_token_estimate, format_token_count
-from core.turn_guidance import is_context_compact_summary
+from magent import config
+from magent.config import CONTEXT_WARN_RATIO
+from magent.core.context_manager import estimate_message_chars, message_char_budget
+from magent.core.llm_limits import loaded_context_tokens
+from magent.core.llm_stream_stats import chars_to_token_estimate, format_token_count
+from magent.core.turn_guidance import is_context_compact_summary
 
 MemoryBand = Literal["low", "mid", "high", "full"]
 

@@ -13,8 +13,8 @@ from typing import Any
 
 import yaml
 
-import config
-from tools.runtime_assertions import run_runtime_assertions
+from magent import config
+from magent.tools.runtime_assertions import run_runtime_assertions
 
 _RUNTIME_FILE = ".local-agent/runtime-verify.yaml"
 
@@ -61,7 +61,7 @@ def evaluate_runtime_verify_gate(
     touched_paths: set[str] | list[str],
 ) -> dict[str, Any]:
     """Run YAML suites that match edited files."""
-    from core.browser_proof import has_assertion
+    from magent.core.browser_proof import has_assertion
 
     cfg = load_runtime_verify_config(workspace)
     if not cfg:
@@ -108,7 +108,7 @@ def evaluate_runtime_verify_gate(
 
 
 def doctor_runtime_verify_lines(workspace: Path) -> list[str]:
-    from tools.runtime_verify_bootstrap import doctor_auto_runtime_lines
+    from magent.tools.runtime_verify_bootstrap import doctor_auto_runtime_lines
 
     lines = doctor_auto_runtime_lines(workspace)
     path = runtime_verify_path(workspace)

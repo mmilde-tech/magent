@@ -12,9 +12,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.edit_line_budget import estimate_tool_line_change
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.config import PermissionMode
+from magent.core.edit_line_budget import estimate_tool_line_change
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
 
 SCRIPT = "".join(f"    const body{i} = makeBody({i}, 'orbit-{i}');\n" for i in range(200))
 PAGE = (

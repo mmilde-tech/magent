@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.harness_user_suffix import (
+from magent.core.harness_user_suffix import (
     strip_harness_suffixes_from_all_user_messages,
     strip_harness_suffixes_from_prior_user_messages,
     strip_harness_user_suffixes,

@@ -13,13 +13,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.llm_limits import effective_llm_max_tokens
-from core.tool_registry import ToolContext, execute_tool
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.llm_limits import effective_llm_max_tokens
+from magent.core.tool_registry import ToolContext, execute_tool
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
-from tools.write_file_guard import salvage_truncated_write
+from magent.tools.write_file_guard import salvage_truncated_write
 
 PART1 = 'const label = "a\\\\b";\nfunction first() {\n  return 1;\n}\nfunction second() {\n'
 PART2 = "  return 2;\n}\n"
@@ -100,7 +100,7 @@ class LoopTests(unittest.TestCase):
         session = AgentSession(
             workspace=self.ws, model_id="fake-model", permission=PermissionMode.EDIT, streaming=False
         )
-        loop = "core.execution_loop."
+        loop = "magent.core.execution_loop."
         with (
             patch(
                 loop + "complete_chat",
@@ -167,9 +167,9 @@ class LimitTests(unittest.TestCase):
         for ctx, cap in ((65536, 16384), (40960, 10240), (8192, 1024), (None, 8192)):
             with (
                 self.subTest(ctx),
-                patch("core.llm_limits.loaded_context_tokens", return_value=ctx),
-                patch("core.llm_limits.LLM_MAX_TOKENS", 16384),
-                patch("core.llm_limits.LLM_MAX_TOKENS_UNKNOWN_CTX", 8192),
+                patch("magent.core.llm_limits.loaded_context_tokens", return_value=ctx),
+                patch("magent.core.llm_limits.LLM_MAX_TOKENS", 16384),
+                patch("magent.core.llm_limits.LLM_MAX_TOKENS_UNKNOWN_CTX", 8192),
             ):
                 self.assertEqual(effective_llm_max_tokens("m"), cap)
 

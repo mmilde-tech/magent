@@ -60,7 +60,7 @@ def is_protected_workspace_path(rel_path: str) -> bool:
 
 def workspace_relative_path(workspace: Path, user_path: str) -> str:
     """Resolve user path and return a workspace-relative posix string for policy checks."""
-    from security.workspace_guard import resolve_in_workspace
+    from magent.security.workspace_guard import resolve_in_workspace
 
     try:
         resolved = resolve_in_workspace(workspace, user_path)

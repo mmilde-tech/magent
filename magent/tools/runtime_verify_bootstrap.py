@@ -14,9 +14,9 @@ from typing import Any
 
 import yaml
 
-import config
-from tools.builtin_web_smoke import _entry_html
-from tools.runtime_verify_config import load_runtime_verify_config, runtime_verify_path
+from magent import config
+from magent.tools.builtin_web_smoke import _entry_html
+from magent.tools.runtime_verify_config import load_runtime_verify_config, runtime_verify_path
 
 _RUNTIME_YAML_REL = ".local-agent/runtime-verify.yaml"
 
@@ -489,8 +489,8 @@ def behavioral_verify_wanted(
     _ = user_text
     if not config.RUNTIME_VERIFY_AUTO_BOOTSTRAP:
         return False
-    from core.project_profile import ProjectKind, get_project_profile
-    from core.turn_integrity import touched_includes_web_surface
+    from magent.core.project_profile import ProjectKind, get_project_profile
+    from magent.core.turn_integrity import touched_includes_web_surface
 
     prof = get_project_profile(workspace)
     if prof.kind == ProjectKind.STATIC_WEB and touched_includes_web_surface(touched_paths):

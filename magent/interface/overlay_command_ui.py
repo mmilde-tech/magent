@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from rich.markup import escape
 
-from interface.chat_palette import CMD, DISPLAY_NAME, ERROR, FG_DIM, LABEL_AGENT, LABEL_TOOL, SUCCESS
-from interface.terminal_ui import AgentUI
-from security.package_install import PackageInstallRequest
+from magent.interface.chat_palette import CMD, DISPLAY_NAME, ERROR, FG_DIM, LABEL_AGENT, LABEL_TOOL, SUCCESS
+from magent.interface.terminal_ui import AgentUI
+from magent.security.package_install import PackageInstallRequest
 
 
 class OverlayCollectUI(AgentUI):
@@ -86,8 +86,8 @@ class OverlayCollectUI(AgentUI):
         self._add(f"[bold {LABEL_AGENT}]Diff[/]\n[{FG_DIM}]{escape(text[:6000])}[/]")
 
     def show_edit_diff(self, info: dict) -> None:
-        from config import MAX_EDIT_DIFF_LINES
-        from security.diff_format import format_diff_markup, truncate_unified_diff
+        from magent.config import MAX_EDIT_DIFF_LINES
+        from magent.security.diff_format import format_diff_markup, truncate_unified_diff
 
         path = info.get("path", "?")
         raw = info.get("diff", "")
@@ -161,7 +161,7 @@ class OverlayCollectUI(AgentUI):
                 self.status(line)
 
     def syntax_gate_summary(self, report) -> None:
-        from tools.verification import SyntaxGateReport
+        from magent.tools.verification import SyntaxGateReport
 
         if not isinstance(report, SyntaxGateReport):
             return
@@ -186,7 +186,7 @@ class OverlayCollectUI(AgentUI):
         path_crosscheck: str | None = None,
         explore_read_turn: bool = False,
     ) -> None:
-        from core.turn_completion import format_turn_completion_block
+        from magent.core.turn_completion import format_turn_completion_block
 
         self.status(
             format_turn_completion_block(

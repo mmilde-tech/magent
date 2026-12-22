@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.turn_completion import TurnTrustReport, assistant_text_after_disk_edits
+from magent.core.turn_completion import TurnTrustReport, assistant_text_after_disk_edits
 
 
 class SmokeFinishHonestyTests(unittest.TestCase):

@@ -3,8 +3,8 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from core import lmstudio
-from core.lmstudio import LlmInfo
+from magent.core import lmstudio
+from magent.core.lmstudio import LlmInfo
 
 
 class ReconcileModelChoiceTests(unittest.TestCase):

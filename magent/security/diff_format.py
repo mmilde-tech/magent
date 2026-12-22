@@ -9,7 +9,7 @@ import re
 
 from rich.markup import escape
 
-from interface.chat_palette import ACCENT, DIFF_ADD, DIFF_DEL, FG_DIM
+from magent.interface.chat_palette import ACCENT, DIFF_ADD, DIFF_DEL, FG_DIM
 
 _RICH_MARKUP_TAG = re.compile(r"\[/?[^\]]+\]")
 

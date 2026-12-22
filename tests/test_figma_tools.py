@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.figma_config import figma_root, figma_tools_enabled
-from core.figma_tool_schemas import FIGMA_TOOL_NAMES
-from core.tool_args_required import missing_required_tool_args
-from tools.figma_tools import invoke_figma_tool
+from magent.core.figma_config import figma_root, figma_tools_enabled
+from magent.core.figma_tool_schemas import FIGMA_TOOL_NAMES
+from magent.core.tool_args_required import missing_required_tool_args
+from magent.tools.figma_tools import invoke_figma_tool
 
 
 class FigmaConfigTests(unittest.TestCase):
@@ -52,7 +52,7 @@ class FigmaBridgeTests(unittest.TestCase):
             import shutil
             import subprocess
 
-            from core.figma_config import figma_bridge_script, find_node_executable
+            from magent.core.figma_config import figma_bridge_script, find_node_executable
 
             node = find_node_executable()
             if not node:

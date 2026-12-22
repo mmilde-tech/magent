@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.conversation import build_system_prompt
+from magent.config import PermissionMode
+from magent.core.conversation import build_system_prompt
 
 
 class WebFileLayoutPromptTests(unittest.TestCase):

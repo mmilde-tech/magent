@@ -107,6 +107,12 @@ with only low-risk changes; 1.0 follows the phases below.
 
 ## Phase 1 — Package restructure and user state dirs (M) → 0.3.0
 
+> **Status (2026-12-23):** implemented on branch `phase-1-package` (core) + `core-0.3-package` (Desktop bridge
+> calls the shim). 792 unittest / 863 pytest green on Windows. Open: Linux CI run, pipx install in a clean VM,
+> Desktop end-to-end check (chat + confirm + MCP). Deviation: migration runs when `config` is first imported
+> (one place for CLI, Desktop and scripts) instead of per state file; per-file switches were not needed
+> because every state path already derives from `config.AGENT_STATE_DIR` / `STATE_DIR`.
+
 **Goal:** `pipx install magent-agent` works on Windows and Linux; nothing changes for git-clone users or Desktop.
 
 ### 1.1 Move code into one package

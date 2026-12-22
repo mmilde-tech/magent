@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from core.fix_plan import FixPlanState
+from magent.core.fix_plan import FixPlanState
 
 
 def should_offer_completion_nudge(

@@ -13,7 +13,7 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
-import config
+from magent import config
 
 MAX_SKILL_BODY_CHARS = 14_000
 _FRONT_MATTER = re.compile(r"^---\s*\n.*?\n---\s*\n", re.DOTALL)
@@ -27,13 +27,14 @@ class SkillEntry:
     source: str  # "workspace" | "global" | "bundled"
     triggers: tuple[str, ...] = ()  # words or phrases that make this skill fit a request
     packages: tuple[str, ...] = ()  # only for projects whose package.json names one of these
+    needs: tuple[str, ...] = ()  # "code": only when the workspace already has project files
 
 
 def _starter_skills_dir() -> Path:
     override = os.environ.get("MAGENT_STARTER_SKILLS_DIR", "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    return config.APP_DIR / "starter-skills"
+    return config.PACKAGE_DIR / "starter-skills"
 
 
 def workspace_skills_dir(workspace: Path) -> Path:
@@ -133,6 +134,7 @@ def _read_skill_file(path: Path, source: str) -> SkillEntry | None:
         source=source,
         triggers=_meta_list(text, "triggers"),
         packages=_meta_list(text, "packages"),
+        needs=_meta_list(text, "needs"),
     )
 
 
@@ -146,9 +148,42 @@ def _meta_list(text: str, key: str) -> tuple[str, ...]:
 SKILL_TAG = "[mAgent skill]"
 
 
+def workspace_has_project_files(workspace: Path) -> bool:
+    """True when the workspace holds any file outside hidden folders (``.local-agent``, ``.git`` …)."""
+    try:
+        stack = [workspace]
+        while stack:
+            for child in stack.pop().iterdir():
+                if child.name.startswith(".") or child.name in ("node_modules", "__pycache__"):
+                    continue
+                if child.is_file():
+                    return True
+                if child.is_dir():
+                    stack.append(child)
+    except OSError:
+        return True  # unreadable: do not hide skills
+    return False
+
+
+def _trigger_matches(trigger: str, asked: str) -> bool:
+    """A trigger also matches its longer forms ("drag" finds "dragging"); ``excel$`` matches the whole
+    word only (not "excellent")."""
+    whole = trigger.endswith("$")
+    word = trigger[:-1] if whole else trigger
+    if not word:
+        return False
+    tail = r"(?!\w)" if whole else ""
+    return re.search(rf"(?<!\w){re.escape(word)}{tail}", asked) is not None
+
+
 def select_skills(workspace: Path, user_text: str, *, limit: int = 2) -> list[SkillEntry]:
-    """Skills that fit the request: named by the user, or with a matching trigger word."""
+    """Skills that fit the request: named by the user, or with a matching trigger word.
+
+    A skill with ``needs: code`` (debugging, extending an app) is skipped in an empty workspace unless the
+    user names it: words like "fix errors" in a build-from-scratch request do not make it a bug hunt.
+    """
     asked = " ".join(user_text.lower().split())
+    has_code: bool | None = None
     try:
         package = (workspace / "package.json").read_text(encoding="utf-8", errors="replace").lower()
     except OSError:
@@ -159,8 +194,12 @@ def select_skills(workspace: Path, user_text: str, *, limit: int = 2) -> list[Sk
         score = 10 if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", asked) and "-" in name else 0
         if not score and ent.packages and not any(f'"{p}"' in package for p in ent.packages):
             continue
-        # A trigger also matches its longer forms: "drag" finds "dragging".
-        score += sum(1 for t in ent.triggers if re.search(rf"(?<!\w){re.escape(t)}", asked))
+        if not score and "code" in ent.needs:
+            if has_code is None:
+                has_code = workspace_has_project_files(workspace)
+            if not has_code:
+                continue
+        score += sum(1 for t in ent.triggers if _trigger_matches(t, asked))
         if score:
             # The user's own skills win over the general ones that ship with mAgent.
             own = not (_starter_skills_dir() / ent.path.parent.name).is_dir()

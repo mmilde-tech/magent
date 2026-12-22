@@ -5,13 +5,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.conversation import build_system_prompt
-from core.tool_registry import ToolContext, execute_tool
-from interface.commands import handle_slash_command
-from memory import project_notes as pn
-from memory.project_history import TurnMemoryRecord, append_turn_memory
-from memory.project_memory import NORTH_STAR_FILE, ensure_project_memory
+from magent.config import PermissionMode
+from magent.core.conversation import build_system_prompt
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.interface.commands import handle_slash_command
+from magent.memory import project_notes as pn
+from magent.memory.project_history import TurnMemoryRecord, append_turn_memory
+from magent.memory.project_memory import NORTH_STAR_FILE, ensure_project_memory
 from tests import test_fix_passes as loop
 
 

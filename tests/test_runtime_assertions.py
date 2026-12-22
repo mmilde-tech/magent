@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import unittest
 
-from tools.runtime_assertions import (
+from magent.tools.runtime_assertions import (
     _check_style_rules,
     _css_prop_js,
     normalize_step,
     tool_verify_runtime,
 )
-from tools.runtime_verify_config import (
+from magent.tools.runtime_verify_config import (
     _touch_matches,
     evaluate_runtime_verify_gate,
     runtime_verify_gate_nudge_message,

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.context_pins import invalidate_pin_for_path
+from magent.core.context_pins import invalidate_pin_for_path
 
 
 class ContextPinTests(unittest.TestCase):

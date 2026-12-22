@@ -12,7 +12,7 @@ from pathlib import Path
 
 def magent_install_root() -> Path:
     """mAgent package root (contains scripts/run_edit_evals.py)."""
-    return Path(__file__).resolve().parents[2]
+    return Path(__file__).resolve().parents[3]
 
 
 def is_magent_source_workspace(workspace: Path) -> bool:
@@ -26,6 +26,7 @@ def fixture_roots_for_workspace(workspace: Path) -> list[Path]:
     roots: list[Path] = []
     for rel in (
         w / "evals" / "edit_repair" / "fixtures",
+        w / "magent" / "evals" / "edit_repair" / "fixtures",
         w / ".local-agent" / "edit_repair" / "fixtures",
     ):
         if rel.is_dir():

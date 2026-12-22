@@ -8,7 +8,7 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
-import config
+from magent import config
 
 CATALOG_FILE = config.AGENT_STATE_DIR / "coder_models.json"
 ACTIVE_FILE = config.AGENT_STATE_DIR / "active_coder_model.json"

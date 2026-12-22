@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import config
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from tools import web_search
+from magent import config
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.tools import web_search
 
 DDG_PAGE = """
 <div class="result"><a rel="nofollow" class="result__a"

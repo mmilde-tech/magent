@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-import config
+from magent import config
 
 
 @dataclass(frozen=True)

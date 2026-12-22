@@ -13,9 +13,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.context_manager import estimate_message_chars
-from core.text_sanitize import strip_think_blocks
-from core.turn_guidance import is_context_compact_summary, is_gate_nudge_content
+from magent.core.context_manager import estimate_message_chars
+from magent.core.text_sanitize import strip_think_blocks
+from magent.core.turn_guidance import is_context_compact_summary, is_gate_nudge_content
 
 # Below this size the old turns are cheap enough to keep word for word.
 KEEP_HISTORY_CHARS = 20_000

@@ -13,8 +13,8 @@ from openai.types.chat.chat_completion_message_tool_call import (
     Function,
 )
 
-from core.tool_call_heal import heal_message_tool_calls, still_needs_structured_retry
-from core.tool_call_parse import tool_calls_need_structured_retry
+from magent.core.tool_call_heal import heal_message_tool_calls, still_needs_structured_retry
+from magent.core.tool_call_parse import tool_calls_need_structured_retry
 
 _SCHEMAS = [
     {"type": "function", "function": {"name": "list_directory"}},

@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.edit_result_enrich import enrich_edit_result
+from magent.core.edit_result_enrich import enrich_edit_result
 
 
 class EditResultEnrichTests(unittest.TestCase):

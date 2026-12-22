@@ -9,10 +9,10 @@ import fnmatch
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from config import PermissionMode
-from security.permissions import can_run_shell
-from core.shell_runtime import shell_name
-from tools.terminal import shell_command_blocked, tool_run_terminal
+from magent.config import PermissionMode
+from magent.security.permissions import can_run_shell
+from magent.core.shell_runtime import shell_name
+from magent.tools.terminal import shell_command_blocked, tool_run_terminal
 
 VERIFY_FILE = ".local-agent/verify.yaml"
 DEFAULT_TIMEOUT = 180

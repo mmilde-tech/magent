@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.edit_js_regression import maybe_revert_js_regression
-from security.backups import BackupStore
-from tools.web_console_probe import new_js_errors_since_baseline
+from magent.core.edit_js_regression import maybe_revert_js_regression
+from magent.security.backups import BackupStore
+from magent.tools.web_console_probe import new_js_errors_since_baseline
 
 
 class JsRegressionTests(unittest.TestCase):

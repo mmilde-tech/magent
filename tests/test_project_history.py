@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from memory.project_history import (
+from magent.memory.project_history import (
     TurnMemoryRecord,
     append_turn_memory,
     clear_turn_history,
     refresh_north_star,
 )
-from memory.project_memory import load_project_memory_summary
+from magent.memory.project_memory import load_project_memory_summary
 
 
 class ProjectHistoryTests(unittest.TestCase):

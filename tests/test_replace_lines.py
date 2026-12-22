@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from tools.filesystem import tool_replace_lines
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.tools.filesystem import tool_replace_lines
 
 
 class ReplaceLinesTests(unittest.TestCase):

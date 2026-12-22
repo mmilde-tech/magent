@@ -9,8 +9,8 @@ from __future__ import annotations
 import os
 import re
 
-import config
-from core import lmstudio
+from magent import config
+from magent.core import lmstudio
 
 
 def _profile_default_ctx() -> int:

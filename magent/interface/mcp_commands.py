@@ -12,8 +12,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-import config
-from core.mcp_config import (
+from magent import config
+from magent.core.mcp_config import (
     SCOPE_PROJECT,
     SCOPE_USER,
     McpConfigError,
@@ -22,7 +22,7 @@ from core.mcp_config import (
     set_server_enabled,
     set_tool_flag,
 )
-from core.mcp_hub import McpHub, get_mcp_hub
+from magent.core.mcp_hub import McpHub, get_mcp_hub
 
 _USAGE = (
     "/mcp — list servers and status",

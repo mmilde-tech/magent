@@ -7,16 +7,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.shell_runtime import shell_name
-from memory.global_memory import load_global_memory
-from memory.project_memory import load_stable_project_memory
-from memory.project_notes import notes_prompt_block
-from core.skills import ensure_skills_dirs, skills_prompt_summary
-from memory.project_rules import load_project_rules
-from core.model_profiles import profile_prompt_addon
-from security.permissions import mode_label
+from magent import config
+from magent.config import PermissionMode
+from magent.core.shell_runtime import shell_name
+from magent.memory.global_memory import load_global_memory
+from magent.memory.project_memory import load_stable_project_memory
+from magent.memory.project_notes import notes_prompt_block
+from magent.core.skills import ensure_skills_dirs, skills_prompt_summary
+from magent.memory.project_rules import load_project_rules
+from magent.core.model_profiles import profile_prompt_addon
+from magent.security.permissions import mode_label
 
 PLAN_MODE_ADDON = """
 ## PLAN MODE (active)
@@ -219,7 +219,7 @@ def build_system_prompt(
 
     skills_block = ""
     try:
-        from core.tool_tiers import skill_tools_offered
+        from magent.core.tool_tiers import skill_tools_offered
 
         ensure_skills_dirs(ws)
         summary = skills_prompt_summary(ws)
@@ -260,7 +260,7 @@ def build_system_prompt(
 
     figma_block = ""
     try:
-        from core.figma_config import figma_root, figma_tools_enabled
+        from magent.core.figma_config import figma_root, figma_tools_enabled
 
         if figma_tools_enabled():
             root = figma_root()
@@ -276,7 +276,7 @@ def build_system_prompt(
         figma_block = ""
 
     core_rules = COMPACT_CORE_RULES
-    from core.mcp_hub import mcp_prompt_block
+    from magent.core.mcp_hub import mcp_prompt_block
 
     mcp_block = mcp_prompt_block(ws)
     autonomous_block = (

@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from core.turn_mode import build_turn_mode_report, compute_turn_mode_state, eval_expectation_errors
+from magent.core.turn_mode import build_turn_mode_report, compute_turn_mode_state, eval_expectation_errors
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures" / "intent"
 

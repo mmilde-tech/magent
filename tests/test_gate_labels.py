@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.verification import gate_failure_label
+from magent.tools.verification import gate_failure_label
 
 
 class GateLabelTests(unittest.TestCase):

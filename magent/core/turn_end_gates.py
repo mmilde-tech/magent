@@ -10,12 +10,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-import config
-from core.act_report_gate import missing_act_report_sections
-from core.browser_proof import BrowserProof, files_before
-from core.turn_budget import only_text_changed
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import (
+from magent import config
+from magent.core.act_report_gate import missing_act_report_sections
+from magent.core.browser_proof import BrowserProof, files_before
+from magent.core.turn_budget import only_text_changed
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import (
     ActReportGateCounters,
     DeliveryGateCounters,
     GateStepResult,
@@ -44,7 +44,7 @@ from core.turn_gates import (
     run_web_smoke_gate,
     run_work_claim_gate,
 )
-from interface.terminal_ui import AgentUI
+from magent.interface.terminal_ui import AgentUI
 
 TrimFn = Callable[[AgentUI | None], None]
 

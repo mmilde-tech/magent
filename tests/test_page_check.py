@@ -11,12 +11,12 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from core.browser_proof import NOT_PROVEN, BrowserProof, PageCheck, check_page_before_fix
-from core.intent_signals import html_paths_in_message, user_requests_missing_html_path
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import run_browser_proof_gate
-from core.turn_integrity import html_paths_referenced_in_user_message
-from tools.runtime_assertions import _playwright_missing, run_runtime_assertions
+from magent.core.browser_proof import NOT_PROVEN, BrowserProof, PageCheck, check_page_before_fix
+from magent.core.intent_signals import html_paths_in_message, user_requests_missing_html_path
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import run_browser_proof_gate
+from magent.core.turn_integrity import html_paths_referenced_in_user_message
+from magent.tools.runtime_assertions import _playwright_missing, run_runtime_assertions
 
 BUG = "Bug: the page loads without errors but there is no rendered animation on the canvas. Fix it."
 HTML = '<!DOCTYPE html><html><body><canvas id="c" width="80" height="60"></canvas><script src="app.js"></script></body></html>'
@@ -71,10 +71,10 @@ class GateTests(unittest.TestCase):
         problems = ["never started", "reads texture 1", "reads texture 2", "reads texture 3"]
         trust, seen = TurnTrustReport(), []
         with (
-            patch("tools.runtime_assertions._playwright_missing", return_value=None),
+            patch("magent.tools.runtime_assertions._playwright_missing", return_value=None),
             patch.object(BrowserProof, "verdict", return_value="passed"),
             patch(
-                "tools.runtime_assertions.run_runtime_assertions",
+                "magent.tools.runtime_assertions.run_runtime_assertions",
                 side_effect=[{"success": True, "passed": False, "failures": [p]} for p in problems],
             ),
         ):

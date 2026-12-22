@@ -15,16 +15,16 @@ import threading
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import config
-from tools.project_verify import VerifyGateReport
-from tools.verification import audit_html_sources
-from tools.web_coherence import (
+from magent import config
+from magent.tools.project_verify import VerifyGateReport
+from magent.tools.verification import audit_html_sources
+from magent.tools.web_coherence import (
     format_theme_background_unchanged_smoke_error,
     theme_smoke_nudge_lines,
 )
-from tools.web_smoke_dom import audit_flex_orphan_siblings
-from tools.web_smoke_styles import audit_page_contrast, contrast_skipped_for_report
-from tools.web_smoke_vision import smoke_screenshot_dir
+from magent.tools.web_smoke_dom import audit_flex_orphan_siblings
+from magent.tools.web_smoke_styles import audit_page_contrast, contrast_skipped_for_report
+from magent.tools.web_smoke_vision import smoke_screenshot_dir
 
 WEB_TOUCH_SUFFIXES = frozenset({".html", ".htm", ".css", ".js"})
 ENTRY_CANDIDATES = ("index.html", "Index.html")
@@ -255,7 +255,7 @@ def _run_checks(
     run_theme_toggle: bool,
     run_contrast: bool | None = None,
 ) -> tuple[list[str], list[str], list[dict[str, Any]]]:
-    from core.project_profile import ProjectKind, get_project_profile
+    from magent.core.project_profile import ProjectKind, get_project_profile
 
     if run_contrast is None:
         run_contrast = False
@@ -376,7 +376,7 @@ def _run_checks_all_pages(
 
 
 def should_run_builtin_web_smoke(workspace: Path, touched_paths: set[str] | list[str]) -> bool:
-    from core.project_profile import get_project_profile
+    from magent.core.project_profile import get_project_profile
 
     touched = [p.replace("\\", "/") for p in touched_paths]
     if not touched or not _touched_web_files(touched):
@@ -502,7 +502,7 @@ def run_builtin_web_smoke_now(
         report.passed = False
         return report
     entry_rel = entry.relative_to(ws).as_posix()
-    from core.intent_signals import user_requested_smoke_contrast_audit
+    from magent.core.intent_signals import user_requested_smoke_contrast_audit
 
     run_contrast = user_requested_smoke_contrast_audit(user_text, workspace)
     return _execute_web_smoke(
@@ -574,8 +574,8 @@ def evaluate_builtin_web_smoke(
     permission=None,
     user_text: str = "",
 ) -> VerifyGateReport:
-    from config import PermissionMode
-    from tools.web_smoke_dev import execute_dev_server_smoke, should_run_dev_server_smoke
+    from magent.config import PermissionMode
+    from magent.tools.web_smoke_dev import execute_dev_server_smoke, should_run_dev_server_smoke
 
     ws = workspace.resolve()
     perm = permission if permission is not None else PermissionMode.EDIT
@@ -594,7 +594,7 @@ def evaluate_builtin_web_smoke(
         )
         report.passed = False
         return report
-    from core.intent_signals import user_requested_smoke_contrast_audit
+    from magent.core.intent_signals import user_requested_smoke_contrast_audit
 
     return _execute_web_smoke(
         ws,
@@ -666,7 +666,7 @@ def builtin_web_smoke_nudge_message(
     workspace: Path | None = None,
     user_text: str = "",
 ) -> str:
-    from core.smoke_guidance import smoke_fix_scope_guidance
+    from magent.core.smoke_guidance import smoke_fix_scope_guidance
 
     parts = [
         smoke_fix_scope_guidance(user_text),

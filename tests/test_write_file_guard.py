@@ -4,10 +4,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from tools import filesystem as fs
-from tools.write_file_guard import (
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.tools import filesystem as fs
+from magent.tools.write_file_guard import (
     peek_write_file_path,
     write_file_arguments_unsafe,
     write_file_overwrite_blocked,

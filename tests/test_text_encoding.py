@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from tools import filesystem as fs
-from tools.text_encoding import TextReadFailure, decode_text_bytes, read_workspace_text_file
+from magent.config import PermissionMode
+from magent.tools import filesystem as fs
+from magent.tools.text_encoding import TextReadFailure, decode_text_bytes, read_workspace_text_file
 
 
 class TextEncodingTests(unittest.TestCase):

@@ -52,7 +52,7 @@ def run_workspace_edit_check(
     max_syntax_files: int = 60,
 ) -> WorkspaceCheckResult:
     """Syntax-validate touched (or a small sample of) project files; optional pytest."""
-    from tools.verification import tool_validate_syntax
+    from magent.tools.verification import tool_validate_syntax
 
     ws = workspace.resolve()
     candidates = _norm_paths(ws, touched_paths)

@@ -2,7 +2,8 @@
 name: debug-a-bug
 description: Find the cause of a bug and prove the fix, instead of guessing.
 version: 1.0.0
-triggers: bug, not work, doesn't, does not, isn't, do not, stops working, no longer, missing, jumps, broken, wrong, fails, failing, error, crash, loses, lost, stuck, freez, flicker, disappear, fix the, fix this, fix it, fix a
+triggers: bug, not work, doesn't, does not, isn't, stops working, no longer, missing, jumps, broken, wrong, fails, failing, error, crash, loses, lost, stuck, freez, flicker, disappear, fix the, fix this, fix it, fix a
+needs: code
 ---
 
 # debug-a-bug

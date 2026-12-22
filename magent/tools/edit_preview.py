@@ -11,9 +11,9 @@ import difflib
 from pathlib import Path
 from typing import Any
 
-from security.diff_format import diff_line_stats
-from security.workspace_guard import resolve_in_workspace
-from tools.patch_apply import apply_unified_patch_to_text
+from magent.security.diff_format import diff_line_stats
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.patch_apply import apply_unified_patch_to_text
 
 EDIT_PREVIEW_TOOLS = frozenset({"write_file", "edit_file", "apply_patch"})
 
@@ -57,7 +57,7 @@ def build_edit_preview(workspace: Path, name: str, args: dict[str, Any]) -> dict
         old_n = old_s.replace("\r\n", "\n").replace("\r", "\n")
         new_n = new_s.replace("\r\n", "\n").replace("\r", "\n")
         if str(args.get("end_string") or "").strip():
-            from core.block_edit import expand_block
+            from magent.core.block_edit import expand_block
 
             block, why = expand_block(text, old_n, str(args["end_string"]))
             if block is None:

@@ -27,8 +27,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 import httpx
 
-import config
-from core.mcp_config import McpConfigError, read_json_object, write_private_json
+from magent import config
+from magent.core.mcp_config import McpConfigError, read_json_object, write_private_json
 
 LOGIN_TIMEOUT_SEC = 300
 _EXPIRY_MARGIN_SEC = 60

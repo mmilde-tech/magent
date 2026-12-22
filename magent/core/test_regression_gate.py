@@ -9,8 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-import config
-from core.project_test_runner import (
+from magent import config
+from magent.core.project_test_runner import (
     TestRunOutcome,
     detect_test_runner,
     run_detected_tests,
@@ -47,7 +47,7 @@ def capture_test_regression_baseline(
     timeout = timeout_sec or config.TEST_REGRESSION_TIMEOUT_SEC
     cache_key = test_baseline_cache_key(workspace)
     command = " ".join(spec.argv)
-    from core.test_baseline_cache import load_cached_baseline, save_cached_baseline
+    from magent.core.test_baseline_cache import load_cached_baseline, save_cached_baseline
 
     cached = load_cached_baseline(workspace, cache_key=cache_key, command=command)
     if cached is not None and cached.ran:

@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.project_profile import ProjectKind, get_project_profile
+from magent import config
+from magent.config import PermissionMode
+from magent.core.project_profile import ProjectKind, get_project_profile
 
 # Slim tool set for typical bug-fix turns.
 SLIM_ACT_TOOL_NAMES = frozenset(
@@ -124,7 +124,7 @@ def filter_schemas_by_tier(
     else:
         allowed.discard("run_terminal")
 
-    from evals.edit_repair.discover import is_magent_source_workspace
+    from magent.evals.edit_repair.discover import is_magent_source_workspace
 
     if workspace is not None and is_magent_source_workspace(workspace):
         allowed |= MAINTAINER_TOOL_NAMES

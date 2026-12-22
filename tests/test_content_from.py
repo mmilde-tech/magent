@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.execution_loop import identical_tool_call_should_stop
-from core.tool_registry import ToolContext, execute_tool
+from magent.config import PermissionMode
+from magent.core.execution_loop import identical_tool_call_should_stop
+from magent.core.tool_registry import ToolContext, execute_tool
 
 PART2 = "".join(f"planets.push(makePlanet({i}));\n" for i in range(300))
 

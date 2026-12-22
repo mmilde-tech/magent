@@ -8,10 +8,10 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from config import PermissionMode
-from core.context_manager import doctor_context_lines
-from core.execution_loop import AgentRunResult, AgentSession
-from memory.session_memory import SessionRecord
+from magent.config import PermissionMode
+from magent.core.context_manager import doctor_context_lines
+from magent.core.execution_loop import AgentRunResult, AgentSession
+from magent.memory.session_memory import SessionRecord
 
 
 class PersistTranscriptTests(unittest.TestCase):

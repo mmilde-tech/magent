@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from memory.project_memory import FILES, ensure_project_memory, project_memory_root
+from magent.memory.project_memory import FILES, ensure_project_memory, project_memory_root
 
 SKIP_DIRS = {".git", "node_modules", ".venv", "venv", "__pycache__", ".local-agent", "dist", "build", ".next"}
 MAX_README = 4000
@@ -248,7 +248,7 @@ def write_heuristic_memory(workspace: Path, facts: dict[str, Any] | None = None)
 
 
 def _llm_refine_memory(workspace: Path, model_id: str, facts: dict[str, Any]) -> bool:
-    from core.openai_client import create_lm_studio_client
+    from magent.core.openai_client import create_lm_studio_client
 
     client = create_lm_studio_client()
     payload = json.dumps(

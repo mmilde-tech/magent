@@ -13,7 +13,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Any, Callable
 
-import config
+from magent import config
 
 _active: ContextVar["StepRecorder | None"] = ContextVar("magent_step_recorder", default=None)
 

@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from core.intent_signals import paths_in_message, user_has_edit_intent, user_message_part, user_read_only_intent
+from magent.core.intent_signals import paths_in_message, user_has_edit_intent, user_message_part, user_read_only_intent
 
 _SCOPE_TAG = "[mAgent file scope]"
 

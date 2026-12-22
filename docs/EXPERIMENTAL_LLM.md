@@ -1,6 +1,6 @@
 # LLM tuning (experimental)
 
-All flags below are **off by default** except where noted. Override with environment variables or `/settings` (persists in `magent/.local-agent/ui_settings.json`).
+All flags below are **off by default** except where noted. Override with environment variables or `/settings` (persists in `ui_settings.json` in the mAgent state folder, `%LOCALAPPDATA%\mAgent` on Windows).
 
 | Env var | Default | Meaning |
 |---------|---------|---------|
@@ -24,7 +24,7 @@ All flags below are **off by default** except where noted. Override with environ
 | `MAGENT_AUDIT_LOG` | on (`1`) | JSONL audit at `magent/logs/magent-audit.jsonl` |
 | `MAGENT_STREAM_VERBOSE` | on (`1`) | Fuller model text in activity log (`/verbose off` or `0` for compact) |
 | `MAGENT_LIVE_PREVIEW_MAX_CHARS` | `120` | Short live line in classic UI when verbose is off |
-| `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS` | (see `config.py`) | Max chars buffered into Textual activity log per stream chunk |
+| `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS` | (see `magent/config.py`) | Max chars buffered into Textual activity log per stream chunk |
 | `MAGENT_RUNTIME_VERIFY_GATE` | on (`1`) | Turn-end `.local-agent/runtime-verify.yaml` suites |
 | `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE` | on (`1`) | Skip gate when Playwright missing |
 | `MAGENT_LLM_CONTEXT_COMPACT` | on (`1`) | Summarize droppable turns before context drop |
@@ -34,8 +34,8 @@ All flags below are **off by default** except where noted. Override with environ
 
 ## JSON tools (item 6)
 
-`MAGENT_LLM_JSON_TOOLS=1` enables **experimental** strict function schemas in `core/llm_tools_mode.py`. Some LM Studio builds/models ignore or reject this — if tool calls break, set it back to `0` or toggle **Strict tool JSON** off in `/settings`.
+`MAGENT_LLM_JSON_TOOLS=1` enables **experimental** strict function schemas in `magent/core/llm_tools_mode.py`. Some LM Studio builds/models ignore or reject this — if tool calls break, set it back to `0` or toggle **Strict tool JSON** off in `/settings`.
 
 ## Model profiles
 
-Profiles live in `core/model_profiles.py`. Add a new entry or extend `_match_key()` — no changes to `execution_loop.py` required.
+Profiles live in `magent/core/model_profiles.py`. Add a new entry or extend `_match_key()` — no changes to `execution_loop.py` required.

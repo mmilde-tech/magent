@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from config import PermissionMode
+from magent.config import PermissionMode
 
 if TYPE_CHECKING:
-    from core.execution_loop import AgentSession
+    from magent.core.execution_loop import AgentSession
 
 
 def _restore_permission_if_stashed(session: AgentSession) -> None:

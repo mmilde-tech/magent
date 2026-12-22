@@ -8,7 +8,7 @@
 
 Most people never need this page: mAgent works with its defaults, and the common options are in **`/settings`** inside the app. Environment variables (`MAGENT_*`) override the defaults below.
 
-## Defaults in `config.py`
+## Defaults in `magent/config.py`
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -27,7 +27,7 @@ Most people never need this page: mAgent works with its defaults, and the common
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
-**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_LLM_MAX_TOKENS` (longest single reply, default `16384`), `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (default `magent/.local-agent`). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **MCP:** `MAGENT_MCP`, `MAGENT_MCP_CONFIRM`, `MAGENT_MCP_MAX_TOOLS` ([docs/MCP.md](MCP.md)). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`, `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default `120`, `0` off — caps line churn per file per turn). **Context:** `MAGENT_TOOL_SCHEMA_COMPACT` (default on), `MAGENT_TOOL_SCHEMA_MAX_DESC` (~120), `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (doctor-style budget ~2000 est. tokens); estimate: `python scripts/prompt_token_estimate.py`.
+**Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_LLM_MAX_TOKENS` (longest single reply, default `16384`), `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (sessions/backups/logs; default: the mAgent state folder, `%LOCALAPPDATA%\mAgent` on Windows), `MAGENT_AGENT_STATE_DIR` (whole state folder). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **MCP:** `MAGENT_MCP`, `MAGENT_MCP_CONFIRM`, `MAGENT_MCP_MAX_TOOLS` ([docs/MCP.md](MCP.md)). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`, `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default `120`, `0` off — caps line churn per file per turn). **Context:** `MAGENT_TOOL_SCHEMA_COMPACT` (default on), `MAGENT_TOOL_SCHEMA_MAX_DESC` (~120), `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (doctor-style budget ~2000 est. tokens); estimate: `python scripts/prompt_token_estimate.py`.
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 

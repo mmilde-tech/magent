@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import unittest
 
-from core.turn_integrity import (
+from magent.core.turn_integrity import (
     smoke_should_auto_retry,
     smoke_vision_skip_blocks_turn,
     touched_includes_web_surface,
     user_visual_qa_intent,
 )
-from tools.builtin_web_smoke import format_smoke_user_choice_prompt
-from tools.project_verify import VerifyGateReport
-from tools.web_smoke_vision import vision_issue_is_advisory
+from magent.tools.builtin_web_smoke import format_smoke_user_choice_prompt
+from magent.tools.project_verify import VerifyGateReport
+from magent.tools.web_smoke_vision import vision_issue_is_advisory
 
 
 class SmokeScopeTests(unittest.TestCase):

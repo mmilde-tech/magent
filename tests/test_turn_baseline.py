@@ -4,13 +4,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.turn_baseline import (
+from magent.core.turn_baseline import (
     TurnBaseline,
     capture_turn_baseline,
     filter_syntax_gate_with_baseline,
     split_syntax_failures,
 )
-from tools.verification import SyntaxGateReport
+from magent.tools.verification import SyntaxGateReport
 
 
 class TurnBaselineTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class TurnBaselineTests(unittest.TestCase):
         self.assertEqual(pre[0]["path"], "a.js")
 
     def test_smoke_filters_preexisting_js_error(self) -> None:
-        from core.turn_baseline import filter_web_smoke_failures
+        from magent.core.turn_baseline import filter_web_smoke_failures
 
         base = TurnBaseline(
             page_js_probe_ok=True,
@@ -78,7 +78,7 @@ class TurnBaselineTests(unittest.TestCase):
         self.assertEqual(len(pre), 1)
 
     def test_capture_disabled(self) -> None:
-        import config
+        from magent import config
 
         prev = config.GATE_BASELINE_ENABLED
         config.GATE_BASELINE_ENABLED = False

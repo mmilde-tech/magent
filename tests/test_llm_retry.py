@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.llm_retry import call_with_llm_retries, is_transient_llm_error
+from magent.core.llm_retry import call_with_llm_retries, is_transient_llm_error
 
 
 class LlmRetryTests(unittest.TestCase):

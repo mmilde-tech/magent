@@ -5,16 +5,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.fix_plan import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core.fix_plan import (
     FixPlanState,
     FixIssue,
     parse_report_issues,
     resolve_open_issues_on_turn_success,
 )
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
 
 
 class FixPlanTests(unittest.TestCase):

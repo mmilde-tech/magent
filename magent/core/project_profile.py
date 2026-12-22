@@ -122,7 +122,7 @@ def delivery_requires_index_html(
     """Whether delivery gate should enforce index.html for this workspace + intent."""
     if not requires_entry:
         return False
-    from core.turn_integrity import html_paths_referenced_in_user_message
+    from magent.core.turn_integrity import html_paths_referenced_in_user_message
 
     named = html_paths_referenced_in_user_message(user_text)
     if any(Path(p).name.lower() == "index.html" for p in named):

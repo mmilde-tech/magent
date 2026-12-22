@@ -12,7 +12,7 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from tools.validator_capabilities import (
+from magent.tools.validator_capabilities import (
     find_tsconfig,
     resolve_project_eslint,
     resolve_project_tsc,

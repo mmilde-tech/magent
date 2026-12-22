@@ -47,7 +47,7 @@ def usages_first_suffix(user_text: str) -> str:
 
 
 def snapshot_copy_turn_suffix(user_text: str) -> str:
-    from core.intent_signals import user_snapshot_copy_turn
+    from magent.core.intent_signals import user_snapshot_copy_turn
 
     if not user_snapshot_copy_turn(user_text):
         return ""
@@ -63,7 +63,7 @@ def snapshot_copy_turn_suffix(user_text: str) -> str:
 
 
 def revert_turn_suffix(user_text: str) -> str:
-    from core.intent_signals import user_revert_turn
+    from magent.core.intent_signals import user_revert_turn
 
     if not user_revert_turn(user_text):
         return ""
@@ -81,7 +81,7 @@ def revert_turn_suffix(user_text: str) -> str:
 
 
 def extend_existing_suffix(user_text: str, workspace) -> str:
-    from core.intent_signals import user_extend_existing_turn
+    from magent.core.intent_signals import user_extend_existing_turn
 
     if not user_extend_existing_turn(user_text, workspace):
         return ""

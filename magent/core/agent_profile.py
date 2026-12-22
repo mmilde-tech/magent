@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-import config
+from magent import config
 
 _PROFILE_NAMES = ("magent.profile.yaml", "magent.profile.yml")
 

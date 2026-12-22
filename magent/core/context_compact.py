@@ -10,16 +10,16 @@ from __future__ import annotations
 import time
 from typing import Any, Callable
 
-import config
-from core.context_manager import (
+from magent import config
+from magent.core.context_manager import (
     _drop_head_unit,
     _latest_user_turn,
     estimate_message_chars,
     repair_orphan_tool_calls,
 )
-from core.text_sanitize import strip_think_blocks
-from core.turn_guidance import CONTEXT_COMPACT_MARKER, is_context_compact_summary
-from core.turn_repair import sanitize_tool_history
+from magent.core.text_sanitize import strip_think_blocks
+from magent.core.turn_guidance import CONTEXT_COMPACT_MARKER, is_context_compact_summary
+from magent.core.turn_repair import sanitize_tool_history
 
 COMPACT_MARKER = CONTEXT_COMPACT_MARKER
 
@@ -246,7 +246,7 @@ def try_llm_compact_context(
 
     if on_activity:
         on_activity("Context near limit — summarizing earlier turns…")
-    from core.llm_chat import complete_chat
+    from magent.core.llm_chat import complete_chat
 
     prompt = _build_compact_prompt(transcript, prev)
     message, err, progress = complete_chat(

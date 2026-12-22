@@ -7,12 +7,12 @@ from __future__ import annotations
 
 import unittest
 
-from core.tool_registry import openai_tool_schemas
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import GateStepResult, WebSmokeGateCounters, run_web_smoke_gate
+from magent.core.tool_registry import openai_tool_schemas
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import GateStepResult, WebSmokeGateCounters, run_web_smoke_gate
 from unittest.mock import MagicMock
 
-import config
+from magent import config
 
 
 class ToolSmokeScopeTests(unittest.TestCase):

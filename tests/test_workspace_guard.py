@@ -10,7 +10,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from security.workspace_guard import resolve_in_workspace
+from magent.security.workspace_guard import resolve_in_workspace
 
 
 class WorkspaceGuardTests(unittest.TestCase):

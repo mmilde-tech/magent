@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
-from config import MODEL_SERVER_NAME
-from core.vision import model_supports_vision
+from magent.config import MODEL_SERVER_NAME
+from magent.core.vision import model_supports_vision
 
 
 def doctor_model_lines(model_id: str) -> list[str]:

@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import config
-from core import mcp_oauth
-from core.mcp_client import McpAuthRequired, McpCancelled, McpClient, McpClosed, McpError, connect
-from core.mcp_config import (
+from magent import config
+from magent.core import mcp_oauth
+from magent.core.mcp_client import McpAuthRequired, McpCancelled, McpClient, McpClosed, McpError, connect
+from magent.core.mcp_config import (
     McpConfigError,
     McpServerConfig,
     expand_vars,
@@ -101,7 +101,7 @@ class McpHub:
             try:
                 callback(self.workspace)
             except Exception:
-                from core.agent_log import agent_logger
+                from magent.core.agent_log import agent_logger
 
                 agent_logger().warning("MCP listener failed", exc_info=True)
 
@@ -227,7 +227,7 @@ class McpHub:
         try:
             tools = _bindings(st.cfg.name, client.list_tools())
         except McpError as exc:
-            from core.agent_log import agent_logger
+            from magent.core.agent_log import agent_logger
 
             agent_logger().warning("MCP %s: tool refresh failed: %s", st.cfg.name, exc)
             return

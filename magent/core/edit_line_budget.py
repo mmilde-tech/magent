@@ -12,11 +12,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from security.diff_format import diff_line_stats
-from security.protected_paths import normalize_rel_path
-from security.workspace_guard import resolve_in_workspace
-from tools.edit_preview import build_edit_preview
-from tools.filesystem import _normalize_newlines
+from magent.security.diff_format import diff_line_stats
+from magent.security.protected_paths import normalize_rel_path
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.edit_preview import build_edit_preview
+from magent.tools.filesystem import _normalize_newlines
 
 
 WRITE_BUDGET_TOOLS = frozenset(
@@ -92,7 +92,7 @@ def estimate_tool_line_change(
 
     if name == "replace_block":
         try:
-            from tools.block_resolve import resolve_block_span
+            from magent.tools.block_resolve import resolve_block_span
 
             before = target.read_text(encoding="utf-8", errors="replace")
             span = resolve_block_span(before, rel, str(args.get("selector", "") or ""))
@@ -137,7 +137,7 @@ def estimate_tool_line_change(
         return None
     removed = int(preview.get("lines_removed") or 0)
     if removed > 20:
-        from core.block_edit import removed_lines_exist_elsewhere
+        from magent.core.block_edit import removed_lines_exist_elsewhere
 
         gone = {
             line[1:]

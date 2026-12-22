@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import config
-from config import STATE_DIR
-from core.agent_log import _logs_dir
+from magent import config
+from magent.config import STATE_DIR
+from magent.core.agent_log import _logs_dir
 
 
 def _trace_path() -> Path:

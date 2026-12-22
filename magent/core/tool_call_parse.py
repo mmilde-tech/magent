@@ -141,7 +141,7 @@ def tool_calls_need_structured_retry(
     message: ChatCompletionMessage,
     tool_schemas: list[dict[str, Any]] | None,
 ) -> bool:
-    from core.tool_call_heal import still_needs_structured_retry
+    from magent.core.tool_call_heal import still_needs_structured_retry
 
     allowed = _allowed_names(tool_schemas)
     if message.tool_calls:

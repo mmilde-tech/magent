@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterator
 from urllib.parse import urlparse
 
-import config
+from magent import config
 
 LOG_PATH = config.AGENT_STATE_DIR / "llama-server.log"
 VISION_LOG_PATH = config.AGENT_STATE_DIR / "llama-vision-server.log"
@@ -39,7 +39,7 @@ def coder_model_path() -> Path:
     """Active coder GGUF (menu switch overrides MAGENT_LLAMA_MODEL for this process)."""
     if _runtime_coder_model:
         return Path(_runtime_coder_model)
-    from core.coder_model_catalog import load_persisted_active_path
+    from magent.core.coder_model_catalog import load_persisted_active_path
 
     persisted = load_persisted_active_path()
     if persisted is not None:
@@ -57,7 +57,7 @@ def switch_coder_model(path: Path, status_cb: Callable[[str], None] | None = Non
     path = path.resolve()
     if not path.is_file():
         return f"Model file not found: {path}"
-    from core.coder_model_catalog import persist_active_path
+    from magent.core.coder_model_catalog import persist_active_path
 
     if path == coder_model_path() and _coder_ready():
         return None

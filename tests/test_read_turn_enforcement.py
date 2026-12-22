@@ -7,15 +7,15 @@ from __future__ import annotations
 
 import unittest
 
-from core import intent_signals
-from core.intent_signals import (
+from magent.core import intent_signals
+from magent.core.intent_signals import (
     turn_scope_user_suffix,
     user_minimal_edit_scope,
     user_scoped_edit_turn,
     user_wants_smoke_driven_fixes,
 )
-from core.conversation import augment_user_text_for_read_turn
-from core.tool_registry import EXPLORE_READ_TOOL_NAMES, openai_tool_schemas
+from magent.core.conversation import augment_user_text_for_read_turn
+from magent.core.tool_registry import EXPLORE_READ_TOOL_NAMES, openai_tool_schemas
 
 
 class ReadTurnEnforcementTests(unittest.TestCase):

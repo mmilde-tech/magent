@@ -9,7 +9,7 @@ from typing import Any
 
 from textual.widgets import Static
 
-from core.context_meter import context_memory_meter_markup, snapshot_context_memory
+from magent.core.context_meter import context_memory_meter_markup, snapshot_context_memory
 
 
 class ContextMemoryMeter(Static):

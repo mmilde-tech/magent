@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-import config
-from core.intent_signals import (
+from magent import config
+from magent.core.intent_signals import (
     user_contrast_edit_task,
     user_has_edit_intent,
     user_layout_edit_turn,
@@ -213,7 +213,7 @@ def turn_activity_note(
     max_iterations: int | None = None,
 ) -> str | None:
     if config.HARNESS_SIMPLE_MODES:
-        from core.harness_mode import derive_harness_mode, harness_activity_note
+        from magent.core.harness_mode import derive_harness_mode, harness_activity_note
 
         mode = derive_harness_mode(state, ask_mode=ask_mode)
         budget = max_iterations if max_iterations is not None else max_iterations_for_mode(state)
@@ -243,7 +243,7 @@ def include_web_smoke_tools(
     if state.vision_fix_turn or state.file_scope_turn:
         return False
     if config.HARNESS_SIMPLE_MODES and workspace is not None:
-        from core.project_profile import get_project_profile
+        from magent.core.project_profile import get_project_profile
 
         return get_project_profile(workspace).static_http_smoke
     return (
@@ -254,7 +254,7 @@ def include_web_smoke_tools(
 
 def max_iterations_for_mode(state: TurnModeState, *, ask_mode: bool = False) -> int:
     if config.HARNESS_SIMPLE_MODES:
-        from core.harness_mode import max_iterations_harness
+        from magent.core.harness_mode import max_iterations_harness
 
         return max_iterations_harness(state, ask_mode=ask_mode)
     if state.smoke_fixup_turn:
@@ -310,7 +310,7 @@ def build_turn_mode_report(
     workspace: Path | None = None,
 ) -> TurnModeReport:
     max_it = max_iterations_for_mode(state, ask_mode=ask_mode)
-    from core.harness_mode import derive_harness_mode
+    from magent.core.harness_mode import derive_harness_mode
 
     return TurnModeReport(
         primary_mode=primary_mode_key(state, ask_mode=ask_mode),

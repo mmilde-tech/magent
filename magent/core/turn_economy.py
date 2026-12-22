@@ -18,10 +18,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import config
-from core.file_digest import file_content_digest
-from security.protected_paths import normalize_rel_path
-from tools.file_outline import file_symbols, find_symbol
+from magent import config
+from magent.core.file_digest import file_content_digest
+from magent.security.protected_paths import normalize_rel_path
+from magent.tools.file_outline import file_symbols, find_symbol
 
 _OUTLINE_MAX_ROWS = 120
 # The same request is answered from disk after this many refusals, so a turn can never get stuck.

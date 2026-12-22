@@ -14,39 +14,39 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import config
-from config import (
+from magent import config
+from magent.config import (
     MAX_WORK_CLAIM_RETRIES,
     PermissionMode,
     TURN_BUDGET_WARN_RATIO,
 )
-from core.llm_chat import complete_chat
-from core.openai_client import create_lm_studio_client
-from core import lmstudio
-from core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
-from core.llm_errors import friendly_llm_error, is_context_size_llm_error
-from core.llm_retry import is_transient_llm_error
-from core.tool_batch_guidance import ToolBatchGuidance
-from core.turn_repair import (
+from magent.core.llm_chat import complete_chat
+from magent.core.openai_client import create_lm_studio_client
+from magent.core import lmstudio
+from magent.core.context_manager import estimate_message_chars, repair_tool_arguments, trim_context
+from magent.core.llm_errors import friendly_llm_error, is_context_size_llm_error
+from magent.core.llm_retry import is_transient_llm_error
+from magent.core.tool_batch_guidance import ToolBatchGuidance
+from magent.core.turn_repair import (
     cap_tool_result,
     parse_tool_arguments,
     repair_orphan_tool_calls,
     sanitize_tool_history,
 )
-from core.llm_stream_stats import SessionTokenTotals, StreamProgress, chars_to_token_estimate
-from core.conversation import (
+from magent.core.llm_stream_stats import SessionTokenTotals, StreamProgress, chars_to_token_estimate
+from magent.core.conversation import (
     augment_user_text_for_read_turn,
     augment_user_text_for_vision_fix,
     augment_user_text_for_vision_qa,
     build_system_prompt_for_turn,
 )
-from core.persist_ui import PersistResult
-from core.file_digest import record_path_read_digest
-from core.llm_structured_tools import apply_llama_tool_hardening
-from core.structured_tool_policy import StructuredToolTurnState
-from core.step_trace import StepRecorder, active_recorder, loop_reflection_message
-from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
-from core.read_before_edit import (
+from magent.core.persist_ui import PersistResult
+from magent.core.file_digest import record_path_read_digest
+from magent.core.llm_structured_tools import apply_llama_tool_hardening
+from magent.core.structured_tool_policy import StructuredToolTurnState
+from magent.core.step_trace import StepRecorder, active_recorder, loop_reflection_message
+from magent.core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
+from magent.core.read_before_edit import (
     ReadBeforeEditGateReport,
     auto_satisfy_read_before_edit,
     read_before_edit_auto_satisfy_allowed,
@@ -54,14 +54,14 @@ from core.read_before_edit import (
     record_path_read,
     record_path_read_window,
 )
-from core.turn_completion import (
+from magent.core.turn_completion import (
     DeliveryGateReport,
     TurnTrustReport,
     assistant_disk_path_crosscheck,
 )
-from core.turn_mode import TurnModeReport
-from core.turn_setup import setup_turn
-from core.turn_gates import (
+from magent.core.turn_mode import TurnModeReport
+from magent.core.turn_setup import setup_turn
+from magent.core.turn_gates import (
     ActReportGateCounters,
     DeliveryGateCounters,
     ReadBeforeEditGateCounters,
@@ -76,23 +76,23 @@ from core.turn_gates import (
     WorkClaimGateCounters,
     run_web_smoke_gate,
 )
-from core.turn_end_gates import TurnEndGateContext, run_turn_end_gates
-from core.turn_guidance import push_guidance
-from core.syntax_remediation import (
+from magent.core.turn_end_gates import TurnEndGateContext, run_turn_end_gates
+from magent.core.turn_guidance import push_guidance
+from magent.core.syntax_remediation import (
     apply_syntax_autofixes,
     patch_failure_extra_hint,
     remediation_hints,
 )
-from tools.verification import evaluate_syntax_gate
-from core.edit_file_scope import (
+from magent.tools.verification import evaluate_syntax_gate
+from magent.core.edit_file_scope import (
     edit_file_scope_user_suffix,
     edit_scope_block_message,
     parse_user_edit_file_scope,
     path_allowed_by_edit_scope,
 )
-from core.browser_proof import NOT_PROVEN, NOT_PROVEN_NOTE, BrowserProof
-from core.edit_turn_guidance import web_repair_user_suffix
-from core.intent_signals import (
+from magent.core.browser_proof import NOT_PROVEN, NOT_PROVEN_NOTE, BrowserProof
+from magent.core.edit_turn_guidance import web_repair_user_suffix
+from magent.core.intent_signals import (
     turn_scope_user_suffix,
     user_contrast_edit_task,
     user_minimal_edit_scope,
@@ -106,27 +106,27 @@ from core.intent_signals import (
     user_revert_turn,
     user_web_repair_turn,
 )
-from core.turn_integrity import (
+from magent.core.turn_integrity import (
     snapshot_file_digests_for_delivery,
     user_explore_read_intent,
     user_fix_intent,
     work_claim_nudge,
     work_claim_without_disk_edit,
 )
-from core.vision import build_user_content, model_supports_vision
-from core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge_configured
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from interface.terminal_ui import AgentUI
-from memory.session_memory import SessionRecord
-from security.backups import BackupStore
-from security.autonomous import AutonomousDecision, autonomous_tool_decision, is_autonomous
-from security.confirm import outside_read_request, tool_needs_confirmation
-from security.permissions import can_run_shell
-from tools.verification import EDIT_TOUCH_TOOLS
+from magent.core.vision import build_user_content, model_supports_vision
+from magent.core.vision_bridge import apply_vision_bridge_for_text_model, vision_bridge_configured
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.interface.terminal_ui import AgentUI
+from magent.memory.session_memory import SessionRecord
+from magent.security.backups import BackupStore
+from magent.security.autonomous import AutonomousDecision, autonomous_tool_decision, is_autonomous
+from magent.security.confirm import outside_read_request, tool_needs_confirmation
+from magent.security.permissions import can_run_shell
+from magent.tools.verification import EDIT_TOUCH_TOOLS
 
 
-from core.text_sanitize import strip_think_blocks  # noqa: E402
-from core.verify_loop_guard import (
+from magent.core.text_sanitize import strip_think_blocks  # noqa: E402
+from magent.core.verify_loop_guard import (
     REDUNDANT_SMOKE_RESULT,
     REDUNDANT_VALIDATE_RESULT,
     redundant_runtime_verify_result,
@@ -223,7 +223,7 @@ def identical_tool_call_should_stop(seen_count: int, tool_name: str = "") -> boo
 
 def _sanitize_messages_for_persist(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Drop reasoning blocks from stored assistant text (smaller sessions, less re-sent noise)."""
-    from core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
+    from magent.core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
 
     out: list[dict[str, Any]] = []
     for m in strip_harness_suffixes_from_all_user_messages(messages):
@@ -405,8 +405,8 @@ class AgentSession:
                 ui.activity_note(msg)
 
         def _compact(msgs, target: int):
-            import config
-            from core.context_compact import try_llm_compact_context
+            from magent import config
+            from magent.core.context_compact import try_llm_compact_context
 
             if not config.LLM_CONTEXT_COMPACT_ENABLED or self.cancel_event.is_set():
                 return msgs, False
@@ -516,9 +516,9 @@ class AgentSession:
         run_check_passed: bool = False,
         fuzzy_edits: list[dict[str, str]] | None = None,
     ) -> AgentRunResult:
-        from core.edit_evals_autocheck import post_turn_auto_plumbing
-        from core.fix_plan import resolve_open_issues_on_turn_success
-        from core.issue_ledger import parse_fixed_ids
+        from magent.core.edit_evals_autocheck import post_turn_auto_plumbing
+        from magent.core.fix_plan import resolve_open_issues_on_turn_success
+        from magent.core.issue_ledger import parse_fixed_ids
 
         open_before = len(fix_plan_state.open_issues()) if fix_plan_state else 0
         resolve_open_issues_on_turn_success(
@@ -556,7 +556,7 @@ class AgentSession:
                 iterations=iteration,
                 error="Automatic post-edit verification failed — fix syntax or harness checks.",
             )
-        from core.git_snapshot import maybe_git_snapshot_after_turn
+        from magent.core.git_snapshot import maybe_git_snapshot_after_turn
 
         snap_note = maybe_git_snapshot_after_turn(
             self.workspace,
@@ -589,7 +589,7 @@ class AgentSession:
         if turn_trust.delivery == "passed":
             ui.delivery_gate_summary(DeliveryGateReport(passed=True))
         modified = sorted({p.replace("\\", "/") for p in touched_paths})
-        from core.turn_completion import mode_completion_footer
+        from magent.core.turn_completion import mode_completion_footer
 
         mode_footer = mode_completion_footer(
             ask_mode=self.ask_mode,
@@ -620,7 +620,7 @@ class AgentSession:
     def record_turn_to_project_memory(
         self, user_text: str, result: AgentRunResult
     ) -> None:
-        from memory.project_history import TurnMemoryRecord, append_turn_memory
+        from magent.memory.project_history import TurnMemoryRecord, append_turn_memory
 
         sid = self.session_record.id if self.session_record else "local"
         if self.planning_mode:
@@ -704,14 +704,14 @@ class AgentSession:
         try:
             self.session_record.save()
         except OSError as exc:
-            from core.agent_log import log_event
+            from magent.core.agent_log import log_event
 
             log_event(f"session persist failed: {exc}", level=40)
             return PersistResult(
                 rolled_back=rolled_back, save_ok=False, save_error=str(exc)
             )
         if run is not None and (run.error is not None or not run.finished):
-            from core.agent_log import log_event
+            from magent.core.agent_log import log_event
 
             log_event(
                 f"turn ended error={run.error!r} finished={run.finished} "
@@ -732,8 +732,8 @@ class AgentSession:
         A pass that fills the context re-reads the project. Starting the next issue from the
         saved ledger costs a few thousand tokens instead.
         """
-        from core.background_processes import end_of_request
-        from core.issue_ledger import load_ledger
+        from magent.core.background_processes import end_of_request
+        from magent.core.issue_ledger import load_ledger
 
         undo_marks = len(self._turn_undo_marks)
         self._request_change_start = len(self.backups.changes)
@@ -786,7 +786,7 @@ class AgentSession:
 
     def _save_note_from_message(self, user_text: str, ui: AgentUI) -> AgentRunResult | None:
         """A "remember: ..." message needs no model: save it and answer at once."""
-        from memory.project_notes import note_in_message, save_note
+        from magent.memory.project_notes import note_in_message, save_note
 
         fact = note_in_message(user_text)
         if not fact:
@@ -808,7 +808,7 @@ class AgentSession:
         self, user_text: str, result: AgentRunResult, *, resumed: bool, final: bool = True
     ) -> None:
         """Save what is done and what is left, so the next pass or session need not start over."""
-        from core.issue_ledger import (
+        from magent.core.issue_ledger import (
             TaskLedger,
             close_issues,
             load_ledger,
@@ -978,7 +978,7 @@ class AgentSession:
         self.cancel_event.clear()
         config.STREAM_VERBOSE = self.stream_verbose
         self._ensure_client()
-        from security.autonomous import wrap_ui_for_permission
+        from magent.security.autonomous import wrap_ui_for_permission
 
         # AUTONOMOUS: every Allow/Deny dialog this turn is answered without a human.
         ui = wrap_ui_for_permission(ui, self.permission)
@@ -1003,13 +1003,13 @@ class AgentSession:
         )
         if turn.model_error:
             return AgentRunResult(False, error=turn.model_error)
-        from core.edit_evals_autocheck import try_immediate_edit_eval_turn
+        from magent.core.edit_evals_autocheck import try_immediate_edit_eval_turn
 
         immediate = try_immediate_edit_eval_turn(
             self.workspace, user_text, ui, self.permission
         )
         if immediate is not None:
-            from core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
+            from magent.core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
 
             strip_harness_suffixes_from_prior_user_messages(self.messages)
             self.messages.append({"role": "user", "content": turn.user_content})
@@ -1058,9 +1058,9 @@ class AgentSession:
         pinned_read_ids: set[str] = set()
         pins_by_path: dict[str, str] = {}
         edit_failures_by_path: dict[str, int] = {}
-        from core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
+        from magent.core.harness_user_suffix import strip_harness_suffixes_from_prior_user_messages
 
-        from core.turn_history import collapse_finished_turns
+        from magent.core.turn_history import collapse_finished_turns
 
         strip_harness_suffixes_from_prior_user_messages(self.messages)
         self.messages, collapsed = collapse_finished_turns(self.messages, force=next_pass)
@@ -1105,8 +1105,8 @@ class AgentSession:
             and not read_only_turn
             and not self.ask_mode
         ):
-            from core.intent_signals import paths_in_message, user_has_edit_intent
-            from security.protected_paths import workspace_relative_path
+            from magent.core.intent_signals import paths_in_message, user_has_edit_intent
+            from magent.security.protected_paths import workspace_relative_path
 
             if user_has_edit_intent(user_text):
                 prefetch: list[str] = []
@@ -1138,7 +1138,7 @@ class AgentSession:
         repeat_nudge_sent = False
         invalid_tool_json_streak = 0
         abort_invalid_tool_json = False
-        from core.turn_economy import ReadLedger, ShellRepeatGuard
+        from magent.core.turn_economy import ReadLedger, ShellRepeatGuard
 
         read_ledger = ReadLedger(self.workspace)
         shell_repeats = ShellRepeatGuard()
@@ -1152,8 +1152,8 @@ class AgentSession:
         last_syntax_valid_path = ""
         verify_only_steps_since_edit = 0
         turn_change_start = len(self.backups.changes)
-        from core.turn_baseline import TurnBaseline, capture_turn_baseline
-        from core.turn_integrity import collect_target_paths, paths_mentioned
+        from magent.core.turn_baseline import TurnBaseline, capture_turn_baseline
+        from magent.core.turn_integrity import collect_target_paths, paths_mentioned
 
         _baseline_paths = sorted(
             paths_mentioned(user_text, workspace=self.workspace)
@@ -1162,8 +1162,8 @@ class AgentSession:
         _include_smoke = any(
             p.lower().endswith((".html", ".htm")) for p in _baseline_paths
         )
-        from core.project_profile import ProjectKind, get_project_profile
-        from tools.builtin_web_smoke import _entry_html
+        from magent.core.project_profile import ProjectKind, get_project_profile
+        from magent.tools.builtin_web_smoke import _entry_html
 
         _prof = get_project_profile(self.workspace)
         _include_console = (
@@ -1178,8 +1178,8 @@ class AgentSession:
         ctx.turn_baseline = turn_baseline
         test_regression_baseline = None
         if not read_only_turn and not tool_free_turn:
-            from core.project_test_consent import ensure_project_test_consent
-            from core.test_regression_gate import capture_test_regression_baseline
+            from magent.core.project_test_consent import ensure_project_test_consent
+            from magent.core.test_regression_gate import capture_test_regression_baseline
 
             if ensure_project_test_consent(
                 ui,
@@ -1296,7 +1296,7 @@ class AgentSession:
                             strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
                         )
                         if not gate_cap.passed:
-                            from tools.verification import syntax_gate_nudge_message
+                            from magent.tools.verification import syntax_gate_nudge_message
 
                             bonus = config.SYNTAX_STEP_BONUS_ITERATIONS
                             if (
@@ -1358,7 +1358,7 @@ class AgentSession:
                     ui.activity_note(
                         f"Turn budget {iteration}/{max_iters} — {budget}."
                     )
-                from core.turn_budget import STRATEGY_PIVOT_GUIDANCE, strategy_pivot_due
+                from magent.core.turn_budget import STRATEGY_PIVOT_GUIDANCE, strategy_pivot_due
 
                 if strategy_pivot_due(
                     iteration=iteration,
@@ -1397,7 +1397,7 @@ class AgentSession:
                                 hint, iteration, self.model_id, progress=progress
                             )
 
-                    from core.thinking_policy import step_thinking
+                    from magent.core.thinking_policy import step_thinking
 
                     # After a truncated reasoning reply, thinking stays off for one step.
                     step_think = (
@@ -1471,7 +1471,7 @@ class AgentSession:
                                 iterations=iteration,
                                 error="Turn cancelled.",
                             )
-                        from core import llama_server
+                        from magent.core import llama_server
 
                         ui.activity_note(
                             "Coder server offline — auto-recovering once (/server)…"
@@ -1549,7 +1549,7 @@ class AgentSession:
                     ctx.write_cut_off = False
                     salvaged_write = None
                     if message is not None and reply_hit_length_limit(llm_progress):
-                        from tools.write_file_guard import salvage_truncated_write_call
+                        from magent.tools.write_file_guard import salvage_truncated_write_call
 
                         # Before JSON repair, which keeps only the path of a cut-off call.
                         salvaged_write = salvage_truncated_write_call(
@@ -1625,7 +1625,7 @@ class AgentSession:
                         fixed = repair_tool_arguments(raw_args)
                         repaired_args.append(fixed)
                         if fixed != raw_args:
-                            from core.turn_repair import tool_arguments_json_is_repair_placeholder
+                            from magent.core.turn_repair import tool_arguments_json_is_repair_placeholder
 
                             if tool_arguments_json_is_repair_placeholder(fixed):
                                 ui.activity_note(
@@ -1701,7 +1701,7 @@ class AgentSession:
                                 "replace_block",
                                 "replace_lines",
                             ):
-                                from tools.write_file_guard import (
+                                from magent.tools.write_file_guard import (
                                     peek_write_file_path,
                                     write_file_truncated_recovery_hint,
                                 )
@@ -1736,7 +1736,7 @@ class AgentSession:
                         ui.tool_call(name, args)
                         tools_invoked.append(name)
                         if name == "write_file" and arg_dict.get("content_from"):
-                            from tools.write_file_guard import load_content_from
+                            from magent.tools.write_file_guard import load_content_from
 
                             # Resolved here so every later check sees the real content.
                             cf_err = load_content_from(self.workspace, arg_dict)
@@ -1754,11 +1754,11 @@ class AgentSession:
                                 continue
                             args = json.dumps(arg_dict, ensure_ascii=False)
                         if name == "write_file":
-                            from core.tool_args_required import (
+                            from magent.core.tool_args_required import (
                                 missing_required_tool_args,
                                 required_args_error,
                             )
-                            from tools.write_file_guard import (
+                            from magent.tools.write_file_guard import (
                                 write_file_arguments_unsafe,
                                 write_file_truncated_recovery_hint,
                             )
@@ -1940,12 +1940,12 @@ class AgentSession:
                             if allowed and name == "run_terminal":
                                 cmd_ok = str(arg_dict.get("command", "") or "").strip()
                                 if cmd_ok:
-                                    from security.shell_exfil import shell_exfil_never_allowlist
+                                    from magent.security.shell_exfil import shell_exfil_never_allowlist
 
                                     if not shell_exfil_never_allowlist(cmd_ok):
                                         self.allowed_shell_commands.add(cmd_ok)
                             if allowed and name == "run_check":
-                                from tools.run_check import run_check_command_label
+                                from magent.tools.run_check import run_check_command_label
 
                                 cmd_ok = run_check_command_label(
                                     self.workspace,
@@ -1955,13 +1955,13 @@ class AgentSession:
                                 if cmd_ok:
                                     self.allowed_shell_commands.add(cmd_ok)
                             if allowed and name == "run_tests":
-                                from core.project_test_runner import detected_test_command
+                                from magent.core.project_test_runner import detected_test_command
 
                                 cmd_ok = detected_test_command(self.workspace)
                                 if cmd_ok:
                                     self.allowed_shell_commands.add(cmd_ok)
                             if name == "write_file":
-                                from tools.write_file_guard import (
+                                from magent.tools.write_file_guard import (
                                     write_file_arguments_unsafe,
                                     write_file_truncated_recovery_hint,
                                     write_file_whole_file_risk,
@@ -2087,7 +2087,7 @@ class AgentSession:
                                 peek_note = ""
                                 peek_note_ready = False
                                 if config.READ_BEFORE_EDIT_AUTO_PEEK and tool_path:
-                                    from tools.filesystem import tool_read_file
+                                    from magent.tools.filesystem import tool_read_file
 
                                     peek_start, peek_end = 1, 45
                                     outline_note = ""
@@ -2100,7 +2100,7 @@ class AgentSession:
                                         if raw_peek.get("success") and raw_peek.get(
                                             "content"
                                         ):
-                                            from core.edit_peek import resolve_peek_window
+                                            from magent.core.edit_peek import resolve_peek_window
 
                                             window = resolve_peek_window(
                                                 name,
@@ -2111,7 +2111,7 @@ class AgentSession:
                                             if window:
                                                 peek_start, peek_end = window
                                             else:
-                                                from core.edit_peek import format_outline_peek
+                                                from magent.core.edit_peek import format_outline_peek
 
                                                 outline_note = format_outline_peek(
                                                     self.workspace, tool_path
@@ -2180,7 +2180,7 @@ class AgentSession:
                                     and tool_path
                                     and hasattr(ui, "confirm_action")
                                 ):
-                                    from tools.edit_preview import (
+                                    from magent.tools.edit_preview import (
                                         build_edit_preview,
                                         format_preview_confirm_body,
                                     )
@@ -2277,7 +2277,7 @@ class AgentSession:
                                         name, execute_tool(name, args, ctx)
                                     )
                                     if ctx.write_cut_off and result.get("success"):
-                                        from tools.write_file_guard import (
+                                        from magent.tools.write_file_guard import (
                                             write_file_continue_hint,
                                         )
 
@@ -2300,8 +2300,8 @@ class AgentSession:
                                         "then edit — do not call update_plan again with the same list.",
                                     )
                                     if hasattr(ui, "plan_update"):
-                                        from core.plan_checklist import parse_plan_checklist
-                                        from tools.skills_tools import tool_update_plan
+                                        from magent.core.plan_checklist import parse_plan_checklist
+                                        from magent.tools.skills_tools import tool_update_plan
 
                                         saved = tool_update_plan(self.workspace, "read")
                                         ui.plan_update(
@@ -2330,7 +2330,7 @@ class AgentSession:
                                 and tool_path
                                 and config.READ_STALE_GUARD_ENABLED
                             ):
-                                from core.file_digest import refresh_path_digest_after_write
+                                from magent.core.file_digest import refresh_path_digest_after_write
 
                                 refresh_path_digest_after_write(
                                     ctx.path_read_digests,
@@ -2339,7 +2339,7 @@ class AgentSession:
                                     tool_path,
                                 )
                                 self.path_read_digests_session.update(ctx.path_read_digests)
-                                from core.context_pins import invalidate_pin_for_path
+                                from magent.core.context_pins import invalidate_pin_for_path
 
                                 invalidate_pin_for_path(
                                     pins_by_path,
@@ -2364,7 +2364,7 @@ class AgentSession:
                                     if hint:
                                         batch_guidance.attach_hint(result, hint)
                                     if config.HARNESS_SIMPLE_MODES:
-                                        from core.harness_mode import (
+                                        from magent.core.harness_mode import (
                                             max_iterations_with_fix_plan,
                                         )
 
@@ -2380,7 +2380,7 @@ class AgentSession:
                                     if hasattr(ui, "fix_plan_update"):
                                         ui.fix_plan_update(fix_plan_state)
                             if name == "run_tests" and result.get("success"):
-                                from core.harness_progress import maybe_extend_step_budget
+                                from magent.core.harness_progress import maybe_extend_step_budget
 
                                 iter_limit = maybe_extend_step_budget(
                                     iter_limit=iter_limit,
@@ -2399,7 +2399,7 @@ class AgentSession:
                             ):
                                 read_ledger.record(tool_path, tc.id, result)
                                 record_path_read(paths_read_this_turn, tool_path)
-                                from core.context_pins import register_pin, tool_result_path
+                                from magent.core.context_pins import register_pin, tool_result_path
 
                                 pin_path = tool_result_path(name, result) or tool_path
                                 if pin_path:
@@ -2519,7 +2519,7 @@ class AgentSession:
                                         no_progress_by_path[rel_norm] = (
                                             no_progress_by_path.get(rel_norm, 0) + 1
                                         )
-                                        from core.edit_no_progress import no_progress_guidance
+                                        from magent.core.edit_no_progress import no_progress_guidance
 
                                         batch_guidance.attach_hint(
                                             result,
@@ -2548,7 +2548,7 @@ class AgentSession:
                                                     "match_mode": match_mode,
                                                 }
                                             )
-                                        from core.harness_progress import maybe_extend_step_budget
+                                        from magent.core.harness_progress import maybe_extend_step_budget
 
                                         iter_limit = maybe_extend_step_budget(
                                             iter_limit=iter_limit,
@@ -2628,7 +2628,7 @@ class AgentSession:
                                                 "lines into old_string (no literal \\n in JSON).",
                                             )
                                     if rel_path and name in EDIT_TOUCH_TOOLS:
-                                        from core.edit_failure_ladder import (
+                                        from magent.core.edit_failure_ladder import (
                                             ladder_nudge,
                                             record_attempt,
                                         )
@@ -2709,7 +2709,7 @@ class AgentSession:
                         ):
                             runtime_passed_since_edit = True
                             if web_repair_turn:
-                                from core.edit_turn_guidance import (
+                                from magent.core.edit_turn_guidance import (
                                     runtime_verify_passed_guidance,
                                 )
 
@@ -2732,7 +2732,7 @@ class AgentSession:
                                 )
                                 err_blob = json.dumps(result, ensure_ascii=False).lower()
                                 if user_wants_smoke_driven_fixes(user_text) and "contrast" in err_blob:
-                                    from core.smoke_guidance import smoke_midturn_guidance
+                                    from magent.core.smoke_guidance import smoke_midturn_guidance
 
                                     batch_guidance.attach_hint(
                                         result,
@@ -2915,7 +2915,7 @@ class AgentSession:
                     self.trim_messages(ui)
                     continue
 
-                from core.turn_budget import (
+                from magent.core.turn_budget import (
                     NO_TOOL_RETRY_GUIDANCE,
                     PROJECT_CHECK_GUIDANCE,
                     edit_turn_should_retry_without_tools,
@@ -3092,7 +3092,7 @@ class AgentSession:
 
                 if ctx.tests_passed_this_turn:
                     turn_trust.project_tests = "passed"
-                from core.visual_recreate import next_recreate_step
+                from magent.core.visual_recreate import next_recreate_step
 
                 recreate_step = next_recreate_step(
                     enabled=bool(modes.visual_recreate_turn)

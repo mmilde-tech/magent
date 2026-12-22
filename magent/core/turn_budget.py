@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from pathlib import Path
 
-import config
+from magent import config
 
 STRATEGY_PIVOT_GUIDANCE = (
     "Still no edit. Stop re-reading the same files. "
@@ -41,7 +41,7 @@ def unused_drafts(workspace: Path, touched_paths: Collection[str]) -> list[str]:
     Models sometimes write half a feature there as a draft and never move it into the project,
     then finish as if the work were done.
     """
-    from core.block_edit import removed_lines_exist_elsewhere
+    from magent.core.block_edit import removed_lines_exist_elsewhere
 
     out: list[str] = []
     for rel in sorted({p.replace("\\", "/").removeprefix("./") for p in touched_paths}):
@@ -98,8 +98,8 @@ def edit_turn_should_retry_without_tools(
     """A fix task that ends on the first reply with zero tool calls gets one retry."""
     if ask_mode or read_only or already_retried or iteration != 1:
         return False
-    from core.intent_signals import is_pure_question, user_fix_intent, user_has_edit_intent
-    from core.stability_guidance import user_needs_usage_list
+    from magent.core.intent_signals import is_pure_question, user_fix_intent, user_has_edit_intent
+    from magent.core.stability_guidance import user_needs_usage_list
 
     if is_pure_question(user_text):
         return False
@@ -120,7 +120,7 @@ def only_text_changed(paths: Collection[str]) -> bool:
 
 def project_has_runnable_tests(workspace: Path) -> bool:
     try:
-        from core.project_test_runner import detect_test_runner
+        from magent.core.project_test_runner import detect_test_runner
 
         return detect_test_runner(workspace) is not None
     except Exception:

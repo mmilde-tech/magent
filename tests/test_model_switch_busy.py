@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.model_switch import switch_session_model
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.model_switch import switch_session_model
 
 
 class ModelSwitchBusyTests(unittest.TestCase):

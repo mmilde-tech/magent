@@ -8,8 +8,8 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from core.skills import discover_skills, ensure_skills_dirs, load_skill_body, seed_starter_skills
-from tools.skills_tools import (
+from magent.core.skills import discover_skills, ensure_skills_dirs, load_skill_body, seed_starter_skills
+from magent.tools.skills_tools import (
     normalize_update_plan_args,
     tool_list_skills,
     tool_load_skill,
@@ -70,8 +70,8 @@ class SkillsTests(unittest.TestCase):
         self.assertIn("solitaire", text)
 
     def test_update_plan_via_registry_content_alias(self) -> None:
-        from core.tool_registry import ToolContext, execute_tool
-        from config import PermissionMode
+        from magent.core.tool_registry import ToolContext, execute_tool
+        from magent.config import PermissionMode
 
         with __import__("tempfile").TemporaryDirectory() as tmp:
             ws = Path(tmp)

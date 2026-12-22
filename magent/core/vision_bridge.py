@@ -12,12 +12,12 @@ from typing import Callable
 
 from openai import OpenAI
 
-import config
-from config import LLM_TIMEOUT_SEC, LM_STUDIO_API_KEY
-from core import lmstudio
-from core.llm_chat import complete_chat
-from core.text_sanitize import strip_think_blocks
-from core.vision import build_user_content, downscale_images_for_vision, model_supports_vision
+from magent import config
+from magent.config import LLM_TIMEOUT_SEC, LM_STUDIO_API_KEY
+from magent.core import lmstudio
+from magent.core.llm_chat import complete_chat
+from magent.core.text_sanitize import strip_think_blocks
+from magent.core.vision import build_user_content, downscale_images_for_vision, model_supports_vision
 
 _DESCRIBE_INSTRUCTION = """You describe screenshot(s) for a **coding assistant that cannot see images**.
 Be factual and concise: layout, visible text, colors, contrast, UI controls, errors on screen.
@@ -73,10 +73,10 @@ def apply_vision_bridge_for_text_model(
             "Set MAGENT_VISION_LLAMA_MODEL (E:\\models\\…VLM.gguf + mmproj) or "
             "MAGENT_VISION_MODEL_ID + MAGENT_VISION_LM_HOST; restart mAgent after setx.",
         )
-    from core.intent_signals import user_visual_recreate_intent
+    from magent.core.intent_signals import user_visual_recreate_intent
 
     recreate = user_visual_recreate_intent(user_text)
-    from core.llama_server import vision_server
+    from magent.core.llama_server import vision_server
 
     # The vision model is in memory only while it looks at these images.
     with vision_server(on_status) as start_err:
@@ -130,8 +130,8 @@ def describe_user_images(
             f"Model {model_id} does not look like a vision model — pick a VLM id for MAGENT_VISION_MODEL_ID",
         )
 
-    from core.intent_signals import user_visual_recreate_intent
-    from core.visual_recreate import (
+    from magent.core.intent_signals import user_visual_recreate_intent
+    from magent.core.visual_recreate import (
         CROP_INSTRUCTION,
         DESIGN_SPEC_INSTRUCTION,
         describe_region_crops,

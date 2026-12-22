@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-import config
+from magent import config
 
 # Outbound transfer / HTTP clients (not exhaustive — hints only).
 _NETWORK_RE = re.compile(

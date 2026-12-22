@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from tools.web_smoke_dev import dev_smoke_npm_script, should_run_dev_server_smoke
+from magent import config
+from magent.config import PermissionMode
+from magent.tools.web_smoke_dev import dev_smoke_npm_script, should_run_dev_server_smoke
 
 
 class WebSmokeDevTests(unittest.TestCase):

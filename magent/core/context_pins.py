@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-import config
+from magent import config
 
 
 def tool_result_path(tool_name: str, result: dict[str, Any]) -> str | None:

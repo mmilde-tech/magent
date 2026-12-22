@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from config import (
+from magent.config import (
     CONTEXT_LIMIT_CHARS,
     CONTEXT_LIMIT_TOKENS,
     CONTEXT_RESERVE_TOKENS,
@@ -23,7 +23,7 @@ def _tokens_to_chars(tokens: int) -> int:
 def loaded_context_tokens(model_id: str | None) -> int | None:
     if not model_id:
         return None
-    from core import lmstudio
+    from magent.core import lmstudio
 
     return lmstudio.model_context_tokens(model_id)
 
@@ -31,7 +31,7 @@ def loaded_context_tokens(model_id: str | None) -> int | None:
 def effective_structured_repair_max_tokens(model_id: str | None) -> int:
     """Tight cap for structured tool repair — avoids long hangs on big max_tokens."""
     base = effective_llm_max_tokens(model_id)
-    from config import LLAMA_STRUCTURED_REPAIR_MAX_TOKENS
+    from magent.config import LLAMA_STRUCTURED_REPAIR_MAX_TOKENS
 
     return min(base, max(512, LLAMA_STRUCTURED_REPAIR_MAX_TOKENS))
 

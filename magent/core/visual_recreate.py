@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-import config
+from magent import config
 
 DESIGN_SPEC_INSTRUCTION = """You write a build spec for a coding model that cannot see the image.
 The coder must rebuild this screen. Do not write a short caption.
@@ -197,11 +197,11 @@ def compare_built_page(
     pass_index: int,
 ) -> CompareResult:
     """Screenshot the built page and ask the vision model how it differs from the reference."""
-    from core.llm_chat import complete_chat
-    from core.text_sanitize import strip_think_blocks
-    from core.vision import build_user_content, downscale_images_for_vision
-    from core.vision_bridge import create_vision_client, vision_bridge_configured
-    from tools.builtin_web_smoke import capture_static_page_screenshot, resolve_primary_smoke_page
+    from magent.core.llm_chat import complete_chat
+    from magent.core.text_sanitize import strip_think_blocks
+    from magent.core.vision import build_user_content, downscale_images_for_vision
+    from magent.core.vision_bridge import create_vision_client, vision_bridge_configured
+    from magent.tools.builtin_web_smoke import capture_static_page_screenshot, resolve_primary_smoke_page
 
     refs = [p for p in reference_images if p.is_file()]
     if not refs:
@@ -225,7 +225,7 @@ def compare_built_page(
         max_edge=config.VISION_DESCRIBE_MAX_EDGE,
     )
     content = build_user_content(COMPARE_INSTRUCTION, paths)
-    from core.llama_server import vision_server
+    from magent.core.llama_server import vision_server
 
     with vision_server() as start_err:
         if start_err:

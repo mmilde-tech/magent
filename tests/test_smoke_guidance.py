@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-from core.smoke_guidance import smoke_fix_scope_guidance
-from tools.web_smoke_vision import vision_failure_blocks_smoke
+from magent.core.smoke_guidance import smoke_fix_scope_guidance
+from magent.tools.web_smoke_vision import vision_failure_blocks_smoke
 
 
 class SmokeGuidanceTests(unittest.TestCase):

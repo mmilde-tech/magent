@@ -27,7 +27,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from core.mcp_config import McpServerConfig, expand_vars
+from magent.core.mcp_config import McpServerConfig, expand_vars
 
 PROTOCOL_VERSION = "2025-06-18"
 _MAX_MESSAGE = 16_000_000

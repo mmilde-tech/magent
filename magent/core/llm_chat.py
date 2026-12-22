@@ -18,7 +18,7 @@ from openai.types.chat.chat_completion_message_tool_call import (
     Function,
 )
 
-from config import (
+from magent.config import (
     LLAMA_SERVER_ENABLED,
     LLM_REPEAT_PENALTY,
     LLM_STREAM_INCLUDE_USAGE,
@@ -27,12 +27,12 @@ from config import (
     LLM_TOP_P,
     WRITE_FILE_STREAM_WARN_CHARS,
 )
-from core.llm_limits import effective_llm_max_tokens
-from core.llm_retry import call_with_llm_retries, is_transient_llm_error
-from core.llm_tools_mode import experimental_tool_choice, prepare_chat_tools
-from core.model_profiles import adaptive_thinking_profile, profile_temperature
-from core.context_manager import estimate_message_chars
-from core.llm_stream_stats import (
+from magent.core.llm_limits import effective_llm_max_tokens
+from magent.core.llm_retry import call_with_llm_retries, is_transient_llm_error
+from magent.core.llm_tools_mode import experimental_tool_choice, prepare_chat_tools
+from magent.core.model_profiles import adaptive_thinking_profile, profile_temperature
+from magent.core.context_manager import estimate_message_chars
+from magent.core.llm_stream_stats import (
     StreamProgress,
     apply_prompt_progress,
     apply_server_timings,
@@ -40,7 +40,7 @@ from core.llm_stream_stats import (
     chars_to_token_estimate,
     prompt_progress_hint,
 )
-from core.text_sanitize import inside_think_block, strip_think_blocks
+from magent.core.text_sanitize import inside_think_block, strip_think_blocks
 
 LiveHook = Callable[[str, StreamProgress], None] | None
 
@@ -57,7 +57,7 @@ def _looks_like_tool_schema_spam(text: str) -> bool:
 def live_preview_text(buffer: str, *, max_chars: int | None = None) -> str:
     """Short status line from partial assistant output (activity bar, not full transcript)."""
     if max_chars is None:
-        import config
+        from magent import config
 
         if config.STREAM_VERBOSE:
             max_chars = config.STREAM_VERBOSE_LOG_MAX_CHARS
@@ -284,7 +284,7 @@ def complete_chat(
                     now = time.monotonic()
                     if now - last_live_at >= 0.5:
                         last_live_at = now
-                        from core.llm_stream_stats import reasoning_hint
+                        from magent.core.llm_stream_stats import reasoning_hint
 
                         _emit(reasoning_hint(progress, progress.elapsed_sec))
             if delta.content:
@@ -320,7 +320,7 @@ def complete_chat(
                     if on_live:
                         visible = strip_think_blocks(content_buf).strip()
                         if visible and visible != last_narrative_flush:
-                            import config
+                            from magent import config
 
                             if config.STREAM_VERBOSE:
                                 cap = config.STREAM_VERBOSE_LOG_MAX_CHARS
@@ -336,7 +336,7 @@ def complete_chat(
                                 _emit(flush)
                         _emit(f"Preparing tool(s): {', '.join(names)}")
                 if on_live and tool_acc:
-                    from tools.write_file_guard import write_file_stream_hint
+                    from magent.tools.write_file_guard import write_file_stream_hint
 
                     for idx in sorted(tool_acc):
                         fn = tool_acc[idx].get("function") or {}
@@ -386,7 +386,7 @@ def complete_chat(
     if progress.completion_tokens and progress.elapsed_sec > 0 and not progress.server_timings:
         progress.tokens_per_sec = progress.completion_tokens / progress.elapsed_sec
     try:
-        from core.step_trace import on_llm_call
+        from magent.core.step_trace import on_llm_call
 
         on_llm_call(progress)
     except Exception:

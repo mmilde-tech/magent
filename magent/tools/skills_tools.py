@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.skills import discover_skills, ensure_skills_dirs, load_skill_body
+from magent.core.skills import discover_skills, ensure_skills_dirs, load_skill_body
 
 MAX_PLAN_CHARS = 8_000
 PLAN_REL = ".local-agent/plan.md"

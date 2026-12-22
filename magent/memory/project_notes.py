@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from memory.project_memory import NORTH_STAR_FILE, ensure_project_memory, project_memory_root
+from magent.memory.project_memory import NORTH_STAR_FILE, ensure_project_memory, project_memory_root
 
 HEADING = "## Manual notes"
 LEARNED = "(learned) "

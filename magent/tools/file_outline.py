@@ -13,7 +13,7 @@ import warnings
 from dataclasses import dataclass
 from pathlib import Path
 
-from tools.block_resolve import BlockSpan, _brace_span, _brace_span_js_aware, resolve_block_span
+from magent.tools.block_resolve import BlockSpan, _brace_span, _brace_span_js_aware, resolve_block_span
 
 _JS_SUFFIXES = (".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".vue", ".svelte")
 _JS_TOP = re.compile(

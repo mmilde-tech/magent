@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from core.model_profiles import adaptive_thinking_profile
+from magent.core.model_profiles import adaptive_thinking_profile
 
 # After these the next reply turns a plan into edits: without reasoning it tends to
 # emit one tool call per change instead of batching them.

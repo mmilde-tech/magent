@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-import config
+from magent import config
 
 
 @dataclass(frozen=True)

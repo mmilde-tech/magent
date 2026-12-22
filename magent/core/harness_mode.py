@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-import config
-from core.fix_plan import FixPlanState
-from core.turn_mode import TurnModeState
+from magent import config
+from magent.core.fix_plan import FixPlanState
+from magent.core.turn_mode import TurnModeState
 
 HARNESS_EXPLORE = "explore"
 HARNESS_EDIT = "edit"

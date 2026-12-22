@@ -7,8 +7,8 @@
 
 import unittest
 
-from evals.edit_repair.mid.materialize import MID_ROOT, base_available
-from evals.edit_repair.runner import list_fixtures, run_plumbing
+from magent.evals.edit_repair.mid.materialize import MID_ROOT, base_available
+from magent.evals.edit_repair.runner import list_fixtures, run_plumbing
 
 
 class MidEvalTests(unittest.TestCase):

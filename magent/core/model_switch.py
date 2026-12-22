@@ -5,16 +5,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from core import lmstudio
-from core.coder_model_catalog import catalog_entries, entry_for_id
-from core.execution_loop import AgentSession
+from magent.core import lmstudio
+from magent.core.coder_model_catalog import catalog_entries, entry_for_id
+from magent.core.execution_loop import AgentSession
 
 
 def list_models_payload(current_id: str) -> dict[str, Any]:
-    from core import llama_server
-    from core.user_settings import load_and_apply
+    from magent.core import llama_server
+    from magent.core.user_settings import load_and_apply
 
-    import config
+    from magent import config
 
     load_and_apply()
     config.refresh_vision_settings()
@@ -47,9 +47,9 @@ def list_models_payload(current_id: str) -> dict[str, Any]:
 
 
 def _list_llama_catalog(current_id: str) -> dict[str, Any]:
-    from core import llama_server
+    from magent.core import llama_server
 
-    import config
+    from magent import config
 
     loaded_id: str | None = None
     try:
@@ -75,8 +75,8 @@ def _list_llama_catalog(current_id: str) -> dict[str, Any]:
 
 
 def switch_session_model(session: AgentSession, model_id: str) -> str | None:
-    import config
-    from core import llama_server
+    from magent import config
+    from magent.core import llama_server
 
     if getattr(session, "active_turns", 0) > 0:
         return (

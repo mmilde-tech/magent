@@ -9,14 +9,14 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-import config
-from interface.terminal_ui import AgentUI
-from tools.run_edit_evals import tool_run_edit_evals
+from magent import config
+from magent.interface.terminal_ui import AgentUI
+from magent.tools.run_edit_evals import tool_run_edit_evals
 
 HARNESS_PATH_PREFIXES = (
-    "core/",
-    "tools/",
-    "evals/edit_repair/",
+    "magent/core/",
+    "magent/tools/",
+    "magent/evals/edit_repair/",
     "scripts/run_edit_evals.py",
     "scripts/run_evals.py",
     "tests/test_run_edit_evals.py",
@@ -29,6 +29,7 @@ HARNESS_PATH_PREFIXES = (
 _LOCAL_FIXTURE_MARKERS = (
     ".local-agent/edit_repair/",
     "evals/edit_repair/fixtures/",
+    "magent/evals/edit_repair/fixtures/",
 )
 
 _EDIT_EVAL_INTENT = re.compile(
@@ -59,7 +60,7 @@ def harness_paths_touched(
         return False
     if workspace is None:
         return False
-    from evals.edit_repair.discover import is_magent_source_workspace
+    from magent.evals.edit_repair.discover import is_magent_source_workspace
 
     if not is_magent_source_workspace(workspace):
         return False
@@ -149,8 +150,8 @@ def run_edit_evals_for_user(
     ui: AgentUI,
     permission: object,
 ):
-    from core.execution_loop import AgentRunResult
-    from config import PermissionMode
+    from magent.core.execution_loop import AgentRunResult
+    from magent.config import PermissionMode
 
     mode = parse_edit_eval_mode(user_text)
     ui.status(f"Running edit-repair evals ({mode})…")
@@ -244,7 +245,7 @@ def post_turn_auto_plumbing(
         return False, None
     if not project_paths_touched(touched_paths):
         return False, None
-    from config import PermissionMode
+    from magent.config import PermissionMode
 
     mode = auto_verify_mode_for_turn(touched_paths, workspace)
     if mode == "plumbing":

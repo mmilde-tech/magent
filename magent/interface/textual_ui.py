@@ -13,14 +13,14 @@ from typing import TYPE_CHECKING
 
 from rich.markup import escape
 
-import config
-from config import (
+from magent import config
+from magent.config import (
     ACTIVITY_HEARTBEAT_LOG_SEC,
     MAX_QUEUED_PROMPTS,
     STREAM_PREVIEW_LOG_INTERVAL_SEC,
 )
-from core.llm_stream_stats import StreamProgress, format_token_count, progress_status_suffix
-from interface.chat_palette import (
+from magent.core.llm_stream_stats import StreamProgress, format_token_count, progress_status_suffix
+from magent.interface.chat_palette import (
     ACCENT,
     CMD,
     ERROR,
@@ -34,10 +34,10 @@ from interface.chat_palette import (
     log_section_break,
     timestamp,
 )
-from security.package_install import PackageInstallRequest, format_package_install_prompt
+from magent.security.package_install import PackageInstallRequest, format_package_install_prompt
 
 if TYPE_CHECKING:
-    from interface.textual_app import MAgentApp
+    from magent.interface.textual_app import MAgentApp
 
 
 class TextualAgentUI:
@@ -328,7 +328,7 @@ class TextualAgentUI:
         self._call_ui(self.app.append_step_timeline, event, label)
 
     def fix_plan_update(self, state: object | None) -> None:
-        from core.fix_plan import fix_plan_sidebar_markup
+        from magent.core.fix_plan import fix_plan_sidebar_markup
 
         self._call_ui(
             self.app.update_fix_plan_sidebar,
@@ -391,7 +391,7 @@ class TextualAgentUI:
             self._activity_line(line)
 
     def syntax_gate_summary(self, report) -> None:
-        from tools.verification import SyntaxGateReport
+        from magent.tools.verification import SyntaxGateReport
 
         if not isinstance(report, SyntaxGateReport):
             return
@@ -433,7 +433,7 @@ class TextualAgentUI:
         mode_footer: str | None = None,
         fuzzy_edits: list[dict[str, str]] | None = None,
     ) -> None:
-        from core.turn_completion import format_turn_completion_block
+        from magent.core.turn_completion import format_turn_completion_block
 
         block = format_turn_completion_block(
             modified_paths,
@@ -511,8 +511,8 @@ class TextualAgentUI:
         self._write(f"[bold {LABEL_AGENT}]Diff[/]\n[{FG_DIM}]{escape(text[:6000])}[/]")
 
     def show_edit_diff(self, info: dict) -> None:
-        from config import MAX_EDIT_DIFF_LINES
-        from security.diff_format import format_diff_markup, truncate_unified_diff
+        from magent.config import MAX_EDIT_DIFF_LINES
+        from magent.security.diff_format import format_diff_markup, truncate_unified_diff
 
         path = info.get("path", "?")
         raw = info.get("diff", "")

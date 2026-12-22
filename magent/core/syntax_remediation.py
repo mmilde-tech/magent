@@ -11,9 +11,9 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from interface.ui_protocol import AgentUI
-    from security.backups import BackupStore
-    from tools.verification import SyntaxGateReport
+    from magent.interface.ui_protocol import AgentUI
+    from magent.security.backups import BackupStore
+    from magent.tools.verification import SyntaxGateReport
 
 
 def _err_texts(errors: list[str]) -> str:
@@ -109,8 +109,8 @@ def apply_syntax_autofixes(
     strict_unknown: bool = False,
 ) -> SyntaxGateReport:
     """Deterministic fixes for known lint classes before asking the model to retry."""
-    import config
-    from tools.verification import (
+    from magent import config
+    from magent.tools.verification import (
         evaluate_syntax_gate,
         tool_fix_css_duplicate_selectors,
     )
@@ -153,8 +153,8 @@ def maybe_autofix_syntax_after_edit(
     backups: BackupStore | None = None,
 ) -> dict[str, Any]:
     """Refresh syntax_check after edit when only duplicate-selector noise is reported."""
-    import config
-    from tools.verification import tool_fix_css_duplicate_selectors
+    from magent import config
+    from magent.tools.verification import tool_fix_css_duplicate_selectors
 
     if check.get("valid") is not False or not config.SYNTAX_GATE_AUTO_FIX_CSS_DUPLICATES:
         return check

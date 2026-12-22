@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import config
-from config import PermissionMode
-from core.conversation import build_system_prompt
+from magent import config
+from magent.config import PermissionMode
+from magent.core.conversation import build_system_prompt
 
 
 class CompactPromptTests(unittest.TestCase):

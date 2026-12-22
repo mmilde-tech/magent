@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.vision import attachments_dir
-from core.image_ref_paths import extract_image_path_strings, resolve_user_image_paths
+from magent.core.vision import attachments_dir
+from magent.core.image_ref_paths import extract_image_path_strings, resolve_user_image_paths
 
 
 class ImageRefPathsTests(unittest.TestCase):

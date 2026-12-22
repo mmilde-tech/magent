@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-import config
+from magent import config
 
 
 def prepare_chat_tools(tools: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:

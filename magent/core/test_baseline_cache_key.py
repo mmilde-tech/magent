@@ -11,7 +11,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from core.file_digest import file_content_digest
+from magent.core.file_digest import file_content_digest
 
 _SKIP_DIR_NAMES = frozenset(
     {
@@ -98,7 +98,7 @@ def _git_key(workspace: Path) -> str | None:
             digest = file_content_digest(path)
             if digest:
                 parts.append(f"untracked:{rel}:{digest}")
-    from core.project_test_runner import test_run_consent_signature
+    from magent.core.project_test_runner import test_run_consent_signature
 
     parts.append(f"sig:{test_run_consent_signature(ws)}")
     return "git|" + hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
@@ -119,7 +119,7 @@ def _walk_key(workspace: Path) -> str:
             if digest:
                 rows.append(f"{rel}:{digest}")
     rows.sort()
-    from core.project_test_runner import test_run_consent_signature
+    from magent.core.project_test_runner import test_run_consent_signature
 
     rows.append(f"sig:{test_run_consent_signature(ws)}")
     body = "\n".join(rows)

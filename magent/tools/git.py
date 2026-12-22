@@ -8,9 +8,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from config import PermissionMode
-from security.permissions import can_write
-from security.protected_paths import is_protected_workspace_path
+from magent.config import PermissionMode
+from magent.security.permissions import can_write
+from magent.security.protected_paths import is_protected_workspace_path
 
 MAX_OUT = 16_000
 

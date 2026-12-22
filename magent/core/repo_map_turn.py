@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from tools.repo_map import tool_repo_map
+from magent import config
+from magent.tools.repo_map import tool_repo_map
 
 _TAG = "[mAgent repo_map]"
 

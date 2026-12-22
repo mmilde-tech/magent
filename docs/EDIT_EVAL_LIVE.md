@@ -24,7 +24,7 @@ Stdout/stderr may also show Rich **edit diffs** from the eval UI — that is nor
 
 ## Outputs
 
-Written under `evals/edit_repair/baselines/` (gitignored — local only, not part of the repo):
+Written under `magent/evals/edit_repair/baselines/` (gitignored — local only, not part of the repo):
 
 | File | Meaning |
 |------|---------|

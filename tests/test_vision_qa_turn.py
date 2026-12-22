@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.intent_signals import user_read_only_intent, user_vision_qa_intent
+from magent.core.intent_signals import user_read_only_intent, user_vision_qa_intent
 
 
 class VisionQaTurnTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class VisionQaTurnTests(unittest.TestCase):
         self.assertTrue(user_vision_qa_intent(msg, vision_summary_in_message=True))
 
     def test_describe_not_edit_when_summary_mentions_edit(self) -> None:
-        from core.intent_signals import user_has_edit_intent
+        from magent.core.intent_signals import user_has_edit_intent
 
         msg = (
             '"C:\\Users\\me\\Desktop\\shot.png" describe the image\n'

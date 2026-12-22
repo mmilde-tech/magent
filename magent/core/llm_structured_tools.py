@@ -14,15 +14,15 @@ from typing import Any
 from openai import OpenAI
 from openai.types.chat import ChatCompletionMessage
 
-import config
-from core.llm_chat import CancelCheck, LiveHook
-from core.llm_limits import effective_llm_max_tokens, effective_structured_repair_max_tokens
-from core.tool_call_heal import heal_message_tool_calls, still_needs_structured_retry
-from core.llm_retry import call_with_llm_retries
-from core.llm_stream_stats import StreamProgress, chars_to_token_estimate
-from core.context_manager import estimate_message_chars
-from core.model_profiles import profile_temperature
-from core.structured_tool_policy import (
+from magent import config
+from magent.core.llm_chat import CancelCheck, LiveHook
+from magent.core.llm_limits import effective_llm_max_tokens, effective_structured_repair_max_tokens
+from magent.core.tool_call_heal import heal_message_tool_calls, still_needs_structured_retry
+from magent.core.llm_retry import call_with_llm_retries
+from magent.core.llm_stream_stats import StreamProgress, chars_to_token_estimate
+from magent.core.context_manager import estimate_message_chars
+from magent.core.model_profiles import profile_temperature
+from magent.core.structured_tool_policy import (
     HardenOutcome,
     StructuredToolTurnState,
     apply_content_parse_only,
@@ -32,13 +32,13 @@ from core.structured_tool_policy import (
     retry_failure_nudge,
     should_run_structured_retry,
 )
-from core.tool_call_parse import (
+from magent.core.tool_call_parse import (
     _allowed_names,
     _to_openai_tool_calls,
     extract_tool_calls_from_text,
     parse_tool_payload,
 )
-from core.tool_grammar import grammar_available, load_tool_grammar
+from magent.core.tool_grammar import grammar_available, load_tool_grammar
 
 _STRUCTURED_HINT = (
     "[mAgent] Respond with a JSON array only — no prose. "
@@ -232,7 +232,7 @@ def apply_llama_tool_hardening(
             return message, "healed_inline", None, None
 
     if not should_run_structured_retry(message, tool_schemas, state):
-        from core.tool_call_parse import tool_calls_need_structured_retry
+        from magent.core.tool_call_parse import tool_calls_need_structured_retry
 
         if (
             tool_schemas

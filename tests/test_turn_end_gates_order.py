@@ -10,8 +10,8 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-from core import turn_end_gates as teg
-from core.turn_gates import GateStepResult
+from magent.core import turn_end_gates as teg
+from magent.core.turn_gates import GateStepResult
 
 _PROCEED = GateStepResult("proceed")
 

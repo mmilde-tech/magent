@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core import project_test_consent as ptc
+from magent.core import project_test_consent as ptc
 from tests.helpers.pytest_venv import ensure_pytest_venv
 
 
@@ -22,7 +22,7 @@ class ProjectTestConsentTests(unittest.TestCase):
                     (ws / "tests" / "test_x.py").write_text(
                         "def test_a(): pass", encoding="utf-8"
                     )
-                    from core.project_test_runner import detected_test_command
+                    from magent.core.project_test_runner import detected_test_command
 
                     cmd = detected_test_command(ws)
                     self.assertTrue(cmd)
@@ -47,7 +47,7 @@ class ProjectTestConsentTests(unittest.TestCase):
                         json.dumps({"project_test_consent": {"always": ["x"]}}),
                         encoding="utf-8",
                     )
-                    from core.project_test_runner import detected_test_command
+                    from magent.core.project_test_runner import detected_test_command
 
                     cmd = detected_test_command(ws) or "noop"
                     self.assertFalse(ptc.is_test_command_always_allowed(ws, cmd))

@@ -90,4 +90,4 @@ A workspace profile (`.local-agent/magent.profile.yaml`, `mcp.enabled` / `mcp.co
 
 ## Code
 
-`core/mcp_config.py` (files, approval, edits) · `core/mcp_client.py` (transports) · `core/mcp_oauth.py` (sign-in) · `core/mcp_hub.py` (connections, tools, status) · `interface/mcp_commands.py` (`/mcp`) · Desktop: `bridge/magent_desktop_bridge/mcp_api.py`, `src/components/McpPanel.tsx`
+`magent/core/mcp_config.py` (files, approval, edits) · `magent/core/mcp_client.py` (transports) · `magent/core/mcp_oauth.py` (sign-in) · `magent/core/mcp_hub.py` (connections, tools, status) · `magent/interface/mcp_commands.py` (`/mcp`) · Desktop: `bridge/magent_desktop_bridge/mcp_api.py`, `src/components/McpPanel.tsx`

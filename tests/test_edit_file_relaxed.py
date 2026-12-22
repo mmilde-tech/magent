@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from tools.filesystem import tool_edit_file
+from magent import config
+from magent.config import PermissionMode
+from magent.tools.filesystem import tool_edit_file
 
 
 class EditFileRelaxedTests(unittest.TestCase):

@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
-import config
-from core.intent_signals import user_fix_intent
-from core.issue_ledger import FIXED_LINE_HINT
+from magent import config
+from magent.core.intent_signals import user_fix_intent
+from magent.core.issue_ledger import FIXED_LINE_HINT
 
 _TAG = "[mAgent fix plan]"
 

@@ -11,23 +11,23 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from config import PermissionMode
-from core.browser_proof import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core.browser_proof import (
     NOT_PROVEN,
     BrowserProof,
     bug_report_turn,
     files_before,
     has_assertion,
 )
-from core.execution_loop import AgentSession
-from core.intent_signals import user_has_edit_intent, user_layout_edit_turn, user_read_only_intent
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import run_browser_proof_gate
-from security.backups import ChangeRecord
+from magent.core.execution_loop import AgentSession
+from magent.core.intent_signals import user_has_edit_intent, user_layout_edit_turn, user_read_only_intent
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import run_browser_proof_gate
+from magent.security.backups import ChangeRecord
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
-from tools.runtime_assertions import _playwright_missing, run_runtime_assertions
+from magent.tools.runtime_assertions import _playwright_missing, run_runtime_assertions
 
 PAGE = (
     '<!DOCTYPE html><html><head><meta charset="utf-8"><title>t</title></head><body>'
@@ -111,7 +111,7 @@ class GateTests(unittest.TestCase):
     def _gate(self, proof: BrowserProof, touched: set[str], verdict: str = "no_check"):
         trust = TurnTrustReport()
         with (
-            patch("tools.runtime_assertions._playwright_missing", return_value=None),
+            patch("magent.tools.runtime_assertions._playwright_missing", return_value=None),
             patch.object(BrowserProof, "verdict", return_value=verdict),
         ):
             step = run_browser_proof_gate(
@@ -160,11 +160,11 @@ class RealBrowserTests(unittest.TestCase):
     @patch.object(config, "VERIFY_GATE_ENABLED", False)
     @patch.object(config, "EDIT_PREVIEW_ENABLED", False)
     @patch.object(config, "ACT_REPORT_GATE_ENABLED", False)
-    @patch("core.execution_loop.complete_chat")
-    @patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
-    @patch("core.execution_loop.lmstudio.ensure_model_loaded")
-    @patch("core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
-    @patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+    @patch("magent.core.execution_loop.complete_chat")
+    @patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None)
+    @patch("magent.core.execution_loop.lmstudio.ensure_model_loaded")
+    @patch("magent.core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
+    @patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
     def _run(self, replies, _client, _reconcile, _ensure, _detail, chat):
         chat.side_effect = lambda *_a, **_k: (
             replies.pop(0) if replies else make_chat_completion("Done.")

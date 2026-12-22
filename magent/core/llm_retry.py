@@ -11,7 +11,7 @@ import re
 import time
 from typing import Callable, TypeVar
 
-import config
+from magent import config
 
 _T = TypeVar("_T")
 

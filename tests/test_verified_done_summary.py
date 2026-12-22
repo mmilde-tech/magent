@@ -12,10 +12,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.verify_loop_guard import verified_done_fallback_summary
+from magent import config
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.verify_loop_guard import verified_done_fallback_summary
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -47,16 +47,16 @@ def _script(summary: str) -> list:
 @patch.object(config, "EDIT_PREVIEW_ENABLED", False)
 @patch.object(config, "ACT_REPORT_GATE_ENABLED", False)
 @patch.object(config, "RUNTIME_VERIFY_GATE_ENABLED", False)
-@patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
-@patch("core.execution_loop.lmstudio.ensure_model_loaded")
-@patch("core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
-@patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+@patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None)
+@patch("magent.core.execution_loop.lmstudio.ensure_model_loaded")
+@patch("magent.core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
+@patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
 class VerifiedDoneSummaryTests(unittest.TestCase):
     def _run(self, scripted: list):
         def _next_chat(*_args, **_kwargs):
             return scripted.pop(0) if scripted else make_chat_completion("")
 
-        with patch("core.execution_loop.complete_chat", side_effect=_next_chat) as mock_chat, \
+        with patch("magent.core.execution_loop.complete_chat", side_effect=_next_chat) as mock_chat, \
                 tempfile.TemporaryDirectory() as td:
             session = AgentSession(
                 workspace=Path(td),

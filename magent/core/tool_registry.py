@@ -12,15 +12,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import config
-from config import PermissionMode
-from core.shell_runtime import shell_name
-from security.backups import BackupStore
-from tools import filesystem as fs_tools
-from tools.web_coherence import find_missing_local_assets
-from tools import git as git_tools
-from tools import terminal as shell_tools
-from tools import verification as verify_tools
+from magent import config
+from magent.config import PermissionMode
+from magent.core.shell_runtime import shell_name
+from magent.security.backups import BackupStore
+from magent.tools import filesystem as fs_tools
+from magent.tools.web_coherence import find_missing_local_assets
+from magent.tools import git as git_tools
+from magent.tools import terminal as shell_tools
+from magent.tools import verification as verify_tools
 
 
 @dataclass
@@ -140,8 +140,8 @@ _ALL_TOOL_SCHEMAS: list[dict] | None = None
 
 def _ask_mode_allowed_names(*, include_web_smoke: bool = True) -> frozenset[str]:
     allowed = ASK_MODE_TOOL_NAMES if include_web_smoke else EXPLORE_READ_TOOL_NAMES
-    from core.figma_config import figma_tools_enabled
-    from core.figma_tool_schemas import FIGMA_TOOL_NAMES
+    from magent.core.figma_config import figma_tools_enabled
+    from magent.core.figma_tool_schemas import FIGMA_TOOL_NAMES
 
     if figma_tools_enabled():
         allowed = allowed | FIGMA_TOOL_NAMES
@@ -182,19 +182,19 @@ def openai_tool_schemas(
             if s.get("function", {}).get("name") in allowed
         ]
     if workspace is not None:
-        from core.mcp_hub import mcp_tool_schemas_for_workspace
+        from magent.core.mcp_hub import mcp_tool_schemas_for_workspace
 
         read_only = (
             ask_only if agent_ask_mode is None else agent_ask_mode
         ) or permission == PermissionMode.READ_ONLY
         base = base + mcp_tool_schemas_for_workspace(workspace, read_only=read_only)
-    from core.tool_schema_compact import (
+    from magent.core.tool_schema_compact import (
         compact_tool_schemas,
         filter_schemas_for_workspace,
     )
 
     base = filter_schemas_for_workspace(base, workspace)
-    from core.tool_tiers import filter_schemas_by_tier
+    from magent.core.tool_tiers import filter_schemas_by_tier
 
     perm = permission if permission is not None else PermissionMode.EDIT
     base = filter_schemas_by_tier(
@@ -1062,8 +1062,8 @@ def _build_tool_schemas() -> list[dict]:
             },
         },
     ]
-    from core.figma_config import figma_tools_enabled
-    from core.figma_tool_schemas import FIGMA_TOOL_SCHEMAS
+    from magent.core.figma_config import figma_tools_enabled
+    from magent.core.figma_tool_schemas import FIGMA_TOOL_SCHEMAS
 
     if figma_tools_enabled():
         schemas.extend(FIGMA_TOOL_SCHEMAS)
@@ -1071,7 +1071,7 @@ def _build_tool_schemas() -> list[dict]:
 
 
 def _read_file_before_write(workspace: Path, path: str) -> str | None:
-    from security.protected_paths import normalize_rel_path
+    from magent.security.protected_paths import normalize_rel_path
 
     norm = normalize_rel_path(path) or path.replace("\\", "/")
     target = workspace / norm
@@ -1093,8 +1093,8 @@ def _apply_batch_anchored(
     backups: BackupStore | None,
 ) -> dict | None:
     """Retry a failed edit_file batch against the pre-batch file (see core.edit_batch_anchor)."""
-    from core.edit_batch_anchor import apply_anchored
-    from tools.text_encoding import read_workspace_text_file
+    from magent.core.edit_batch_anchor import apply_anchored
+    from magent.tools.text_encoding import read_workspace_text_file
 
     decoded = read_workspace_text_file(snapshot)
     original = getattr(decoded, "text", None)
@@ -1122,8 +1122,8 @@ def _finish_write_tool_result(
     before_text: str | None,
     valid_before: bool | None,
 ) -> dict[str, Any]:
-    from core.edit_result_enrich import enrich_edit_result
-    from core.edit_syntax_transaction import maybe_revert_syntax_regression
+    from magent.core.edit_result_enrich import enrich_edit_result
+    from magent.core.edit_syntax_transaction import maybe_revert_syntax_regression
 
     if not result.get("success"):
         return result
@@ -1141,9 +1141,9 @@ def _finish_write_tool_result(
         backups=ctx.backups,
         before_text=before_text,
     )
-    from core.edit_js_regression import maybe_revert_js_regression
-    from core.turn_baseline import baseline_page_js_errors
-    import config as magent_config
+    from magent.core.edit_js_regression import maybe_revert_js_regression
+    from magent.core.turn_baseline import baseline_page_js_errors
+    from magent import config as magent_config
 
     baseline_errs = baseline_page_js_errors(getattr(ctx, "turn_baseline", None))
     if (
@@ -1152,7 +1152,7 @@ def _finish_write_tool_result(
         and magent_config.EDIT_JS_PROBE_AFTER_WRITE
         and ctx.js_probe_count < magent_config.EDIT_JS_PROBE_MAX_PER_TURN
     ):
-        from tools.web_console_probe import probe_entry_page_js_errors
+        from magent.tools.web_console_probe import probe_entry_page_js_errors
 
         ctx.js_probe_count += 1
         probe = probe_entry_page_js_errors(workspace)
@@ -1173,7 +1173,7 @@ def _attach_undefined_names(
 ) -> dict[str, Any]:
     if not result.get("success") or (result.get("syntax_check") or {}).get("valid") is False:
         return result
-    from tools.undefined_names import describe, new_undefined_names
+    from magent.tools.undefined_names import describe, new_undefined_names
 
     found = new_undefined_names(workspace, path, before_text)
     if not found:
@@ -1202,7 +1202,7 @@ def _attach_syntax_check(
     if ext not in verify_tools.SYNTAX_CHECK_EXTENSIONS:
         return result
     check = verify_tools.tool_validate_syntax(workspace, path)
-    from core.syntax_remediation import maybe_autofix_syntax_after_edit
+    from magent.core.syntax_remediation import maybe_autofix_syntax_after_edit
 
     check = maybe_autofix_syntax_after_edit(workspace, path, check, backups=backups)
     result = dict(result)
@@ -1241,7 +1241,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     except json.JSONDecodeError as e:
         return {"success": False, "error": f"Invalid tool arguments JSON: {e}"}
 
-    from core.agent_log import log_audit
+    from magent.core.agent_log import log_audit
 
     log_audit(
         "tool_call",
@@ -1262,7 +1262,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 "error": "Web lookup limit for this answer reached — answer from what you found.",
             }
         ctx.web_calls += 1
-        from tools import web_search as web_tools
+        from magent.tools import web_search as web_tools
 
         if name == "web_search":
             return web_tools.tool_web_search(
@@ -1280,7 +1280,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
     if name.startswith("mcp__") and (
         ctx.agent_ask_mode or ctx.permission == PermissionMode.READ_ONLY
     ):
-        from core.mcp_hub import mcp_tool_is_read_only
+        from magent.core.mcp_hub import mcp_tool_is_read_only
 
         if not mcp_tool_is_read_only(ctx.workspace, name):
             return {
@@ -1291,7 +1291,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 ),
             }
 
-    from core.intent_signals import user_pure_snapshot_copy_turn
+    from magent.core.intent_signals import user_pure_snapshot_copy_turn
 
     if ctx.user_text and user_pure_snapshot_copy_turn(ctx.user_text):
         if name in (
@@ -1313,13 +1313,13 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 ),
             }
 
-    from core.tool_args_required import missing_required_tool_args, required_args_error
+    from magent.core.tool_args_required import missing_required_tool_args, required_args_error
 
     missing = missing_required_tool_args(name, args)
     if missing:
         return {"success": False, "error": required_args_error(name, missing)}
     if name == "write_file" and args.get("content_from"):
-        from tools.write_file_guard import load_content_from
+        from magent.tools.write_file_guard import load_content_from
 
         cf_err = load_content_from(ctx.workspace, args)
         if cf_err:
@@ -1327,16 +1327,16 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
 
     ws, perm, backups = ctx.workspace, ctx.permission, ctx.backups
 
-    import config as magent_config
-    from config import MAX_EDIT_LINES_PER_FILE_PER_TURN
-    from core.edit_line_budget import (
+    from magent import config as magent_config
+    from magent.config import MAX_EDIT_LINES_PER_FILE_PER_TURN
+    from magent.core.edit_line_budget import (
         WRITE_BUDGET_TOOLS,
         edit_line_budget_block_reason,
         edit_line_budget_warn_reason,
         estimate_tool_line_change,
         record_line_change,
     )
-    from core.edit_syntax_transaction import (
+    from magent.core.edit_syntax_transaction import (
         WRITE_GUARD_TOOLS,
         syntax_valid_before_edit,
     )
@@ -1423,7 +1423,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 read_grants=ctx.read_grants,
             )
         if name == "read_block":
-            from tools.block_tools import tool_read_block
+            from magent.tools.block_tools import tool_read_block
 
             return tool_read_block(
                 ws,
@@ -1433,7 +1433,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 read_grants=ctx.read_grants,
             )
         if name == "remember":
-            from memory.project_notes import save_note, user_asked_to_remember
+            from magent.memory.project_notes import save_note, user_asked_to_remember
 
             asked = user_asked_to_remember(ctx.user_text)
             if ctx.private:
@@ -1447,9 +1447,9 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 replaces=str(args.get("replaces") or ""),
             )
         if name == "report_issues":
-            import config as cfg
+            from magent import config as cfg
 
-            from core.fix_plan import parse_report_issues
+            from magent.core.fix_plan import parse_report_issues
 
             if not cfg.FIX_PLAN_ENABLED:
                 return {"success": False, "error": "report_issues disabled (MAGENT_FIX_PLAN=0)."}
@@ -1466,7 +1466,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 "ids": [i.id for i in plan.issues],
             }
         if name == "replace_block":
-            from tools.block_tools import tool_replace_block
+            from magent.tools.block_tools import tool_replace_block
 
             result = _record_budget_on_ok(
                 tool_replace_block(
@@ -1487,7 +1487,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "write_file":
-            from tools.write_file_guard import write_path_key
+            from magent.tools.write_file_guard import write_path_key
 
             append = bool(args.get("append"))
             path_key = write_path_key(str(args["path"]))
@@ -1525,7 +1525,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 path = args["path"]
                 modes: list[str] = []
                 batch_snapshot: Path | None = None
-                from security.workspace_guard import resolve_in_workspace
+                from magent.security.workspace_guard import resolve_in_workspace
 
                 try:
                     batch_target = resolve_in_workspace(ws, path)
@@ -1676,7 +1676,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "apply_patch":
-            from core.read_before_edit import path_read_window
+            from magent.core.read_before_edit import path_read_window
 
             rw = path_read_window(ctx.read_line_windows, args.get("path", ""))
             result = _record_budget_on_ok(
@@ -1698,11 +1698,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "outline_file":
-            from tools.outline import tool_outline_file
+            from magent.tools.outline import tool_outline_file
 
             return tool_outline_file(ws, args["path"], read_grants=ctx.read_grants)
         if name == "repo_map":
-            from tools.repo_map import tool_repo_map
+            from magent.tools.repo_map import tool_repo_map
 
             return tool_repo_map(
                 ws,
@@ -1746,7 +1746,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 read_grants=ctx.read_grants,
             )
         if name == "find_references":
-            from tools.find_references import tool_find_references
+            from magent.tools.find_references import tool_find_references
 
             return tool_find_references(
                 ws,
@@ -1778,7 +1778,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 valid_before=valid_before,
             )
         if name == "run_edit_evals":
-            from tools.run_edit_evals import tool_run_edit_evals
+            from magent.tools.run_edit_evals import tool_run_edit_evals
 
             return tool_run_edit_evals(
                 ws,
@@ -1792,7 +1792,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 run_project_tests=args.get("run_project_tests"),
             )
         if name == "run_tests":
-            from tools.run_tests import tool_run_tests
+            from magent.tools.run_tests import tool_run_tests
 
             result = tool_run_tests(
                 ws,
@@ -1805,7 +1805,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 ctx.tests_passed_this_turn = True
             return result
         if name == "run_check":
-            from tools.run_check import tool_run_check
+            from magent.tools.run_check import tool_run_check
 
             result = tool_run_check(
                 ws,
@@ -1822,7 +1822,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "validate_syntax":
             return verify_tools.tool_validate_syntax(ws, args["path"])
         if name == "inline_scripts":
-            from tools.inline_scripts import tool_inline_scripts
+            from magent.tools.inline_scripts import tool_inline_scripts
 
             result = tool_inline_scripts(ws, args["path"], perm, backups)
             return _attach_syntax_check(ws, result, args["path"], backups=backups)
@@ -1832,8 +1832,8 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             )
             return _attach_syntax_check(ws, result, args.get("path", ""), backups=backups)
         if name == "run_web_smoke":
-            from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
-            from tools.builtin_web_smoke import tool_run_web_smoke
+            from magent.config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
+            from magent.tools.builtin_web_smoke import tool_run_web_smoke
 
             return tool_run_web_smoke(
                 ws,
@@ -1841,11 +1841,11 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 user_text=ctx.user_text,
             )
         if name == "ensure_runtime_verify":
-            from tools.runtime_verify_bootstrap import tool_ensure_runtime_verify
+            from magent.tools.runtime_verify_bootstrap import tool_ensure_runtime_verify
 
             return tool_ensure_runtime_verify(ws, force=bool(args.get("force")))
         if name == "verify_runtime":
-            from tools.runtime_assertions import tool_verify_runtime
+            from magent.tools.runtime_assertions import tool_verify_runtime
 
             return tool_verify_runtime(
                 ws,
@@ -1870,7 +1870,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 should_cancel=ctx.should_cancel,
             )
         if name == "background_process":
-            from core.background_processes import tool_background_process
+            from magent.core.background_processes import tool_background_process
 
             return tool_background_process(
                 ws, str(args.get("action") or "read"), str(args.get("id") or "")
@@ -1884,15 +1884,15 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name == "git_commit":
             return git_tools.tool_git_commit(ws, args["message"], perm)
         if name == "list_skills":
-            from tools.skills_tools import tool_list_skills
+            from magent.tools.skills_tools import tool_list_skills
 
             return tool_list_skills(ws)
         if name == "load_skill":
-            from tools.skills_tools import tool_load_skill
+            from magent.tools.skills_tools import tool_load_skill
 
             return tool_load_skill(ws, args.get("name", ""))
         if name == "list_file_backups":
-            from tools.restore_file import tool_list_file_backups
+            from magent.tools.restore_file import tool_list_file_backups
 
             return tool_list_file_backups(
                 ws,
@@ -1900,7 +1900,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 limit=int(args.get("limit", 15) or 15),
             )
         if name == "restore_file":
-            from tools.restore_file import tool_restore_file
+            from magent.tools.restore_file import tool_restore_file
 
             return tool_restore_file(
                 ws,
@@ -1909,7 +1909,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                 backups,
             )
         if name == "update_plan":
-            from tools.skills_tools import tool_update_plan
+            from magent.tools.skills_tools import tool_update_plan
 
             action = str(args.get("action", "read") or "read").lower()
             if action not in ("read",):
@@ -1938,29 +1938,29 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                             "update_plan write needs edit permission (/permissions → edit or full)."
                         ),
                     }
-            from tools.skills_tools import normalize_update_plan_args
+            from magent.tools.skills_tools import normalize_update_plan_args
 
             action, plan_text = normalize_update_plan_args(args)
             return tool_update_plan(ws, action, text=plan_text)
         if name == "mcp_status":
-            from core.mcp_hub import tool_mcp_status
+            from magent.core.mcp_hub import tool_mcp_status
 
             return tool_mcp_status(ws)
         if name.startswith("mcp__"):
-            from core.mcp_hub import get_mcp_hub
+            from magent.core.mcp_hub import get_mcp_hub
 
             result = get_mcp_hub(ws).call_external(name, args, should_cancel=ctx.should_cancel)
             if result.get("success"):
                 ctx.mcp_calls_ok += 1
             return result
         if name.startswith("figma_"):
-            from tools.figma_tools import tool_figma_dispatch
+            from magent.tools.figma_tools import tool_figma_dispatch
 
             return tool_figma_dispatch(name, args)
     except KeyError as e:
         return {"success": False, "error": f"Missing required argument: {e}"}
     except Exception as e:
-        from core.agent_log import agent_logger
+        from magent.core.agent_log import agent_logger
 
         agent_logger().error("Tool %s raised: %s", name, e, exc_info=True)
         return {"success": False, "error": str(e)}

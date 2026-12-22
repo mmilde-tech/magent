@@ -11,20 +11,20 @@ import subprocess
 import sys
 from pathlib import Path
 
-from config import PermissionMode
-from evals.edit_repair.discover import (
+from magent.config import PermissionMode
+from magent.evals.edit_repair.discover import (
     is_magent_source_workspace,
     list_all_fixtures,
     magent_install_root,
     resolve_edit_eval_scope,
 )
-from evals.edit_repair.runner import run_plumbing
-from evals.edit_repair.workspace_check import (
+from magent.evals.edit_repair.runner import run_plumbing
+from magent.evals.edit_repair.workspace_check import (
     WorkspaceCheckResult,
     run_workspace_edit_check,
     workspace_check_to_dict,
 )
-from security.permissions import can_write
+from magent.security.permissions import can_write
 
 MAX_OUTPUT = 24_000
 DEFAULT_TIMEOUT = 300
@@ -95,7 +95,7 @@ def tool_run_edit_evals(
 
     scope = resolve_edit_eval_scope(ws, include_bundled=include_bundled_fixtures)
 
-    import config as magent_config
+    from magent import config as magent_config
 
     tests_flag = (
         run_project_tests
@@ -129,7 +129,7 @@ def tool_run_edit_evals(
         if is_magent_source_workspace(ws):
             cmd = [sys.executable, str(install / "scripts" / "run_evals.py"), "--suite", "edit_repair", "-q"]
         else:
-            from tools.run_tests import tool_run_tests
+            from magent.tools.run_tests import tool_run_tests
 
             return tool_run_tests(
                 ws,
@@ -192,7 +192,7 @@ def tool_run_edit_evals(
             and is_magent_source_workspace(ws)
         ):
             try:
-                from evals.edit_repair.runner import run_plumbing, write_plumbing_baseline
+                from magent.evals.edit_repair.runner import run_plumbing, write_plumbing_baseline
 
                 rows = [run_plumbing(p) for p in list_all_fixtures(scope)]
                 write_plumbing_baseline(rows)

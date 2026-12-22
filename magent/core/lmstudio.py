@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from config import LM_STUDIO_HOST, LLM_TIMEOUT_SEC
+from magent.config import LM_STUDIO_HOST, LLM_TIMEOUT_SEC
 
 LLM_TIMEOUT = LLM_TIMEOUT_SEC
 
@@ -46,11 +46,11 @@ def _post(url: str, body: dict, timeout: int = 600) -> dict:
 
 def _llama_catalog_llms() -> list[LlmInfo] | None:
     """Registered local GGUFs for the model menu (llama-server, multi-model)."""
-    import config
+    from magent import config
 
     if not config.LLAMA_SERVER_ENABLED:
         return None
-    from core.coder_model_catalog import catalog_entries
+    from magent.core.coder_model_catalog import catalog_entries
 
     entries = catalog_entries()
     if len(entries) < 2:
@@ -200,11 +200,11 @@ def load_model(model_id: str, *, timeout: int = 600) -> None:
 
 def ensure_model_loaded(model_id: str) -> None:
     """Load the model if LM Studio does not already have it in memory."""
-    import config
+    from magent import config
 
     if config.LLAMA_SERVER_ENABLED:
-        from core.coder_model_catalog import entry_for_id
-        from core import llama_server
+        from magent.core.coder_model_catalog import entry_for_id
+        from magent.core import llama_server
 
         entry = entry_for_id(model_id)
         if entry is not None:
@@ -220,7 +220,7 @@ def ensure_model_loaded(model_id: str) -> None:
     if any(m.id == model_id and m.loaded for m in llms):
         return
     if not any(m.id == model_id for m in llms):
-        import config
+        from magent import config
 
         raise ValueError(
             f"Model '{model_id}' is not installed on {config.MODEL_SERVER_NAME}."
@@ -238,7 +238,7 @@ def reconcile_model_choice(session_model_id: str) -> tuple[str, str | None]:
 
     Returns (model_id_to_use, optional status message for the user).
     """
-    import config
+    from magent import config
 
     server = config.MODEL_SERVER_NAME
     try:

@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import PermissionMode
-from core.project_test_runner import detect_test_runner, outcome_to_tool_dict, run_detected_tests
-from security.permissions import can_write
-from security.workspace_guard import resolve_in_workspace
+from magent.config import PermissionMode
+from magent.core.project_test_runner import detect_test_runner, outcome_to_tool_dict, run_detected_tests
+from magent.security.permissions import can_write
+from magent.security.workspace_guard import resolve_in_workspace
 
 
 def tool_run_tests(

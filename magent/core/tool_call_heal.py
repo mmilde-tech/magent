@@ -17,11 +17,11 @@ from openai.types.chat.chat_completion_message_tool_call import (
     Function,
 )
 
-from core.context_manager import repair_tool_arguments
-from core.edit_string_normalize import denormalize_llm_tool_string
-from core.tool_args_required import missing_required_tool_args
-from core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
-from core.turn_repair import parse_tool_arguments
+from magent.core.context_manager import repair_tool_arguments
+from magent.core.edit_string_normalize import denormalize_llm_tool_string
+from magent.core.tool_args_required import missing_required_tool_args
+from magent.core.tool_call_parse import _allowed_names, extract_tool_calls_from_text
+from magent.core.turn_repair import parse_tool_arguments
 
 # Canonical arg ← alternate keys models often emit
 _ARG_ALIASES: dict[str, tuple[str, ...]] = {
@@ -159,7 +159,7 @@ def _parse_args_loose(raw: str) -> dict[str, Any]:
     args, err = parse_tool_arguments(fixed)
     if not err:
         return args
-    from core.context_manager import _parse_tool_json
+    from magent.core.context_manager import _parse_tool_json
 
     parsed = _parse_tool_json(raw or "")
     if isinstance(parsed, dict):
@@ -183,7 +183,7 @@ def _heal_one_call(
         args = _apply_aliases(args, (props_by_tool or {}).get(name))
         args = _apply_defaults(name, args)
     if name == "update_plan":
-        from tools.skills_tools import normalize_update_plan_args
+        from magent.tools.skills_tools import normalize_update_plan_args
 
         action, plan_text = normalize_update_plan_args(args)
         args = {"action": action, "text": plan_text}
@@ -206,7 +206,7 @@ def _entries_to_native_calls(
     """Match harness SimpleNamespace or OpenAI tool call objects."""
     use_openai = isinstance(template, ChatCompletionMessageToolCall)
     if use_openai:
-        from core.tool_call_parse import _to_openai_tool_calls
+        from magent.core.tool_call_parse import _to_openai_tool_calls
 
         return _to_openai_tool_calls(entries)
     out: list[Any] = []

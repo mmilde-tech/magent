@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from core.shell_runtime import _kill_process_tree, sanitized_shell_env, shell_argv
+from magent.core.shell_runtime import _kill_process_tree, sanitized_shell_env, shell_argv
 
 MAX_RUNNING = 4
 START_WAIT_SEC = 25
@@ -174,7 +174,7 @@ def start(
 
 
 def _spawn(workspace: Path, command: str, keep: bool) -> BackgroundProcess:
-    from core.llama_server import job_that_ends_with_agent
+    from magent.core.llama_server import job_that_ends_with_agent
 
     env = sanitized_shell_env()
     env.update(BROWSER="none", NO_COLOR="1", FORCE_COLOR="0", PYTHONUNBUFFERED="1")

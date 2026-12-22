@@ -8,8 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from security.workspace_guard import resolve_in_workspace
-from tools.css_form_controls import lint_css_form_controls
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.css_form_controls import lint_css_form_controls
 
 _WEB_EXT = frozenset({".html", ".htm", ".js", ".mjs", ".css", ".scss"})
 _LOCAL_ASSET = re.compile(

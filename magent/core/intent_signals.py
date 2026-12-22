@@ -585,7 +585,7 @@ user_surgical_visual_edit_task = user_contrast_edit_task
 
 def user_requested_smoke_contrast_audit(user_text: str, workspace: Path | None = None) -> bool:
     """WCAG contrast during built-in smoke — only when the user asked for contrast/QA, not on every smoke run."""
-    import config
+    from magent import config
 
     if config.BUILTIN_WEB_SMOKE_CONTRAST:
         return True

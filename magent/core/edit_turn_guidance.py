@@ -61,7 +61,7 @@ _FORM_CONTROL_CSS = (
 
 def form_control_repair_user_suffix(user_text: str) -> str:
     """Extra discipline when the user reports broken sliders or similar controls."""
-    from core.intent_signals import user_form_control_repair_turn
+    from magent.core.intent_signals import user_form_control_repair_turn
 
     if not user_form_control_repair_turn(user_text):
         return ""

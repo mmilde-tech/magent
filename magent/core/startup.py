@@ -10,8 +10,8 @@ import os
 import threading
 from pathlib import Path
 
-import config
-from config import (
+from magent import config
+from magent.config import (
     AUTO_ANALYZE_ON_START,
     AppConfig,
     LM_STUDIO_HOST,
@@ -19,18 +19,18 @@ from config import (
     PermissionMode,
     ensure_dirs,
 )
-from core import llama_server, lmstudio
-from core.execution_loop import AgentSession
-from memory.global_memory import ensure_global_memory
-from memory.project_analyzer import memory_is_stale, run_project_analysis
-from core.skills import ensure_skills_dirs
-from memory.project_memory import ensure_project_memory, load_project_memory_summary
-from core.resume_safety import full_resume_notice
-from memory.session_memory import SessionRecord
+from magent.core import llama_server, lmstudio
+from magent.core.execution_loop import AgentSession
+from magent.memory.global_memory import ensure_global_memory
+from magent.memory.project_analyzer import memory_is_stale, run_project_analysis
+from magent.core.skills import ensure_skills_dirs
+from magent.memory.project_memory import ensure_project_memory, load_project_memory_summary
+from magent.core.resume_safety import full_resume_notice
+from magent.memory.session_memory import SessionRecord
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="mAgent (local llama-server or LM Studio)")
+    parser = argparse.ArgumentParser(prog="magent", description="mAgent (local llama-server or LM Studio)")
     parser.add_argument("-w", "--workspace", type=Path, default=None)
     parser.add_argument("-m", "--model", default=None)
     parser.add_argument("--read-only", action="store_true")
@@ -78,7 +78,7 @@ def bootstrap(
     Returns (session, model_id, workspace, permission, lm_online, error_message).
     """
     ensure_dirs()
-    from core.user_settings import load_and_apply
+    from magent.core.user_settings import load_and_apply
 
     load_and_apply()
     config.refresh_vision_settings()
@@ -143,7 +143,7 @@ def bootstrap(
     notice = full_resume_notice(resumed=resumed_cli, permission=permission)
     if notice:
         session.startup_notices.append(notice)
-    from security.model_trust import startup_model_trust_notice
+    from magent.security.model_trust import startup_model_trust_notice
 
     trust_note = startup_model_trust_notice()
     if trust_note:
@@ -152,7 +152,7 @@ def bootstrap(
         session.trim_messages()
 
     # Start MCP servers in the background so the first turn rarely waits for them.
-    from core.mcp_hub import prepare_mcp_for_turn
+    from magent.core.mcp_hub import prepare_mcp_for_turn
 
     threading.Thread(
         target=prepare_mcp_for_turn, args=(workspace,), kwargs={"wait": 0}, daemon=True

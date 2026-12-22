@@ -1,4 +1,4 @@
-from core.vision import model_supports_vision
+from magent.core.vision import model_supports_vision
 
 
 def test_qwen35_text_not_vision_even_when_lmstudio_multimodal():

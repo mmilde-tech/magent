@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-import config
-from core.llm_tools_mode import prepare_chat_tools
+from magent import config
+from magent.core.llm_tools_mode import prepare_chat_tools
 
 
 class LlmToolsModeTests(unittest.TestCase):

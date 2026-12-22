@@ -11,9 +11,9 @@ import os
 import shutil
 from pathlib import Path
 
-from config import APP_DIR
+from magent.config import PACKAGE_DIR
 
-_BRIDGE = APP_DIR / "bridge" / "figma_invoke.mjs"
+_BRIDGE = PACKAGE_DIR / "bridge" / "figma_invoke.mjs"
 
 
 def _env_root() -> str:

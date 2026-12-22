@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import config
+from magent import config
 
 BROWSER_PROOF_TAG = "[mAgent browser proof]"
 NOT_PROVEN = "not proven"
@@ -49,7 +49,7 @@ _WORDING_ONLY = re.compile(r"(?iu)\b(?:typos?|spelling|misspell\w*|wording|gramm
 
 def bug_report_turn(user_text: str, workspace: Path) -> bool:
     """The user reports wrong behaviour of a static page."""
-    from core.intent_signals import (
+    from magent.core.intent_signals import (
         user_contrast_edit_task,
         user_layout_edit_turn,
         user_message_part,
@@ -57,7 +57,7 @@ def bug_report_turn(user_text: str, workspace: Path) -> bool:
         user_read_only_intent,
         user_revert_turn,
     )
-    from core.project_profile import ProjectKind, get_project_profile
+    from magent.core.project_profile import ProjectKind, get_project_profile
 
     if not config.BROWSER_PROOF_GATE_ENABLED:
         return False
@@ -134,8 +134,8 @@ def _page_of(user_text: str, workspace: Path) -> str:
 
 def check_page_before_fix(user_text: str, workspace: Path) -> PageCheck | None:
     """Open the reported page; None when nothing is visibly wrong or no browser is there."""
-    from core.intent_signals import user_message_part
-    from tools.runtime_assertions import run_runtime_assertions
+    from magent.core.intent_signals import user_message_part
+    from magent.tools.runtime_assertions import run_runtime_assertions
 
     part = user_message_part(user_text or "")
     page = _page_of(part, workspace)
@@ -173,7 +173,7 @@ def check_page_before_fix(user_text: str, workspace: Path) -> PageCheck | None:
 
 
 def _normalized(steps: Any) -> list[dict[str, Any]]:
-    from tools.runtime_assertions import normalize_step
+    from magent.tools.runtime_assertions import normalize_step
 
     return [normalize_step(s) for s in steps if isinstance(s, dict)] if isinstance(steps, list) else []
 
@@ -243,7 +243,7 @@ class BrowserProof:
         check = self.page_check
         if check is None or not check.steps:
             return ""
-        from tools.runtime_assertions import run_runtime_assertions
+        from magent.tools.runtime_assertions import run_runtime_assertions
 
         try:
             out = run_runtime_assertions(workspace, check.page, check.steps)
@@ -262,7 +262,7 @@ class BrowserProof:
 
     def verdict(self, workspace: Path, before: dict[str, Path | None]) -> str:
         """'passed' | 'no_check' | 'passes_before' | 'unavailable'."""
-        from tools.runtime_assertions import run_runtime_assertions
+        from magent.tools.runtime_assertions import run_runtime_assertions
 
         checks = [(k, p, s) for k, (p, s) in self.passed.items() if has_assertion(s)]
         if not checks:

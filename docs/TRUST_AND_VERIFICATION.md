@@ -3,7 +3,7 @@
 This document describes how mAgent checks edits today and planned improvements (Phases C–E).  
 **Primary stack assumed:** HTML, CSS, JS, Python, React + TypeScript.
 
-**Static HTML on a small GPU:** see [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) (llama + Qwen, `config.py` profile, prompts).
+**Static HTML on a small GPU:** see [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) (llama + Qwen, `magent/config.py` profile, prompts).
 
 ## Implemented: Phase A — completion gate
 
@@ -11,10 +11,10 @@ When the model stops calling tools and tries to end a turn:
 
 1. Every path touched via `write_file` / `edit_file` in that turn is collected.
 2. `validate_syntax` runs on each path (same logic as the tool).
-3. If any file has **`valid: false`**, the turn **does not finish**. The agent gets an automatic user-style nudge to fix errors (up to `SYNTAX_GATE_MAX_RETRIES` in `config.py`, default 4).
+3. If any file has **`valid: false`**, the turn **does not finish**. The agent gets an automatic user-style nudge to fix errors (up to `SYNTAX_GATE_MAX_RETRIES` in `magent/config.py`, default 4).
 4. The **chat log** shows dim progress lines for per-edit `syntax_check` and a **Syntax gate** summary (`FAIL` / `UNKNOWN` / `Gate: passed`).
 
-Settings in `config.py`:
+Settings in `magent/config.py`:
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
@@ -24,7 +24,7 @@ Settings in `config.py`:
 
 After a failed gate with exhausted retries, the UI reports an **error**; files may still be broken—inspect them in your editor.
 
-### Delivery & work-claim intents (`core/intent_signals.py`)
+### Delivery & work-claim intents (`magent/core/intent_signals.py`)
 
 Trust gates infer user intent from **structure first**, then text:
 
@@ -33,13 +33,13 @@ Trust gates infer user intent from **structure first**, then text:
 - **Read vs edit** — explain/review verbs (EN + DE/FR/ES/BG) and pure `?` questions without edit cues.
 - **Page delivery** — i18n “page” words + edit cues trigger `index.html` delivery rules where profiles allow it.
 
-English-only regex in `core/turn_integrity.py` remains as a fallback for edge cases.
+English-only regex in `magent/core/turn_integrity.py` remains as a fallback for edge cases.
 
 ---
 
 ## Implemented: Phase B — validators + universal lint
 
-**Code:** `tools/verification.py` (registry), `tools/validator_capabilities.py` (Node/tsc/esbuild probe).
+**Code:** `magent/tools/verification.py` (registry), `magent/tools/validator_capabilities.py` (Node/tsc/esbuild probe).
 
 ### Universal pre-lint (all checked extensions)
 
@@ -73,7 +73,7 @@ Runs before language-specific rules:
 
 ### Web coherence bundle (`[WEB]` in syntax gate)
 
-When touched paths include static **HTML/CSS/JS**, the gate runs **`tools/web_coherence.py`** (linked assets, theme CSS, JS/HTML id wiring, duplicate closing tags, etc.).
+When touched paths include static **HTML/CSS/JS**, the gate runs **`magent/tools/web_coherence.py`** (linked assets, theme CSS, JS/HTML id wiring, duplicate closing tags, etc.).
 
 - **Duplicate `<script src>`** — flags only when the **same** script URL appears twice on a page. Different files (e.g. CDN Chart.js + local `js/app.js`) are allowed.
 - Linked missing `.css`/`.js` from HTML may surface as warnings on write and as gate failures when relevant paths are edited.
@@ -93,7 +93,7 @@ Local models often **paste diffs in chat** or say “fixed” without calling `e
 | **Work-claim** | User asked to fix/edit + agent claims fixed/pastes a patch, but **no successful** `write_file`/`edit_file` this turn |
 | **Target-file** | Paths from the user/agent message still **`valid: false`** on disk (even if never “touched”) |
 
-Settings: `WORK_CLAIM_GATE_ENABLED`, `TARGET_FILE_GATE_ENABLED`, `MAX_WORK_CLAIM_RETRIES` in `config.py`.
+Settings: `WORK_CLAIM_GATE_ENABLED`, `TARGET_FILE_GATE_ENABLED`, `MAX_WORK_CLAIM_RETRIES` in `magent/config.py`.
 
 `edit_file` failures now include a **context_excerpt** (line numbers) when `old_string` does not match.
 
@@ -118,7 +118,7 @@ After each successful `write_file` / `edit_file`:
 
 1. Add **`.local-agent/verify.yaml`** in the workspace (copy from `docs/examples/verify.yaml.example`).
 2. After the **syntax + web coherence** gate passes, matching hooks run via PowerShell in the workspace.
-3. Requires **FULL** permission (`/permissions`) unless `VERIFY_GATE_SKIP_WITHOUT_FULL = True` in `config.py`.
+3. Requires **FULL** permission (`/permissions`) unless `VERIFY_GATE_SKIP_WITHOUT_FULL = True` in `magent/config.py`.
 4. Failed hooks block turn completion (nudge + up to `VERIFY_GATE_MAX_RETRIES`).
 
 | Setting | Default | Meaning |
@@ -153,7 +153,7 @@ After each successful `write_file` / `edit_file`:
 
 ### Browser proof for bug reports
 
-When the user reports wrong behavior of a static page and HTML/JS was edited, the turn needs a `verify_runtime` check with an assertion. mAgent then runs the same steps on the files from before the request (`core/browser_proof.py`). The check must **fail there and pass now**; one that passes on both does not show the bug. After the retries the turn still ends, but the reply says **Not proven in the browser** and open issues are not closed as done. A `runtime-verify.yaml` suite that only checks for JS errors is reported as `page loads`, not `passed`.
+When the user reports wrong behavior of a static page and HTML/JS was edited, the turn needs a `verify_runtime` check with an assertion. mAgent then runs the same steps on the files from before the request (`magent/core/browser_proof.py`). The check must **fail there and pass now**; one that passes on both does not show the bug. After the retries the turn still ends, but the reply says **Not proven in the browser** and open issues are not closed as done. A `runtime-verify.yaml` suite that only checks for JS errors is reported as `page loads`, not `passed`.
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
@@ -161,7 +161,7 @@ When the user reports wrong behavior of a static page and HTML/JS was edited, th
 | `MAGENT_BROWSER_PROOF_GATE_MAX_RETRIES` | `2` | How often the model is sent back |
 | `MAGENT_BROWSER_PROOF_STEP_BONUS` | `8` | Tool steps it gets for that late in a turn |
 
-**Page check.** For such a report mAgent opens the page itself before the first edit and gives the model what it measured: JavaScript and console errors and, when the message is about something that is not rendered or animated, the state of the canvas (`tools/canvas_probe.py`): never started, nothing drawn, or a shader that reads a texture without content. The same check runs again at the end of the turn. While it fails the fix is **not proven**, even if the model's own check passes. Each newly found cause gives one more retry (at most 2 extra). The steps are also open to the model: `{"assert_canvas_drawn": "#id"}` and `{"assert_canvas_animates": "#id"}`.
+**Page check.** For such a report mAgent opens the page itself before the first edit and gives the model what it measured: JavaScript and console errors and, when the message is about something that is not rendered or animated, the state of the canvas (`magent/tools/canvas_probe.py`): never started, nothing drawn, or a shader that reads a texture without content. The same check runs again at the end of the turn. While it fails the fix is **not proven**, even if the model's own check passes. Each newly found cause gives one more retry (at most 2 extra). The steps are also open to the model: `{"assert_canvas_drawn": "#id"}` and `{"assert_canvas_animates": "#id"}`.
 
 Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`docs/RUNTIME_VERIFY.md`**.
 
@@ -184,7 +184,7 @@ Example file: `docs/examples/runtime-verify.yaml.example`. Full reference: **`do
 
 ## Model trust (local GGUF)
 
-When `MAGENT_LLAMA_MODEL` is set, mAgent reads **GGUF metadata only** (no tensor load) and heuristically scans the embedded **Jinja chat template** for patterns associated with historic template-injection issues. Optional **SHA256** is compared to `security/model_fingerprints.json` (official builds users often run).
+When `MAGENT_LLAMA_MODEL` is set, mAgent reads **GGUF metadata only** (no tensor load) and heuristically scans the embedded **Jinja chat template** for patterns associated with historic template-injection issues. Optional **SHA256** is compared to `magent/security/model_fingerprints.json` (official builds users often run).
 
 | Command / hook | Behavior |
 |----------------|----------|
@@ -199,7 +199,7 @@ This does **not** detect weight-only backdoors (agent/tool blast radius is still
 
 ### CSS form controls (web coherence gate)
 
-When static HTML/CSS/JS is edited, the web coherence bundle runs `tools/css_form_controls.py` heuristics on touched CSS. It warns on **padding/border/width:100%** on broad `input[type=range]` rules (common slider regressions). Warnings appear in the syntax gate like other WEB coherence issues.
+When static HTML/CSS/JS is edited, the web coherence bundle runs `magent/tools/css_form_controls.py` heuristics on touched CSS. It warns on **padding/border/width:100%** on broad `input[type=range]` rules (common slider regressions). Warnings appear in the syntax gate like other WEB coherence issues.
 
 User messages that mention **broken sliders / opacity / range** also get `[mAgent form controls]` scope text. Optional Playwright hook: [examples/verify-static-controls.yaml.example](examples/verify-static-controls.yaml.example).
 

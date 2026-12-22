@@ -10,7 +10,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from config import PermissionMode
+from magent.config import PermissionMode
 
 # Methods the execution loop and gates rely on (do not rename without updating all UIs).
 AGENT_UI_METHODS: tuple[str, ...] = (

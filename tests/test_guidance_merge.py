@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.guidance_merge import merge_guidance_notes
+from magent.core.guidance_merge import merge_guidance_notes
 
 
 class GuidanceMergeTests(unittest.TestCase):

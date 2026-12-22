@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from security.model_trust import _scan_chat_template, _provenance_tier
+from magent.security.model_trust import _scan_chat_template, _provenance_tier
 
 
 def test_scan_chat_template_flags_exec() -> None:
@@ -44,7 +44,7 @@ def test_gguf_metadata_on_user_model_if_present() -> None:
     p = Path(raw)
     if not p.is_file():
         return
-    from security.gguf_metadata import chat_template_from_metadata, read_gguf_metadata
+    from magent.security.gguf_metadata import chat_template_from_metadata, read_gguf_metadata
 
     meta = read_gguf_metadata(p)
     assert "general.architecture" in meta

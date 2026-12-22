@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from security.protected_paths import normalize_rel_path
+from magent.security.protected_paths import normalize_rel_path
 
 
 def file_content_digest(path: Path) -> str | None:

@@ -7,8 +7,8 @@
 
 from __future__ import annotations
 
-from core.tool_tiers import skill_tools_offered
-from core.turn_mode import TurnModeState
+from magent.core.tool_tiers import skill_tools_offered
+from magent.core.turn_mode import TurnModeState
 
 _TAG = "[mAgent EDIT]"
 

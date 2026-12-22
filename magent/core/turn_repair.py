@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS, TOOL_READ_FILE_MAX_CHARS
+from magent.config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS, TOOL_READ_FILE_MAX_CHARS
 
 _INVALID_ARGS_MARK = "_invalid_arguments"
 
@@ -166,7 +166,7 @@ def sanitize_tool_history(messages: list[dict[str, Any]]) -> list[dict[str, Any]
     if not messages or CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS <= 0:
         return messages
 
-    from core.context_manager import CONTEXT_TOOL_CALL_ARG_MAX_CHARS, repair_tool_arguments
+    from magent.core.context_manager import CONTEXT_TOOL_CALL_ARG_MAX_CHARS, repair_tool_arguments
 
     results_by_id: dict[str, str] = {}
     for m in messages:

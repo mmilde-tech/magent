@@ -13,17 +13,17 @@ from typing import Any
 
 from openai import OpenAI
 
-from config import (
+from magent.config import (
     BUILTIN_WEB_SMOKE_VISION_MAX_EDGE,
     BUILTIN_WEB_SMOKE_VISION_TIMEOUT_SEC,
     LM_STUDIO_API_KEY,
     LM_STUDIO_BASE_URL,
 )
-from core import lmstudio
-from core.llm_chat import complete_chat
-from core.text_sanitize import strip_think_blocks
-from core.vision import build_user_content, downscale_images_for_vision, model_supports_vision
-from core.vision_bridge import create_vision_client, resolve_vision_model_id, vision_bridge_configured
+from magent.core import lmstudio
+from magent.core.llm_chat import complete_chat
+from magent.core.text_sanitize import strip_think_blocks
+from magent.core.vision import build_user_content, downscale_images_for_vision, model_supports_vision
+from magent.core.vision_bridge import create_vision_client, resolve_vision_model_id, vision_bridge_configured
 
 _VISION_PROMPT = """Visual QA for a static HTML page (screenshots from headless Chromium).
 
@@ -143,7 +143,7 @@ def review_smoke_screenshots(
     content = build_user_content(_VISION_PROMPT, vision_paths)
     same_host = vision_id == model_id and not vision_bridge_configured()
     v_client = client if same_host else create_vision_client()
-    from core.llama_server import vision_server
+    from magent.core.llama_server import vision_server
 
     with nullcontext() if same_host else vision_server() as start_err:
         if start_err:

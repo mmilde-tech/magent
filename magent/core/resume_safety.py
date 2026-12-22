@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from config import PermissionMode
+from magent.config import PermissionMode
 
 FULL_RESUME_NOTICE = (
     "Resumed session had FULL access — use /permissions edit if that was not intended."

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from core.repo_map import build_repo_map_text
+from magent import config
+from magent.core.repo_map import build_repo_map_text
 
 
 def tool_repo_map(

@@ -14,9 +14,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
-import config
-from security.protected_paths import normalize_rel_path
-from security.workspace_guard import resolve_in_workspace
+from magent import config
+from magent.security.protected_paths import normalize_rel_path
+from magent.security.workspace_guard import resolve_in_workspace
 
 WRITE_FILE_SHRINK_MIN_BYTES = 2048
 WRITE_FILE_SHRINK_RATIO = 0.5
@@ -189,7 +189,7 @@ def write_file_truncated_recovery_hint(
 
 
 def _lines_moved_elsewhere(workspace: Path, target: Path, existing: str, content: str) -> bool:
-    from core.block_edit import removed_lines_exist_elsewhere
+    from magent.core.block_edit import removed_lines_exist_elsewhere
 
     kept = {line.strip() for line in content.splitlines()}
     gone = {line for line in existing.splitlines() if line.strip() not in kept}
@@ -212,8 +212,8 @@ def load_content_from(workspace: Path, args: dict[str, Any]) -> str | None:
     src = str(args.pop("content_from", "") or "").strip()
     if not src:
         return None
-    from security.protected_paths import protected_path_reason_resolved
-    from security.workspace_guard import is_token_file
+    from magent.security.protected_paths import protected_path_reason_resolved
+    from magent.security.workspace_guard import is_token_file
 
     reason = protected_path_reason_resolved(workspace, src)
     if reason:

@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.startup import bootstrap, resolve_startup_workspace
-from core.terminal_env import configure_stdio_utf8
-from interface.terminal_ui import AgentUI
-from tools.verification import audit_html_sources, lint_html
+from magent.core.startup import bootstrap, resolve_startup_workspace
+from magent.core.terminal_env import configure_stdio_utf8
+from magent.interface.terminal_ui import AgentUI
+from magent.tools.verification import audit_html_sources, lint_html
 
 
 @dataclass

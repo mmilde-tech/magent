@@ -9,8 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import config
-from core.test_regression_gate import ProjectTestBaseline
+from magent import config
+from magent.core.test_regression_gate import ProjectTestBaseline
 
 _STORE = config.STATE_DIR / "test_regression_baselines"
 

@@ -10,12 +10,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import config
-from core.edit_result_enrich import revert_region_excerpt
-from core.file_digest import file_content_digest
-from security.backups import BackupStore
-from security.protected_paths import normalize_rel_path
-from tools import verification as verify_tools
+from magent import config
+from magent.core.edit_result_enrich import revert_region_excerpt
+from magent.core.file_digest import file_content_digest
+from magent.security.backups import BackupStore
+from magent.security.protected_paths import normalize_rel_path
+from magent.tools import verification as verify_tools
 
 
 WRITE_GUARD_TOOLS = frozenset(

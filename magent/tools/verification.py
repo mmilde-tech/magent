@@ -17,15 +17,15 @@ from pathlib import Path
 import py_compile
 import subprocess
 
-from security.workspace_guard import resolve_in_workspace
-from tools.validator_capabilities import (
+from magent.security.workspace_guard import resolve_in_workspace
+from magent.tools.validator_capabilities import (
     find_tsconfig,
     get_toolchain_capabilities,
     resolve_esbuild_argv,
     resolve_project_tsc,
 )
-import config
-from tools.web_coherence import expand_web_related_paths, web_coherence_checks
+from magent import config
+from magent.tools.web_coherence import expand_web_related_paths, web_coherence_checks
 
 EDIT_TOUCH_TOOLS = frozenset(
     {
@@ -308,8 +308,8 @@ def tool_fix_css_duplicate_selectors(
     backups: object | None = None,
 ) -> dict:
     """Deterministic removal of duplicate CSS rule blocks (later copy wins delete)."""
-    from security.backups import BackupStore
-    from tools.filesystem import _atomic_write_text, _detect_newline, _read_text_or_err
+    from magent.security.backups import BackupStore
+    from magent.tools.filesystem import _atomic_write_text, _detect_newline, _read_text_or_err
 
     try:
         target = resolve_in_workspace(workspace, path)
@@ -1068,7 +1068,7 @@ def evaluate_syntax_gate(
             )
     failures.extend(web_coherence_checks(workspace, ordered))
     if config.ESLINT_GATE_ENABLED:
-        from tools.project_diagnostics import eslint_failures_for_touched
+        from magent.tools.project_diagnostics import eslint_failures_for_touched
 
         failures.extend(eslint_failures_for_touched(workspace, paths))
     passed = not failures and (not strict_unknown or not unknowns)
@@ -1085,7 +1085,7 @@ def syntax_gate_nudge_message(report: SyntaxGateReport) -> str:
     parts = [
         "Syntax verification blocked finishing this turn. Resolve every item below, then edit and validate_syntax.",
     ]
-    from core.syntax_remediation import syntax_gate_remediation_lines
+    from magent.core.syntax_remediation import syntax_gate_remediation_lines
 
     for line in syntax_gate_remediation_lines(report.failures):
         parts.append(line)

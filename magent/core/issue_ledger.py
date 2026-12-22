@@ -16,7 +16,7 @@ from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from pathlib import Path
 
-from core.fix_plan import FixIssue, FixPlanState
+from magent.core.fix_plan import FixIssue, FixPlanState
 
 LEDGER_REL = ".local-agent/issues.json"
 RESUME_TAG = "[mAgent resume]"

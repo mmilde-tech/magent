@@ -8,7 +8,7 @@ from __future__ import annotations
 import math
 import unittest
 
-from tools.web_smoke_styles import contrast_ratio, format_contrast_issues
+from magent.tools.web_smoke_styles import contrast_ratio, format_contrast_issues
 
 
 class ContrastTests(unittest.TestCase):
@@ -25,7 +25,7 @@ class ContrastTests(unittest.TestCase):
         self.assertLess(ratio, 2.0)
 
     def test_transparent_rgba_not_counted_as_black(self) -> None:
-        from tools.web_smoke_styles import parse_css_rgb
+        from magent.tools.web_smoke_styles import parse_css_rgb
 
         self.assertIsNone(parse_css_rgb("rgba(0, 0, 0, 0)"))
 

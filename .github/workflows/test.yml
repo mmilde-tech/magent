@@ -21,6 +21,37 @@ jobs:
           pip install -r requirements.txt
           pip install -e ".[dev]"
 
+  wheel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build wheel + sdist
+        run: |
+          python -m pip install -U pip build
+          python -m build
+      - name: Install wheel into clean venv (outside the checkout)
+        run: |
+          python -m venv /tmp/wheel-venv
+          /tmp/wheel-venv/bin/pip install dist/*.whl
+          cd /tmp
+          /tmp/wheel-venv/bin/magent --version
+          /tmp/wheel-venv/bin/python -m magent --version
+          MAGENT_AGENT_STATE_DIR=/tmp/magent-state /tmp/wheel-venv/bin/python -c "import magent.core.execution_loop"
+      - name: Wheel ships only the magent package
+        run: |
+          python - <<'PY'
+          import glob, zipfile
+          names = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          tops = {n.split("/")[0] for n in names if not n.split("/")[0].endswith(".dist-info")}
+          assert tops == {"magent"}, tops
+          assert "magent/grammars/tool-calls.gbnf" in names
+          assert not any("/baselines/" in n for n in names)
+          print("ok", len(names), "files")
+          PY
+
   test:
     strategy:
       fail-fast: false

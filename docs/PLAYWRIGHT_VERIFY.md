@@ -6,7 +6,7 @@ mAgent is **standalone**: browser checks use **Playwright installed in the mAgen
 
 | Layer | Location | Purpose |
 |-------|----------|---------|
-| **Built-in web smoke** | `tools/builtin_web_smoke.py` | After HTML/CSS/JS edits, serves `index.html` from the workspace and checks load errors, optional `#theme-toggle` behavior |
+| **Built-in web smoke** | `magent/tools/builtin_web_smoke.py` | After HTML/CSS/JS edits, serves `index.html` from the workspace and checks load errors, optional `#theme-toggle` behavior |
 | **Optional hooks** | Workspace `.local-agent/verify.yaml` | Extra commands only when you need them (`npm test`, `pytest`, etc.) |
 
 ## One-time setup (mAgent folder only)
@@ -19,7 +19,7 @@ cd C:\tools\magent
 
 `run.bat` creates the venv and installs Python deps; run the `playwright install` line once (or use `/doctor` — it reports if Chromium is missing).
 
-## Config (`config.py`)
+## Config (`magent/config.py`)
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
@@ -38,7 +38,7 @@ After syntax + web coherence gates, if any touched file is `.html` / `.css` / `.
 4. Fails on HTTP error, JS `pageerror`, broken theme toggle (if `#theme-toggle` exists).
 5. **Contrast audit** (`BUILTIN_WEB_SMOKE_CONTRAST`): `body`, `h1`, `#theme-toggle`, `.card`, `.card-text`, buttons — WCAG-style ratio in **light** and **dark** (after toggle). Gradient/image backgrounds use the **darkest parsed stop** as a conservative estimate; if contrast cannot be measured reliably (e.g. photo backgrounds), smoke shows **NOTE contrast (…) — not measured** in the gate summary and `contrast_not_measured` in `run_web_smoke` output — **not a failure**.
 6. Saves PNG screenshots under **`.local-agent/smoke-captures/`** (`smoke-light.png`, `smoke-dark.png` after toggle).
-7. **Vision review** (optional): when `BUILTIN_WEB_SMOKE_VISION_ON_WEB_EDIT` is on and a VLM is configured (`MAGENT_VISION_LLAMA_MODEL` / dual llama on **:8081**, or `MAGENT_VISION_LM_HOST` + LM Studio). `BUILTIN_WEB_SMOKE_VISION_REQUIRED_ON_WEB_EDIT` defaults **off** (`MAGENT_SMOKE_VISION_REQUIRED=0`). Subjective VLM notes can be **advisory**; smoke fix nudges only list concrete failures — see `core/smoke_guidance.py`.
+7. **Vision review** (optional): when `BUILTIN_WEB_SMOKE_VISION_ON_WEB_EDIT` is on and a VLM is configured (`MAGENT_VISION_LLAMA_MODEL` / dual llama on **:8081**, or `MAGENT_VISION_LM_HOST` + LM Studio). `BUILTIN_WEB_SMOKE_VISION_REQUIRED_ON_WEB_EDIT` defaults **off** (`MAGENT_SMOKE_VISION_REQUIRED=0`). Subjective VLM notes can be **advisory**; smoke fix nudges only list concrete failures — see `magent/core/smoke_guidance.py`.
 
 No `package.json` or `node_modules` in the user project.
 

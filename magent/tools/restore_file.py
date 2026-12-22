@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from security.workspace_guard import resolve_in_workspace
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.security.workspace_guard import resolve_in_workspace
 
 
 def tool_list_file_backups(

@@ -2,6 +2,7 @@
 name: extend-existing-app
 description: Add features to an existing codebase without breaking working behavior.
 triggers: add a feature, add feature, new feature, extend the
+needs: code
 version: 1.0.0
 ---
 

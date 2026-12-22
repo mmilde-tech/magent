@@ -13,9 +13,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from core.repo_map import collect_source_files, score_files
+from magent.core.repo_map import collect_source_files, score_files
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def ranks() -> list[tuple[str, int]]:

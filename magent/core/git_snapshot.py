@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from security.protected_paths import is_protected_workspace_path
-from tools import git as git_tools
+from magent import config
+from magent.config import PermissionMode
+from magent.security.protected_paths import is_protected_workspace_path
+from magent.tools import git as git_tools
 
 
 def maybe_git_snapshot_after_turn(

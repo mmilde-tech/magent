@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from config import BACKUP_RETENTION_DIRS, STATE_DIR
+from magent.config import BACKUP_RETENTION_DIRS, STATE_DIR
 
 CHANGES_LOG = "changes.jsonl"
 
@@ -181,7 +181,7 @@ class BackupStore:
         *,
         compare_empty_if_no_backup: bool = False,
     ) -> dict:
-        from security.diff_format import diff_line_stats
+        from magent.security.diff_format import diff_line_stats
 
         rel = relative_path.replace("\\", "/")
         rec = self.latest_for(rel)

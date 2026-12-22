@@ -3,9 +3,9 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-import config
-from core.harness_mode import derive_harness_mode, max_iterations_harness
-from core.turn_mode import TurnModeState, build_turn_mode_report, compute_turn_mode_state
+from magent import config
+from magent.core.harness_mode import derive_harness_mode, max_iterations_harness
+from magent.core.turn_mode import TurnModeState, build_turn_mode_report, compute_turn_mode_state
 
 
 class HarnessModeTests(unittest.TestCase):

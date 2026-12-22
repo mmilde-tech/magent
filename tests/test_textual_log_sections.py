@@ -9,8 +9,8 @@ import threading
 import unittest
 from unittest.mock import MagicMock
 
-from interface.chat_palette import LOG_SECTION_RULE, log_section_break
-from interface.textual_ui import TextualAgentUI
+from magent.interface.chat_palette import LOG_SECTION_RULE, log_section_break
+from magent.interface.textual_ui import TextualAgentUI
 
 
 class TextualLogSectionTests(unittest.TestCase):

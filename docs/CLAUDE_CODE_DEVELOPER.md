@@ -24,23 +24,29 @@ mAgent is a **fully local coding agent**:
 ## 2. Repository layout
 
 ```text
-magent/
-  main.py                 # CLI entry → bootstrap → Textual or classic loop
-  config.py               # Env-backed settings (large; search MAGENT_* here)
-  core/                   # Agent brain: loop, gates, LLM, intent, harness
-  tools/                  # Tool implementations (filesystem, smoke, git, …)
-  interface/              # UI: Textual, terminal, slash commands, bridge contract
-  memory/                 # Sessions, project memory, global memory
-  security/               # Permissions, backups, protected paths, shell confirm
-  evals/                  # Intent JSON fixtures, edit-repair fixtures, registry
-  scripts/                # run_edit_evals.py, check_test_env.py, embed docs, …
-  starter-skills/         # Bundled skill markdown (copied to workspace on use)
-  tests/                  # unittest suite (primary CI style)
+<repo>/
+  magent/                   # The installable package (PyPI: magent-agent; command: magent)
+    __about__.py            # Single version source (+ __api_version__ for Desktop)
+    cli.py, __main__.py     # `magent` / `python -m magent` → main.py
+    main.py                 # CLI entry → bootstrap → Textual or classic loop
+    config.py               # Env-backed settings (large; search MAGENT_* here)
+    paths.py                # Per-user state dir, kit mode, one-time state copy
+    _legacy_imports.py      # Deprecated `core`/`config` … aliases (Desktop bridge; removed in 1.1)
+    core/                   # Agent brain: loop, gates, LLM, intent, harness
+    tools/                  # Tool implementations (filesystem, smoke, git, …)
+    interface/              # UI: Textual, terminal, slash commands, bridge contract
+    memory/                 # Sessions, project memory, global memory
+    security/               # Permissions, backups, protected paths, shell confirm
+    evals/                  # Intent JSON fixtures, edit-repair fixtures, registry
+    starter-skills/         # Bundled skill markdown (copied to workspace on use)
+    grammars/, bridge/      # Package data: tool-call grammar, Figma bridge script
+  scripts/                  # run_edit_evals.py, check_test_env.py, embed docs, dev/rewrite_imports.py …
+  tests/                    # unittest suite (primary CI style)
   docs/                   # Human + agent documentation (maintainer plans in docs/dev/)
   integrations/figma/     # Optional Figma Desktop setup helpers
 ```
 
-**Not in git:** per-machine state under `magent/.local-agent/` and `<workspace>/.local-agent/` (mostly gitignored).
+**Not in git:** per-machine state in the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux; `<install>/.local-agent` in kit mode) and `<workspace>/.local-agent/` (mostly gitignored).
 
 ---
 
@@ -49,28 +55,28 @@ magent/
 ```mermaid
 flowchart TB
   subgraph entry [Entry]
-    MAIN[main.py]
-    BOOT[core/startup.bootstrap]
+    MAIN[magent/main.py]
+    BOOT[magent/core/startup.bootstrap]
   end
   subgraph session [Session]
     SESS[AgentSession]
-    SETUP[core/turn_setup.setup_turn]
+    SETUP[magent/core/turn_setup.setup_turn]
     LOOP[execution_loop.run_turn]
   end
   subgraph model [Model]
-    LLM[core/llm_chat.complete_chat]
+    LLM[magent/core/llm_chat.complete_chat]
     LS[llama-server :8080]
     LM[LM Studio optional]
   end
   subgraph tools [Tools]
-    REG[core/tool_registry.execute_tool]
-    FS[tools/filesystem.py]
-    VER[tools/verification.py]
-    SM[tools/builtin_web_smoke.py]
+    REG[magent/core/tool_registry.execute_tool]
+    FS[magent/tools/filesystem.py]
+    VER[magent/tools/verification.py]
+    SM[magent/tools/builtin_web_smoke.py]
   end
   subgraph gates [Trust]
-    END[core/turn_end_gates]
-    TG[core/turn_gates]
+    END[magent/core/turn_end_gates]
+    TG[magent/core/turn_gates]
   end
   MAIN --> BOOT --> SESS
   SESS --> SETUP --> LOOP
@@ -86,18 +92,18 @@ flowchart TB
 
 ### One user message (ACT turn)
 
-1. **`AgentSession.run_turn(user_text)`** (`core/execution_loop.py`).
-2. **`setup_turn`** builds user message: images, harness suffixes, web-repair hints, file scope, skills (`core/turn_setup.py`).
-3. **`compute_turn_mode_state` / `build_turn_mode_report`** — primary mode, step budget, smoke eligibility (`core/turn_mode.py`).
-4. **Tool schemas** filtered by tier, permission, static-web profile (`core/tool_tiers.py`, `core/tool_registry.py`).
+1. **`AgentSession.run_turn(user_text)`** (`magent/core/execution_loop.py`).
+2. **`setup_turn`** builds user message: images, harness suffixes, web-repair hints, file scope, skills (`magent/core/turn_setup.py`).
+3. **`compute_turn_mode_state` / `build_turn_mode_report`** — primary mode, step budget, smoke eligibility (`magent/core/turn_mode.py`).
+4. **Tool schemas** filtered by tier, permission, static-web profile (`magent/core/tool_tiers.py`, `magent/core/tool_registry.py`).
 5. **Loop:** `complete_chat` → parse/heal tool calls → `execute_tool` → append tool results → trim context.
-6. **Mid-turn:** syntax autofix on edits, repair hints, identical-call loop stop, step-budget extensions on progress (`core/harness_progress.py`).
+6. **Mid-turn:** syntax autofix on edits, repair hints, identical-call loop stop, step-budget extensions on progress (`magent/core/harness_progress.py`).
 7. **When model stops with text (no tools):** **`run_turn_end_gates`** — may **retry** with guidance or **fail** the turn.
 8. **`finish_successful_turn`** — completion panel, persist session, project memory hooks.
 
 ---
 
-## 4. AgentSession (`core/execution_loop.py`)
+## 4. AgentSession (`magent/core/execution_loop.py`)
 
 `AgentSession` holds everything for one chat session:
 
@@ -106,9 +112,9 @@ flowchart TB
 | `workspace` | User project root (all relative paths) |
 | `model_id` | Active coder model id on llama/LM Studio |
 | `permission` | `READ_ONLY` / `EDIT` / `FULL` (`config.PermissionMode`) |
-| `ask_mode`, `planning_mode` | ASK / PLAN / ACT (`core/agent_mode.py`) |
+| `ask_mode`, `planning_mode` | ASK / PLAN / ACT (`magent/core/agent_mode.py`) |
 | `messages` | OpenAI-format history (system rebuilt via `refresh_system_prompt`) |
-| `backups` | Pre-edit file snapshots (`security/backups.py`) |
+| `backups` | Pre-edit file snapshots (`magent/security/backups.py`) |
 | `session_record` | Persisted session JSON |
 | `run_turn` | Main agent loop |
 | `persist` | Save after turn or exit |
@@ -125,9 +131,9 @@ flowchart TB
 | **ASK** | `ask_mode=True`, permission stashed → read-only | Read/search/validate/smoke read paths only |
 | **PLAN** | `planning_mode=True` | **No tools** — model outlines in chat only |
 
-Slash: `/act`, `/ask`, `/plan` — `interface/commands.py`, `core/agent_mode.py`.
+Slash: `/act`, `/ask`, `/plan` — `magent/interface/commands.py`, `magent/core/agent_mode.py`.
 
-**Permissions** (`/permissions`): read-only → edit → **full** (shell). Shell always needs FULL; package installs prompt via `security/confirm.py`.
+**Permissions** (`/permissions`): read-only → edit → **full** (shell). Shell always needs FULL; package installs prompt via `magent/security/confirm.py`.
 
 **update_plan writes:** require **ACT** (not Ask/Plan) and edit permission. Reads (`action=read`) work in more modes.
 
@@ -144,7 +150,7 @@ Default: **`MAGENT_HARNESS_SIMPLE_MODES=1`** (`config.HARNESS_SIMPLE_MODES`).
 
 Legacy per-intent caps (`MAX_WEB_REPAIR_ITERATIONS`, etc.) apply when `HARNESS_SIMPLE_MODES=0`.
 
-**`core/turn_budget.py`** (stability, Dec 2025):
+**`magent/core/turn_budget.py`** (stability, Dec 2025):
 
 - **Strategy pivot** at step **15** if no edit yet (`EDIT_STRATEGY_PIVOT_AT`).
 - **One retry** if first reply has **no tool calls** on edit/fix tasks.
@@ -152,15 +158,15 @@ Legacy per-intent caps (`MAX_WEB_REPAIR_ITERATIONS`, etc.) apply when `HARNESS_S
 
 **Progress bonuses:** `maybe_extend_step_budget` — capped at `MAX_HARNESS_EDIT_ITERATIONS` (not unbounded `MAX_AGENT_ITERATIONS`).
 
-**Harness user suffix:** `[mAgent EDIT]` block in `core/harness_turn.py` (stripped from older turns via `core/harness_user_suffix.py` for prompt-cache stability).
+**Harness user suffix:** `[mAgent EDIT]` block in `magent/core/harness_turn.py` (stripped from older turns via `magent/core/harness_user_suffix.py` for prompt-cache stability).
 
 ---
 
-## 7. Intent system (`core/intent_signals.py`)
+## 7. Intent system (`magent/core/intent_signals.py`)
 
 Routes **turn mode flags** and **gate behavior** without relying on English-only keywords.
 
-**Examples of derived flags** (`TurnModeState` in `core/turn_mode.py`):
+**Examples of derived flags** (`TurnModeState` in `magent/core/turn_mode.py`):
 
 - `web_repair_turn` — broken JS/HTML behavior in static projects
 - `scoped_edit_turn` — user named files (`css`, `scripts.js`)
@@ -170,7 +176,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 
 **`user_fix_intent`**, **`user_has_edit_intent`**, **`user_read_only_intent`** drive auto-continue on empty replies and read-only routing.
 
-**Stability suffixes** (`core/stability_guidance.py`): revert, extend-existing, snapshot copy, **usages-first** for renames/shared CSS (`find_references` before edit).
+**Stability suffixes** (`magent/core/stability_guidance.py`): revert, extend-existing, snapshot copy, **usages-first** for renames/shared CSS (`find_references` before edit).
 
 ---
 
@@ -179,8 +185,8 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 ### 8.1 Dispatch
 
 - **Schemas:** `tool_registry.tool_schemas(...)` — OpenAI function definitions.
-- **Execute:** `execute_tool(name, arguments_json, ToolContext)` → `tools/*`.
-- **Cut-off writes:** when a reply hits the length limit inside `write_file`, `salvage_truncated_write_call` (`tools/write_file_guard.py`) saves the finished lines of a new file and asks the model to continue with `append=true`. Existing files are never overwritten by a partial reply.
+- **Execute:** `execute_tool(name, arguments_json, ToolContext)` → `magent/tools/*`.
+- **Cut-off writes:** when a reply hits the length limit inside `write_file`, `salvage_truncated_write_call` (`magent/tools/write_file_guard.py`) saves the finished lines of a new file and asks the model to continue with `append=true`. Existing files are never overwritten by a partial reply.
 - **Context:** `ToolContext` carries permission, backups, digests, fix plan, ask/plan flags.
 
 ### 8.2 Tool catalog (bundled)
@@ -193,7 +199,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Filesystem** | `create_directory`, `rename_file`, `move_file`, `copy_file`, `delete_file` |
 | **Project checks** | `run_tests`, `run_check`, `validate_syntax`, `verify_file` |
 | **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors`, `inline_scripts` (make a page work from `file://`) |
-| **Web search (Ask mode only)** | `web_search`, `web_fetch` — `tools/web_search.py`; offered only when `agent_ask_mode` and `config.WEB_SEARCH_ASK_ENABLED` (`core/tool_registry.py` `web_search_active`), refused at execution otherwise, capped per turn. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
+| **Web search (Ask mode only)** | `web_search`, `web_fetch` — `magent/tools/web_search.py`; offered only when `agent_ask_mode` and `config.WEB_SEARCH_ASK_ENABLED` (`magent/core/tool_registry.py` `web_search_active`), refused at execution otherwise, capped per turn. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
 | **Shell / git** | `run_terminal` (`background=true` for servers/watchers), `background_process`, `git_status`, `git_diff`, `git_log`, `git_commit` |
 | **Planning** | `report_issues`, `update_plan` |
 | **Skills** | `list_skills`, `load_skill` |
@@ -201,32 +207,34 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Meta** | `run_edit_evals` |
 | **Optional** | Figma tools if enabled; **MCP** as `mcp__server__tool` |
 
-**Slim tier** (`MAGENT_HARNESS_SIMPLE_MODES` or `MAGENT_TOOL_TIER=slim`): ~15 core tools + static-web extras when `index.html` detected (`core/tool_tiers.py`). Legacy patch tools gated by `MAGENT_LEGACY_PATCH_TOOLS`.
+**Slim tier** (`MAGENT_HARNESS_SIMPLE_MODES` or `MAGENT_TOOL_TIER=slim`): ~15 core tools + static-web extras when `index.html` detected (`magent/core/tool_tiers.py`). Legacy patch tools gated by `MAGENT_LEGACY_PATCH_TOOLS`.
 
-### 8.3 Local tool-call healing (`core/tool_call_heal.py`)
+### 8.3 Local tool-call healing (`magent/core/tool_call_heal.py`)
 
 Before a structured LLM repair pass, mAgent fixes weak JSON:
 
 - Path/content aliases (`file` → `path`, `body` → `content` for `write_file`).
-- **`update_plan`:** `normalize_update_plan_args` maps `content`/`body`/`plan` → **`text`**; infers `action=set` when checklist text present (`tools/skills_tools.py`).
+- **`update_plan`:** `normalize_update_plan_args` maps `content`/`body`/`plan` → **`text`**; infers `action=set` when checklist text present (`magent/tools/skills_tools.py`).
 - Safe defaults for `list_directory`, etc.
 
-### 8.4 Edit tools highlights (`tools/filesystem.py`, `tools/patch_apply.py`)
+### 8.4 Edit tools highlights (`magent/tools/filesystem.py`, `magent/tools/patch_apply.py`)
 
-- **`edit_file`:** exact / relaxed match; line-number strip; batch edits with syntax-gate rollback. A batch that fails part-way is retried against the pre-batch file (`core/edit_batch_anchor.py`): when every `old_string` is unique in the file the model read and none overlap, edits apply bottom-to-top with original-line context added where an earlier edit created a duplicate. Batch items honour `end_string`. An ambiguous `old_string` returns `ambiguous: true`, `match_lines`, and the failing `edits[i]`; `core/edit_failure_ladder.py` then asks for a distinguishing line instead of a re-read.
+- **`edit_file`:** exact / relaxed match; line-number strip; batch edits with syntax-gate rollback. A batch that fails part-way is retried against the pre-batch file (`magent/core/edit_batch_anchor.py`): when every `old_string` is unique in the file the model read and none overlap, edits apply bottom-to-top with original-line context added where an earlier edit created a duplicate. Batch items honour `end_string`. An ambiguous `old_string` returns `ambiguous: true`, `match_lines`, and the failing `edits[i]`; `magent/core/edit_failure_ladder.py` then asks for a distinguishing line instead of a re-read.
 - **`apply_patch`:** fuzzy hunks; failure ladder nudges to `read_file` + `edit_file`.
-- **Backslashes and quotes** in edit text are kept as the model sent them unless the text is clearly over-escaped, e.g. `class=\"card\"` with no bare quote (`core/edit_string_normalize.py`). Patch context lines are always kept from disk.
+- **Backslashes and quotes** in edit text are kept as the model sent them unless the text is clearly over-escaped, e.g. `class=\"card\"` with no bare quote (`magent/core/edit_string_normalize.py`). Patch context lines are always kept from disk.
 - **`copy_file`:** single copy for snapshots (no read/write round-trip).
-- **Post-edit `repair_hints`** for nullable TS, event delegation, shared CSS (`core/edit_repair_hints.py`).
+- **Post-edit `repair_hints`** for nullable TS, event delegation, shared CSS (`magent/core/edit_repair_hints.py`).
 
-**Undefined names** (`tools/undefined_names.py`): after an edit, names that nothing defines are put on the tool result as `undefined_names`, also in other files when the edit removed or renamed a function. The turn-end gate asks once if they are still there and never fails the turn. Python (`symtable`) and plain JS/inline scripts; TypeScript is left to `tsc`. It stays silent when unsure (star imports, libraries from a CDN, very large projects).
+**Undefined names** (`magent/tools/undefined_names.py`): after an edit, names that nothing defines are put on the tool result as `undefined_names`, also in other files when the edit removed or renamed a function. The turn-end gate asks once if they are still there and never fails the turn. Python (`symtable`) and plain JS/inline scripts; TypeScript is left to `tsc`. It stays silent when unsure (star imports, libraries from a CDN, very large projects).
 
 **`edit_file` errors:** an ambiguous `old_string` returns `places` (line, function, line above); repeating an edit that is already on disk says so instead of applying it twice.
 
 ### 8.5 Skills & plan
 
-- Skills live in `<workspace>/.local-agent/skills/` and `starter-skills/` seed.
-- **Automatic:** up to two skills that fit the request are added to the user message (`core/skills.py` `select_skills`, `MAGENT_SKILLS_AUTO=0` turns it off). A skill fits when one of its `triggers:` words is in the request or the user writes its name. `packages: react, vite` limits it to projects whose `package.json` has one of them:
+- Skills live in `<workspace>/.local-agent/skills/` and `magent/starter-skills/` seed (25 bundled: web, games
+  incl. three.js, Office files via Python — Excel/Word/PDF/PowerPoint —, data analysis, docs, web research,
+  scripts, REST APIs, SQL, refactor, code review, git, debugging, tests).
+- **Automatic:** up to two skills that fit the request are added to the user message (`magent/core/skills.py` `select_skills`, `MAGENT_SKILLS_AUTO=0` turns it off). A skill fits when one of its `triggers:` words is in the request or the user writes its name. `packages: react, vite` limits it to projects whose `package.json` has one of them:
 
   ```
   ---
@@ -235,17 +243,21 @@ Before a structured LLM repair pass, mAgent fixes weak JSON:
   triggers: invoice, vat, billing
   ---
   ```
+  A trigger also matches longer words (`drag` → `dragging`); `excel$` matches the whole word only (not
+  `excellent`). `needs: code` skips the skill in a workspace without project files unless the user names it
+  (debugging and refactoring make no sense in an empty folder). Every bundled skill has a routing case in
+  `tests/test_skill_selection.py`.
 - `list_skills` / `load_skill` stay off unless `MAGENT_TOOL_SKILLS=1`. Prompt text must not name tools that are not offered (`tests/test_skill_selection.py` checks this).
-- **`update_plan`:** reads/writes `<workspace>/.local-agent/plan.md` (`tools/skills_tools.py`).
+- **`update_plan`:** reads/writes `<workspace>/.local-agent/plan.md` (`magent/tools/skills_tools.py`).
   - Actions: `read` | `set` | `append` | `clear`.
   - **`set`/`append` require non-empty `text`** (markdown checklist).
-  - On failure, loop attaches example JSON (`core/execution_loop.py`).
+  - On failure, loop attaches example JSON (`magent/core/execution_loop.py`).
 
 ---
 
 ## 9. Trust gates (completion)
 
-When the model tries to end a turn with assistant text, **`run_turn_end_gates`** runs in order (`core/turn_end_gates.py` → `core/turn_gates.py`):
+When the model tries to end a turn with assistant text, **`run_turn_end_gates`** runs in order (`magent/core/turn_end_gates.py` → `magent/core/turn_gates.py`):
 
 | Gate | Purpose |
 |------|---------|
@@ -263,7 +275,7 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 
 **Outcome:** `retry` pushes guidance and continues tool loop; `fail` returns error to user; `proceed` finishes turn.
 
-**Verify loop guard:** `core/verify_loop_guard.py` — stop redundant smoke/validate after green + “done” prose.
+**Verify loop guard:** `magent/core/verify_loop_guard.py` — stop redundant smoke/validate after green + “done” prose.
 
 ---
 
@@ -271,31 +283,31 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 
 | Module | Role |
 |--------|------|
-| `core/llm_chat.py` | Chat + streaming + tool calls |
-| `core/openai_client.py` | Client factory |
-| `core/lmstudio.py` | List/load models, reconcile session model |
-| `core/llama_server.py` | Start/stop coder + vision servers |
-| `core/llm_structured_tools.py` | Llama JSON/tool repair pass |
-| `core/llm_retry.py` | Transient HTTP retry |
-| `core/context_manager.py` | Trim tool output, token estimates |
-| `core/context_compact.py` | Summarize old turns when context full |
-| `core/turn_history.py` | Before a new turn: keep requests and answers, drop old tool output |
-| `core/turn_economy.py` | Outline first for long files, no second read of visible text, shell-repeat guard |
-| `core/issue_ledger.py` | Open issues + hand-off note in `<workspace>/.local-agent/issues.json`; "continue" resumes it |
-| `tools/file_outline.py` | Line range of each function/class/rule; `read_file(symbol=…)` and the map use it |
-| `core/model_profiles.py` | Per-family temperature / prompt addons |
+| `magent/core/llm_chat.py` | Chat + streaming + tool calls |
+| `magent/core/openai_client.py` | Client factory |
+| `magent/core/lmstudio.py` | List/load models, reconcile session model |
+| `magent/core/llama_server.py` | Start/stop coder + vision servers |
+| `magent/core/llm_structured_tools.py` | Llama JSON/tool repair pass |
+| `magent/core/llm_retry.py` | Transient HTTP retry |
+| `magent/core/context_manager.py` | Trim tool output, token estimates |
+| `magent/core/context_compact.py` | Summarize old turns when context full |
+| `magent/core/turn_history.py` | Before a new turn: keep requests and answers, drop old tool output |
+| `magent/core/turn_economy.py` | Outline first for long files, no second read of visible text, shell-repeat guard |
+| `magent/core/issue_ledger.py` | Open issues + hand-off note in `<workspace>/.local-agent/issues.json`; "continue" resumes it |
+| `magent/tools/file_outline.py` | Line range of each function/class/rule; `read_file(symbol=…)` and the map use it |
+| `magent/core/model_profiles.py` | Per-family temperature / prompt addons |
 
 **Passes:** `AgentSession.run_turn` runs `_run_pass` up to `MAGENT_FIX_PASSES` times (default 4, evals 1). A new pass starts with a fresh context when saved issues are open or the step limit was hit, and only if the last pass changed something. At the step limit the turn reports "Not finished" instead of success.
 
 **Structured tools:** `MAGENT_LLAMA_STRUCTURED_TOOLS`, grammar `grammars/tool-calls.gbnf` — see [EXPERIMENTAL_LLM.md](EXPERIMENTAL_LLM.md).
 
-**Model switch:** `core/model_switch.py`, `core/coder_model_catalog.py`; Desktop routes list/switch through core (`reconcile_model_choice` keeps user pick).
+**Model switch:** `magent/core/model_switch.py`, `magent/core/coder_model_catalog.py`; Desktop routes list/switch through core (`reconcile_model_choice` keeps user pick).
 
 ---
 
 ## 11. Vision
 
-- Optional **VLM** on `:8081` (`MAGENT_VISION_LLAMA_MODEL`, `core/vision_bridge.py`). Wrap every call in `llama_server.vision_server()`: it loads the model for that block and unloads it after. Only turns with an attached image use it.
+- Optional **VLM** on `:8081` (`MAGENT_VISION_LLAMA_MODEL`, `magent/core/vision_bridge.py`). Wrap every call in `llama_server.vision_server()`: it loads the model for that block and unloads it after. Only turns with an attached image use it.
 - User attaches via `/attach`, paste path, or clipboard (Windows).
 - **Vision Q&A:** text-only answer, no project edits.
 - **Vision fix:** summary injected; full edit tools allowed.
@@ -305,7 +317,7 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 
 ## 12. State on disk
 
-### Install / agent state (`config.AGENT_STATE_DIR`, default `magent/.local-agent/`)
+### Install / agent state (`config.AGENT_STATE_DIR`, resolved in `magent/paths.py`)
 
 - `sessions/<id>.json` — conversation + workspace pointer
 - `backups/` — per-workspace edit backups
@@ -314,7 +326,11 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 - `mcp_servers.json` — user MCP servers; `mcp_auth.json` — sign-in tokens (unencrypted)
 - Llama logs when auto-started
 
-Override: `MAGENT_STATE_DIR`.
+Location (`magent/paths.py`): `MAGENT_AGENT_STATE_DIR` → portable kit (`magent-kit.json` found) keeps
+`<install>/.local-agent/` → per-user folder (`%LOCALAPPDATA%\mAgent`, `~/.local/state/magent`,
+`~/Library/Application Support/mAgent`). On first use of the per-user folder, the old `<install>/.local-agent/`
+files are copied once (never moved or overwritten; marker `.migrated-from-install`).
+`MAGENT_STATE_DIR` still moves only `sessions/`, `backups/` and `logs/`.
 
 ### Per-workspace (`<project>/.local-agent/`)
 
@@ -330,17 +346,17 @@ Override: `MAGENT_STATE_DIR`.
 
 ## 13. Security
 
-- **Protected paths:** `.env`, `.git`, etc. — `security/workspace_guard.py`, `security/protected_paths.py`
-- **Reads outside the workspace:** read/list/search tools ask first (`outside_read_request` in `security/confirm.py`); approval covers that file or folder tree for the session (`AgentSession.read_grants`). Write tools always use the strict `resolve_in_workspace`. `mcp_auth.json` is refused by both.
+- **Protected paths:** `.env`, `.git`, etc. — `magent/security/workspace_guard.py`, `magent/security/protected_paths.py`
+- **Reads outside the workspace:** read/list/search tools ask first (`outside_read_request` in `magent/security/confirm.py`); approval covers that file or folder tree for the session (`AgentSession.read_grants`). Write tools always use the strict `resolve_in_workspace`. `mcp_auth.json` is refused by both.
 - **Shell:** FULL permission + confirm; PowerShell on Windows; exfil patterns — [SHELL_SAFETY.md](SHELL_SAFETY.md)
-- **Package installs:** detected and confirmed — `security/package_install.py`
+- **Package installs:** detected and confirmed — `magent/security/package_install.py`
 - **Read-only / ask:** write tools blocked at registry
 
 ---
 
 ## 14. Slash commands (reference)
 
-Implemented in `interface/commands.py` (Textual may overlay passive cmds during turns):
+Implemented in `magent/interface/commands.py` (Textual may overlay passive cmds during turns):
 
 | Command | Summary |
 |---------|---------|
@@ -356,8 +372,8 @@ Implemented in `interface/commands.py` (Textual may overlay passive cmds during 
 | `/attach` | Image for vision |
 | `/settings`, `/status`, `/verbose` | UI + diagnostics |
 | `/doctor`, `/server`, `/serverlog` | Health + llama logs |
-| `/remember [fact]`, `/forget <n>` | Project notes (`memory/project_notes.py`; also the `remember` tool and "remember: …" messages) |
-| `/processes [stop [id]]` | Background apps (`core/background_processes.py`) |
+| `/remember [fact]`, `/forget <n>` | Project notes (`magent/memory/project_notes.py`; also the `remember` tool and "remember: …" messages) |
+| `/processes [stop [id]]` | Background apps (`magent/core/background_processes.py`) |
 | `/mcp` | MCP servers: list, add, sign in, tools ([MCP.md](MCP.md)) |
 | `/smoke`, `/smokefix` | Web smoke passes |
 | `/verify` | Project verify.yaml |
@@ -379,14 +395,14 @@ Implemented in `interface/commands.py` (Textual may overlay passive cmds during 
 
 ### 16.1 Intent fixtures
 
-- `evals/fixtures/intent/*.json` — expected `TurnModeReport` fields.
+- `magent/evals/fixtures/intent/*.json` — expected `TurnModeReport` fields.
 - Run: `python scripts/run_evals.py --intent-report`.
 
 ### 16.2 Edit-repair (bundled 12 fixtures)
 
-- `evals/edit_repair/fixtures/<name>/` — `project/`, `task.txt`, `check.py`, `must_still_pass.py`.
+- `magent/evals/edit_repair/fixtures/<name>/` — `project/`, `task.txt`, `check.py`, `must_still_pass.py`.
 - **Plumbing:** broken tree still fails check, guard passes.
-- **Live:** headless `run_turn` per fixture; scores in gitignored `evals/edit_repair/baselines/`.
+- **Live:** headless `run_turn` per fixture; scores in gitignored `magent/evals/edit_repair/baselines/`.
 
 ```powershell
 python scripts/run_edit_evals.py --plumbing-only
@@ -416,7 +432,7 @@ python -m unittest discover -s tests -q
 
 ## 17. Configuration
 
-**Authoritative:** `config.py` (environment variables) and `core/user_settings.py` (`SETTING_REGISTRY` ↔ `/settings`).
+**Authoritative:** `magent/config.py` (environment variables) and `magent/core/user_settings.py` (`SETTING_REGISTRY` ↔ `/settings`).
 
 ### 17.1 High-impact env vars
 
@@ -438,7 +454,7 @@ python -m unittest discover -s tests -q
 | `MAGENT_MCP` | Enable MCP (`1` default; runs only configured + approved servers) |
 | `MAGENT_ACT_REPORT_GATE` | Require closure sections on edits |
 
-Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_settings.py`.
+Full list: `rg '^[A-Z_]+ = ' magent/config.py` and `SETTING_REGISTRY` in `magent/core/user_settings.py`.
 
 ---
 
@@ -446,20 +462,20 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 
 | Goal | Start here |
 |------|------------|
-| New tool | `tools/<name>.py`, register in `core/tool_registry.py`, tier in `core/tool_tiers.py`, tests |
-| Stricter “done” checks | `core/turn_gates.py`, wire in `core/turn_end_gates.py` |
-| Turn mode / step budget | `core/turn_mode.py`, `core/harness_mode.py`, `config.py` |
-| User-message hints | `core/turn_setup.py`, `core/stability_guidance.py`, `core/edit_turn_guidance.py` |
-| System prompt | `core/conversation.py` |
-| Slash command | `interface/commands.py` |
-| MCP servers | `core/mcp_config.py`, `core/mcp_client.py`, `core/mcp_hub.py`, `core/mcp_oauth.py`, `interface/mcp_commands.py` |
-| Reads outside the workspace | `security/workspace_guard.py`, `security/confirm.py` |
-| Reply limit / cut-off writes | `core/llm_limits.py`, `tools/write_file_guard.py` |
-| Model / server startup | `core/llama_server.py`, `core/startup.py` |
+| New tool | `tools/<name>.py`, register in `magent/core/tool_registry.py`, tier in `magent/core/tool_tiers.py`, tests |
+| Stricter “done” checks | `magent/core/turn_gates.py`, wire in `magent/core/turn_end_gates.py` |
+| Turn mode / step budget | `magent/core/turn_mode.py`, `magent/core/harness_mode.py`, `magent/config.py` |
+| User-message hints | `magent/core/turn_setup.py`, `magent/core/stability_guidance.py`, `magent/core/edit_turn_guidance.py` |
+| System prompt | `magent/core/conversation.py` |
+| Slash command | `magent/interface/commands.py` |
+| MCP servers | `magent/core/mcp_config.py`, `magent/core/mcp_client.py`, `magent/core/mcp_hub.py`, `magent/core/mcp_oauth.py`, `magent/interface/mcp_commands.py` |
+| Reads outside the workspace | `magent/security/workspace_guard.py`, `magent/security/confirm.py` |
+| Reply limit / cut-off writes | `magent/core/llm_limits.py`, `magent/tools/write_file_guard.py` |
+| Model / server startup | `magent/core/llama_server.py`, `magent/core/startup.py` |
 | Desktop protocol | magent-desktop `bridge/` + `interface` AgentUI implementations |
-| Eval fixture | `evals/edit_repair/fixtures/` |
-| Post-edit nudges | `core/edit_repair_hints.py`, `core/tool_batch_guidance.py`, `core/edit_failure_ladder.py` |
-| Batch `edit_file` collisions | `core/edit_batch_anchor.py`, `core/tool_registry.py` (`_apply_batch_anchored`) |
+| Eval fixture | `magent/evals/edit_repair/fixtures/` |
+| Post-edit nudges | `magent/core/edit_repair_hints.py`, `magent/core/tool_batch_guidance.py`, `magent/core/edit_failure_ladder.py` |
+| Batch `edit_file` collisions | `magent/core/edit_batch_anchor.py`, `magent/core/tool_registry.py` (`_apply_batch_anchored`) |
 
 ---
 
@@ -469,7 +485,7 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 |-----|--------|
 | [QUICKSTART.md](QUICKSTART.md) | Windows install |
 | [FEATURES.md](FEATURES.md) | Full user feature list, start flags, sessions (moved from README) |
-| [CONFIGURATION.md](CONFIGURATION.md) | `config.py` defaults + env vars (moved from README) |
+| [CONFIGURATION.md](CONFIGURATION.md) | `magent/config.py` defaults + env vars (moved from README) |
 | [LLAMA_SERVER.md](LLAMA_SERVER.md) | Coder server |
 | [MAGENT_KIT.md](MAGENT_KIT.md) | Portable kit |
 | [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) | Gates phases |
@@ -497,7 +513,7 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 
 ## 21. Recent core changes (for baseline comparison)
 
-- **Step cap 26** + stall pivot + empty-first-reply retry + project-check nudge (`core/turn_budget.py`).
+- **Step cap 26** + stall pivot + empty-first-reply retry + project-check nudge (`magent/core/turn_budget.py`).
 - **Edit-repair:** guarded TS check; shared-CSS fixture includes real `.title` + `index.html`.
 - **Eval runner:** model on each row, comma-separated `--fixture`.
 - **`update_plan`:** `text` normalization from `content`/`body`/etc.; failure hints (commit on `main`).
@@ -506,9 +522,9 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 - **Reads outside the workspace** with user approval; writes stay strict.
 - **Reply limit 16384** and recovery of cut-off `write_file` calls (`append`).
 - **Backslash fidelity** in `edit_file` / `apply_patch`.
-- **`repo_map`** ranks by word rarity with names and paths weighted (`core/repo_map.py`): up to 6000 files, `.gitignore` respected, more languages, line numbers. Right file in the top 3 for 12 of 12 test questions (was 0).
+- **`repo_map`** ranks by word rarity with names and paths weighted (`magent/core/repo_map.py`): up to 6000 files, `.gitignore` respected, more languages, line numbers. Right file in the top 3 for 12 of 12 test questions (was 0).
 - **`run_check`** picks a fitting check when `kind` is empty or does not fit; **`run_tests`** is offered only when the project has tests.
-- **`inline_scripts`:** local ES modules put into the page so it opens from `file://`. The turn hint and turn-end gate (`tools/inline_scripts.py` `_FILE_URL_SIGNALS`) fire on `file://` in the user message or on a pasted browser error ("Cross-Origin Request Blocked", "blocked by CORS policy", "origin 'null'").
-- **`verify_runtime`:** steps are `{"<step>": ...}` objects; `tools/runtime_assertions.py` `normalize_step` also accepts `{"type": ..., "selector"/"ms"/"expression": ...}`. Unsupported steps return `step_format_error: true` with the valid shapes (page not judged).
+- **`inline_scripts`:** local ES modules put into the page so it opens from `file://`. The turn hint and turn-end gate (`magent/tools/inline_scripts.py` `_FILE_URL_SIGNALS`) fire on `file://` in the user message or on a pasted browser error ("Cross-Origin Request Blocked", "blocked by CORS policy", "origin 'null'").
+- **`verify_runtime`:** steps are `{"<step>": ...}` objects; `magent/tools/runtime_assertions.py` `normalize_step` also accepts `{"type": ..., "selector"/"ms"/"expression": ...}`. Unsupported steps return `step_format_error: true` with the valid shapes (page not judged).
 
 When comparing live eval scores across commits, always note **model id**, **harness flags**, and whether **fixture definitions** changed.

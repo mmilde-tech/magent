@@ -5,9 +5,9 @@
 
 from __future__ import annotations
 
-from core import lmstudio
-from core.llm_chat import _looks_like_tool_schema_spam
-from config import (
+from magent.core import lmstudio
+from magent.core.llm_chat import _looks_like_tool_schema_spam
+from magent.config import (
     DOCTOR_TOOL_CALLING_TIMEOUT_SEC,
     LLAMA_SERVER_ENABLED,
     LM_STUDIO_HOST,

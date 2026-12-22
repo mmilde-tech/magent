@@ -10,8 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-import config
-from core.edit_string_normalize import (
+from magent import config
+from magent.core.edit_string_normalize import (
     denormalize_llm_tool_string,
     loose_match_key,
     patch_lines_equivalent,

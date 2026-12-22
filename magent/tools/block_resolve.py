@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 
-from tools.verification import _rule_line_span
+from magent.tools.verification import _rule_line_span
 
 _JS_FUNC = re.compile(
     r"^\s*(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*\(",

@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.project_test_runner import run_detected_tests
-from core.test_regression_gate import (
+from magent.core.project_test_runner import run_detected_tests
+from magent.core.test_regression_gate import (
     ProjectTestBaseline,
     capture_test_regression_baseline,
     find_regressed_test_ids,
@@ -75,7 +75,7 @@ class RegressionIntegrationTests(unittest.TestCase):
             self.assertTrue(regressed)
 
     def test_exit_code_only_regression(self) -> None:
-        from core.project_test_runner import TestRunOutcome
+        from magent.core.project_test_runner import TestRunOutcome
 
         before = ProjectTestBaseline(
             cache_key="x",

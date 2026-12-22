@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from config import STATE_DIR, PermissionMode
+from magent.config import STATE_DIR, PermissionMode
 
 
 SESSION_SAVE_FAILED_USER_HINT = (
@@ -169,7 +169,7 @@ def session_display_title(data: dict[str, Any]) -> str:
     if title:
         return title[:120]
     try:
-        from core.harness_user_suffix import strip_harness_from_user_message
+        from magent.core.harness_user_suffix import strip_harness_from_user_message
     except ImportError:
         strip_harness_from_user_message = lambda t: t  # type: ignore[assignment]
     for msg in data.get("messages") or []:

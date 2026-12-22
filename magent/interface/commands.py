@@ -10,18 +10,18 @@ import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core import lmstudio
-from core.agent_mode import mode_status_line, set_agent_mode
-from core.conversation import build_system_prompt
-from core.vision import import_image_file, save_clipboard_image_windows
-from core.execution_loop import AgentSession
-from interface.terminal_ui import AgentUI
-from memory.global_memory import GLOBAL_FILE, ensure_global_memory, load_global_memory
-from memory.project_memory import ensure_project_memory, list_memory_files, load_project_memory_summary
-from memory.session_memory import SessionRecord, list_sessions
-from security.backups import BackupStore
+from magent import config
+from magent.config import PermissionMode
+from magent.core import lmstudio
+from magent.core.agent_mode import mode_status_line, set_agent_mode
+from magent.core.conversation import build_system_prompt
+from magent.core.vision import import_image_file, save_clipboard_image_windows
+from magent.core.execution_loop import AgentSession
+from magent.interface.terminal_ui import AgentUI
+from magent.memory.global_memory import GLOBAL_FILE, ensure_global_memory, load_global_memory
+from magent.memory.project_memory import ensure_project_memory, list_memory_files, load_project_memory_summary
+from magent.memory.session_memory import SessionRecord, list_sessions
+from magent.security.backups import BackupStore
 
 
 @dataclass
@@ -101,7 +101,7 @@ def handle_slash_command(
         return CommandResult(False)
 
     if cmd in ("/exit", "/quit"):
-        from core.persist_ui import report_persist_to_ui
+        from magent.core.persist_ui import report_persist_to_ui
 
         report_persist_to_ui(ui, session.persist())
         return CommandResult(True, should_exit=True)
@@ -153,13 +153,13 @@ def handle_slash_command(
         session.workspace = Path(rec.workspace)
         session.model_id = rec.model_id
         session.permission = PermissionMode(rec.permission)
-        from core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
+        from magent.core.harness_user_suffix import strip_harness_suffixes_from_all_user_messages
 
         session.messages = strip_harness_suffixes_from_all_user_messages(rec.messages or [])
         session._hydrate_token_totals()
         _rebuild_messages(session)
         if session.permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
-            from core.resume_safety import FULL_RESUME_NOTICE
+            from magent.core.resume_safety import FULL_RESUME_NOTICE
 
             ui.status(FULL_RESUME_NOTICE)
         ui.status(f"Resumed session {rec.id} — verify workspace state before destructive work.")
@@ -238,7 +238,7 @@ def handle_slash_command(
 
     if cmd == "/project":
         if args and args[0].lower() == "analyze":
-            from memory.project_analyzer import run_project_analysis
+            from magent.memory.project_analyzer import run_project_analysis
 
             ui.status("Project analysis started…")
             result = run_project_analysis(
@@ -251,7 +251,7 @@ def handle_slash_command(
             ui.status(f"Analysis done. Manifests: {', '.join(result.get('manifests', [])) or 'none'}")
             return CommandResult(True)
         if args and args[0].lower() in ("forget", "clear"):
-            from memory.project_history import clear_turn_history
+            from magent.memory.project_history import clear_turn_history
 
             removed = clear_turn_history(session.workspace)
             session.refresh_system_prompt()
@@ -268,7 +268,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/edit-evals":
-        from tools.run_edit_evals import tool_run_edit_evals
+        from magent.tools.run_edit_evals import tool_run_edit_evals
 
         mode = "plumbing"
         if args:
@@ -287,8 +287,8 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/smoke":
-        from config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
-        from tools.builtin_web_smoke import run_builtin_web_smoke_now
+        from magent.config import BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
+        from magent.tools.builtin_web_smoke import run_builtin_web_smoke_now
 
         report = run_builtin_web_smoke_now(
             session.workspace, skip_if_unavailable=BUILTIN_WEB_SMOKE_SKIP_UNAVAILABLE
@@ -308,22 +308,22 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/smokefix":
-        from core.smoke_autofix import run_smoke_fixup_command
+        from magent.core.smoke_autofix import run_smoke_fixup_command
 
         run_smoke_fixup_command(session, ui)
         return CommandResult(True)
 
     if cmd == "/mcp":
-        from interface.mcp_commands import handle_mcp_command
+        from magent.interface.mcp_commands import handle_mcp_command
 
         handle_mcp_command(line, args, workspace=session.workspace, ui=ui)
         session.refresh_system_prompt()
         return CommandResult(True)
 
     if cmd == "/server":
-        from core import llama_server
+        from magent.core import llama_server
 
-        from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
+        from magent.config import LM_STUDIO_HOST, MODEL_SERVER_NAME
 
         force = bool(args and args[0].lower() in ("restart", "hard", "force"))
         if force:
@@ -342,7 +342,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd in ("/remember", "/forget"):
-        from memory.project_notes import forget_note, list_notes, save_note
+        from magent.memory.project_notes import forget_note, list_notes, save_note
 
         if args and session._is_private():
             ui.status("Private session — project notes are not changed.")
@@ -366,7 +366,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/processes":
-        from core.background_processes import listing, stop
+        from magent.core.background_processes import listing, stop
 
         if args and args[0].lower() == "stop":
             done = stop(session.workspace, args[1] if len(args) > 1 else "all")
@@ -380,7 +380,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/serverlog":
-        from core import llama_server
+        from magent.core import llama_server
 
         vision = False
         count = 30
@@ -407,21 +407,21 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/doctor":
-        from tools.builtin_web_smoke import doctor_web_smoke_lines
-        from tools.project_verify import doctor_verify_lines
-        from tools.runtime_verify_config import doctor_runtime_verify_lines
-        from tools.verification import toolchain_status_lines
+        from magent.tools.builtin_web_smoke import doctor_web_smoke_lines
+        from magent.tools.project_verify import doctor_verify_lines
+        from magent.tools.runtime_verify_config import doctor_runtime_verify_lines
+        from magent.tools.verification import toolchain_status_lines
 
-        from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
-        from tools.status_report import vision_line
+        from magent.config import LM_STUDIO_HOST, MODEL_SERVER_NAME
+        from magent.tools.status_report import vision_line
 
         ws = session.workspace.resolve()
         online = lmstudio.is_reachable()
-        from core.kit_config import doctor_kit_lines
+        from magent.core.kit_config import doctor_kit_lines
 
         for line in doctor_kit_lines():
             ui.status(line)
-        from core.llama_profile_doctor import doctor_llama_context_lines
+        from magent.core.llama_profile_doctor import doctor_llama_context_lines
 
         for line in doctor_llama_context_lines():
             ui.status(line)
@@ -438,11 +438,11 @@ def handle_slash_command(
         ui.status("Syntax toolchain:")
         for line in toolchain_status_lines():
             ui.status(f"  {line}")
-        from config import DOCTOR_TOOL_CALLING_SMOKE, LLM_TIMEOUT_SEC, WRITE_FILE_STREAM_WARN_CHARS
-        from core.context_manager import doctor_context_lines
-        from core.lmstudio_tool_smoke import doctor_tool_calling_lines
-        from core.model_health import doctor_model_lines
-        from security.model_trust import doctor_model_trust_lines
+        from magent.config import DOCTOR_TOOL_CALLING_SMOKE, LLM_TIMEOUT_SEC, WRITE_FILE_STREAM_WARN_CHARS
+        from magent.core.context_manager import doctor_context_lines
+        from magent.core.lmstudio_tool_smoke import doctor_tool_calling_lines
+        from magent.core.model_health import doctor_model_lines
+        from magent.security.model_trust import doctor_model_trust_lines
 
         session.trim_messages()
         ui.status(f"{MODEL_SERVER_NAME} HTTP timeout: {LLM_TIMEOUT_SEC}s (MAGENT_LLM_TIMEOUT_SEC).")
@@ -470,8 +470,8 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/verify":
-        from config import VERIFY_GATE_SKIP_WITHOUT_FULL
-        from tools.project_verify import (
+        from magent.config import VERIFY_GATE_SKIP_WITHOUT_FULL
+        from magent.tools.project_verify import (
             evaluate_verify_gate,
             hooks_for_edit,
             load_verify_hooks,
@@ -516,7 +516,7 @@ def handle_slash_command(
         else:
             session.stream_verbose = not session.stream_verbose
         config.STREAM_VERBOSE = session.stream_verbose
-        from core.user_settings import _spec_by_key, set_value
+        from magent.core.user_settings import _spec_by_key, set_value
 
         spec = _spec_by_key().get("stream_verbose")
         if spec:
@@ -529,7 +529,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/settings":
-        from core.user_settings import (
+        from magent.core.user_settings import (
             SETTING_REGISTRY,
             get_value,
             reset_to_defaults,
@@ -581,19 +581,19 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/status":
-        from core.context_manager import estimate_message_chars
-        from core.llm_stream_stats import chars_to_token_estimate
-        from tools.project_verify import doctor_verify_lines
-        from tools.status_report import (
+        from magent.core.context_manager import estimate_message_chars
+        from magent.core.llm_stream_stats import chars_to_token_estimate
+        from magent.tools.project_verify import doctor_verify_lines
+        from magent.tools.status_report import (
             last_turn_lines,
             last_turn_mode_lines,
             project_rules_line,
             trust_config_lines,
             vision_line,
         )
-        from tools.verification import toolchain_status_lines
+        from magent.tools.verification import toolchain_status_lines
 
-        from config import LM_STUDIO_HOST, MODEL_SERVER_NAME
+        from magent.config import LM_STUDIO_HOST, MODEL_SERVER_NAME
 
         online = lmstudio.is_reachable()
         ui.status(f"{MODEL_SERVER_NAME}: {'online' if online else 'offline'} ({LM_STUDIO_HOST})")
@@ -611,7 +611,7 @@ def handle_slash_command(
         ctx_tok = lmstudio.model_context_tokens(session.model_id)
         if ctx_tok:
             ui.status(f"Server n_ctx (effective): {ctx_tok}")
-        from core.llama_profile_doctor import doctor_llama_context_lines
+        from magent.core.llama_profile_doctor import doctor_llama_context_lines
 
         for line in doctor_llama_context_lines():
             ui.status(line)
@@ -758,7 +758,7 @@ def handle_slash_command(
         return CommandResult(True)
 
     if cmd == "/model":
-        from config import (
+        from magent.config import (
             MODEL_SERVER_NAME,
             model_list_help_line,
             model_preload_suffix,
@@ -776,8 +776,8 @@ def handle_slash_command(
             ui.status(model_list_help_line())
             return CommandResult(True)
         if args[0].lower() == "audit":
-            from config import LLAMA_MODEL_PATH, MODEL_TRUST_HASH_ON_AUDIT
-            from security.model_trust import audit_local_gguf
+            from magent.config import LLAMA_MODEL_PATH, MODEL_TRUST_HASH_ON_AUDIT
+            from magent.security.model_trust import audit_local_gguf
 
             sub = args[1].lower() if len(args) > 1 else ""
             want_hash = sub in ("hash", "full") or (sub == "" and MODEL_TRUST_HASH_ON_AUDIT)

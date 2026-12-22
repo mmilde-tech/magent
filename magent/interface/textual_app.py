@@ -21,36 +21,36 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Select, Static, TextArea
 from rich.markup import escape
 
-from interface.context_memory_meter import ContextMemoryMeter
-from interface.copyable_rich_log import CopyableRichLog
+from magent.interface.context_memory_meter import ContextMemoryMeter
+from magent.interface.copyable_rich_log import CopyableRichLog
 
-import config
-from config import (
+from magent import config
+from magent.config import (
     TEXTUAL_SIDEBAR_WIDTH,
     TEXTUAL_SIDEBAR_WIDTH_MAX,
     TEXTUAL_SIDEBAR_WIDTH_MIN,
     PermissionMode,
 )
-from core.execution_loop import AgentRunResult, AgentSession
-from core.persist_ui import report_persist_to_ui
-from core.turn_repair import repair_orphan_tool_calls
-from interface.chat_palette import ACCENT, ERROR, FG_DIM, FG_MUTED, SUCCESS, WARN
-from interface.commands import (
+from magent.core.execution_loop import AgentRunResult, AgentSession
+from magent.core.persist_ui import report_persist_to_ui
+from magent.core.turn_repair import repair_orphan_tool_calls
+from magent.interface.chat_palette import ACCENT, ERROR, FG_DIM, FG_MUTED, SUCCESS, WARN
+from magent.interface.commands import (
     CommandResult,
     handle_slash_command,
     slash_command_is_passive,
 )
-from interface.overlay_command_ui import OverlayCollectUI
-from interface.textual_ui import TextualAgentUI
-from security.diff_format import plain_from_markup
-from core.agent_mode import (
+from magent.interface.overlay_command_ui import OverlayCollectUI
+from magent.interface.textual_ui import TextualAgentUI
+from magent.security.diff_format import plain_from_markup
+from magent.core.agent_mode import (
     MODE_SELECT_OPTIONS,
     current_mode_key,
     mode_status_line,
     set_agent_mode,
     sidebar_agent_mode_markup,
 )
-from security.permissions import mode_label
+from magent.security.permissions import mode_label
 
 
 def _set_system_clipboard(text: str) -> None:
@@ -171,6 +171,34 @@ class PromptTextArea(TextArea):
             self._replace_via_keyboard("\n", start, end)
             return
         await super()._on_key(event)
+
+    def _on_paste(self, event: events.Paste) -> None:
+        # TextArea._on_paste (called by Textual for each class in the MRO) inserts the text; stop the
+        # event here so the app-level fallback does not insert it a second time.
+        event.stop()
+
+
+def paste_into_prompt(screen, text: str) -> bool:
+    """Insert ``text`` into the screen's ``#prompt-input`` and focus it. False when there is none.
+
+    Fallback for pastes that reached no text field. Windows Terminal's "longer than 5 KiB" warning takes
+    focus from the terminal; Textual then clears widget focus on AppBlur, and the approved paste arrives
+    while nothing is focused, so it went to the screen and was lost.
+    """
+    if not text:
+        return False
+    try:
+        prompt = screen.query_one("#prompt-input", PromptTextArea)
+    except Exception:
+        return False
+    if prompt.disabled or prompt.read_only:
+        return False
+    prompt.focus()
+    start, end = prompt.selection
+    result = prompt._replace_via_keyboard(text, start, end)
+    if result:
+        prompt.move_cursor(result.end_location)
+    return True
 
 
 class PassiveCommandScreen(ModalScreen[None]):
@@ -612,6 +640,11 @@ class MAgentApp(App[None]):
         self.session.startup_notices.clear()
         self.query_one("#prompt-input", PromptTextArea).focus()
 
+    def on_paste(self, event: events.Paste) -> None:
+        """A paste no text field took (focus was dropped) goes into the prompt instead of vanishing."""
+        if paste_into_prompt(self.screen, event.text):
+            event.stop()
+
     def watch_sidebar_width(self, _width: int) -> None:
         self._apply_sidebar_layout()
 
@@ -700,7 +733,7 @@ class MAgentApp(App[None]):
 
     def refresh_context_memory(self) -> None:
         try:
-            from core.tool_registry import openai_tool_schemas
+            from magent.core.tool_registry import openai_tool_schemas
 
             meter = self.query_one("#context-memory-meter", ContextMemoryMeter)
             tool_schemas = getattr(self.session, "_turn_tool_schemas", None)
@@ -768,7 +801,7 @@ class MAgentApp(App[None]):
 
     def update_stream_preview_log(self, markup: str) -> None:
         """Replace the in-progress streaming paragraph (verbose mode) instead of appending."""
-        from interface.copyable_rich_log import CopyableRichLog
+        from magent.interface.copyable_rich_log import CopyableRichLog
 
         if self._stream_preview_plain_len > 0:
             self._chat_plain = self._chat_plain[: -self._stream_preview_plain_len]
@@ -828,7 +861,7 @@ class MAgentApp(App[None]):
 
     def action_attach_clipboard(self) -> None:
         """Grab Windows clipboard image (after Win+Shift+S) — not plain Ctrl+V into the prompt."""
-        from core.vision import save_clipboard_image_windows
+        from magent.core.vision import save_clipboard_image_windows
 
         before = len(self.session.pending_images)
         path, err = save_clipboard_image_windows(self.session.workspace)
@@ -861,7 +894,7 @@ class MAgentApp(App[None]):
     def _show_inline_confirm(
         self, title: str, body: str, *, allow_always: bool
     ) -> None:
-        from interface.chat_palette import WARN, log_section_break
+        from magent.interface.chat_palette import WARN, log_section_break
 
         self.write_log(
             f"{log_section_break()}"
@@ -979,7 +1012,7 @@ class MAgentApp(App[None]):
         self.session.signal_cancel()
         self.workers.cancel_group(self, "agent")
         report_persist_to_ui(self._ui, self.session.persist())
-        from core import llama_server
+        from magent.core import llama_server
 
         llama_server.shutdown_on_agent_exit()
         self.exit()

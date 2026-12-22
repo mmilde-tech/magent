@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from tools.builtin_web_smoke import _entry_html, _free_port, _serve
+from magent.tools.builtin_web_smoke import _entry_html, _free_port, _serve
 
 
 def _norm_err(msg: str) -> str:

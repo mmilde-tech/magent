@@ -9,11 +9,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.context_manager import trim_context
-from core.tool_batch_guidance import ToolBatchGuidance
-from core.turn_guidance import GUIDANCE_MARKER, is_gate_nudge_content
-from core.context_manager import _INVALID_TOOL_ARGUMENTS
-from core.turn_repair import parse_tool_arguments, tool_arguments_json_is_repair_placeholder
+from magent.core.context_manager import trim_context
+from magent.core.tool_batch_guidance import ToolBatchGuidance
+from magent.core.turn_guidance import GUIDANCE_MARKER, is_gate_nudge_content
+from magent.core.context_manager import _INVALID_TOOL_ARGUMENTS
+from magent.core.turn_repair import parse_tool_arguments, tool_arguments_json_is_repair_placeholder
 
 
 class ParseToolArgumentsTests(unittest.TestCase):
@@ -95,7 +95,7 @@ class ContextPinTests(unittest.TestCase):
 
 class SmokeAutofixPathTests(unittest.TestCase):
     def test_relative_to_resolved_workspace(self) -> None:
-        from core.smoke_autofix import patch_css_for_smoke_hints
+        from magent.core.smoke_autofix import patch_css_for_smoke_hints
 
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td).resolve()

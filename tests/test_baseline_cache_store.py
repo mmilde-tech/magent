@@ -5,9 +5,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import config
-from core.test_baseline_cache import _workspace_slug, load_cached_baseline, save_cached_baseline
-from core.test_regression_gate import ProjectTestBaseline
+from magent import config
+from magent.core.test_baseline_cache import _workspace_slug, load_cached_baseline, save_cached_baseline
+from magent.core.test_regression_gate import ProjectTestBaseline
 
 
 class BaselineCacheStoreTests(unittest.TestCase):
@@ -23,7 +23,7 @@ class BaselineCacheStoreTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as state_td:
             store = Path(state_td) / "test_regression_baselines"
             with patch.object(config, "STATE_DIR", Path(state_td)):
-                from core import test_baseline_cache as tbc
+                from magent.core import test_baseline_cache as tbc
 
                 with patch.object(tbc, "_STORE", store):
                     with tempfile.TemporaryDirectory() as td:

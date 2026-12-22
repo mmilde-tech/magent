@@ -6,7 +6,7 @@
       "detail": "Full-screen Textual (best in a large terminal panel)",
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
-      "args": ["main.py", "-w", "${input:agentWorkspace}"],
+      "args": ["-m", "magent", "-w", "${input:agentWorkspace}"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -23,7 +23,7 @@
       "detail": "Rich + prompt — fits VS Code / Cursor integrated terminal",
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
-      "args": ["main.py", "--classic", "-w", "${input:agentWorkspace}"],
+      "args": ["-m", "magent", "--classic", "-w", "${input:agentWorkspace}"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -40,7 +40,7 @@
       "detail": "Use when this VS Code window folder is the project to edit",
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
-      "args": ["main.py", "-w", "${workspaceFolder}"],
+      "args": ["-m", "magent", "-w", "${workspaceFolder}"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -55,7 +55,7 @@
       "label": "mAgent: Classic (workspace = opened folder)",
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
-      "args": ["main.py", "--classic", "-w", "${workspaceFolder}"],
+      "args": ["-m", "magent", "--classic", "-w", "${workspaceFolder}"],
       "options": {
         "cwd": "${workspaceFolder}"
       },
@@ -71,7 +71,8 @@
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
       "args": [
-        "main.py",
+        "-m",
+        "magent",
         "--classic",
         "-w",
         "${input:agentWorkspace}",

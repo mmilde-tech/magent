@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.syntax_remediation import (
+from magent.core.syntax_remediation import (
     errors_are_css_duplicates_only,
     patch_failure_extra_hint,
     remediation_hints,

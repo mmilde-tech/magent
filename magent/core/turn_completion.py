@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from config import PermissionMode
-from core.turn_integrity import assistant_cites_backup_snapshot, paths_mentioned
+from magent.config import PermissionMode
+from magent.core.turn_integrity import assistant_cites_backup_snapshot, paths_mentioned
 
 _GATE_PASSED = "passed"
 _GATE_SKIPPED = "skipped"

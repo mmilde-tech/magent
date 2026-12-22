@@ -12,23 +12,23 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 
-import config
-from config import MAX_WORK_CLAIM_RETRIES, PermissionMode, WEB_SMOKE_GATE_MAX_RETRIES
-from core.browser_proof import (
+from magent import config
+from magent.config import MAX_WORK_CLAIM_RETRIES, PermissionMode, WEB_SMOKE_GATE_MAX_RETRIES
+from magent.core.browser_proof import (
     NOT_PROVEN,
     BrowserProof,
     page_code_touched,
     page_problem_nudge,
     proof_nudge,
 )
-from core.read_before_edit import (
+from magent.core.read_before_edit import (
     ReadBeforeEditGateReport,
     read_before_edit_gate_issues,
     read_before_edit_nudge,
 )
-from core.turn_completion import DeliveryGateReport, TurnTrustReport
-from core.edit_file_scope import user_edit_file_scope_turn
-from core.intent_signals import (
+from magent.core.turn_completion import DeliveryGateReport, TurnTrustReport
+from magent.core.edit_file_scope import user_edit_file_scope_turn
+from magent.core.intent_signals import (
     user_layout_edit_turn,
     user_ui_feature_turn,
     user_minimal_edit_scope,
@@ -37,7 +37,7 @@ from core.intent_signals import (
     user_wants_smoke_driven_fixes,
     user_web_repair_turn,
 )
-from core.turn_integrity import (
+from magent.core.turn_integrity import (
     collect_target_paths,
     delivery_gate_issues,
     delivery_gate_nudge,
@@ -51,21 +51,21 @@ from core.turn_integrity import (
     work_claim_nudge,
     work_claim_without_disk_edit,
 )
-from interface.terminal_ui import AgentUI
-from tools.builtin_web_smoke import (
+from magent.interface.terminal_ui import AgentUI
+from magent.tools.builtin_web_smoke import (
     apply_vision_review_to_smoke_report,
     builtin_web_smoke_nudge_message,
     evaluate_builtin_web_smoke,
     format_smoke_user_choice_prompt,
 )
-from tools.project_verify import (
+from magent.tools.project_verify import (
     evaluate_verify_gate,
     format_verify_full_access_prompt,
     verify_gate_nudge_message,
 )
-from core.syntax_remediation import apply_syntax_autofixes
-from tools.verification import evaluate_syntax_gate, syntax_gate_nudge_message
-from tools.web_smoke_vision import review_smoke_screenshots
+from magent.core.syntax_remediation import apply_syntax_autofixes
+from magent.tools.verification import evaluate_syntax_gate, syntax_gate_nudge_message
+from magent.tools.web_smoke_vision import review_smoke_screenshots
 
 GateAction = Literal["proceed", "retry", "fail"]
 
@@ -166,7 +166,7 @@ def run_syntax_gate(
         strict_unknown=config.SYNTAX_GATE_STRICT_UNKNOWN,
     )
     if turn_baseline is not None and config.GATE_BASELINE_ENABLED:
-        from core.turn_baseline import filter_syntax_gate_with_baseline
+        from magent.core.turn_baseline import filter_syntax_gate_with_baseline
 
         gate_report, pre = filter_syntax_gate_with_baseline(gate_report, turn_baseline)
         if pre and pre_existing_issues is not None:
@@ -206,7 +206,7 @@ def run_undefined_names_gate(
     """Ask once about names this turn's edits use but nothing defines; never fails the turn."""
     if not undefined:
         return GateStepResult("proceed")
-    from tools.undefined_names import describe, undefined_names
+    from magent.tools.undefined_names import describe, undefined_names
 
     left: dict[str, dict[str, int]] = {}
     for path, names in undefined.items():
@@ -240,7 +240,7 @@ def run_typecheck_gate(
 ) -> GateStepResult:
     if not config.TYPECHECK_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
-    from tools.project_diagnostics import evaluate_project_typecheck
+    from magent.tools.project_diagnostics import evaluate_project_typecheck
 
     tc_report = evaluate_project_typecheck(workspace, touched_paths)
     if tc_report.ran and tc_report.passed:
@@ -431,7 +431,7 @@ def run_web_smoke_gate(
     images_attached: bool = False,
 ) -> GateStepResult:
     if touched_paths and counters.file_url_retries < 1:
-        from tools.inline_scripts import file_url_gate_nudge
+        from magent.tools.inline_scripts import file_url_gate_nudge
 
         nudge = file_url_gate_nudge(workspace, user_text)
         if nudge:
@@ -465,7 +465,7 @@ def run_web_smoke_gate(
         user_text=user_text,
     )
     if not web_smoke.passed and config.BUILTIN_WEB_SMOKE_AUTOFIX:
-        from core.smoke_autofix import apply_autofix_for_smoke_report
+        from magent.core.smoke_autofix import apply_autofix_for_smoke_report
 
         patched = apply_autofix_for_smoke_report(workspace, web_smoke)
         if patched:
@@ -478,7 +478,7 @@ def run_web_smoke_gate(
                 user_text=user_text,
             )
     if turn_baseline is not None and config.GATE_BASELINE_ENABLED:
-        from core.turn_baseline import filter_web_smoke_failures
+        from magent.core.turn_baseline import filter_web_smoke_failures
 
         web_smoke, pre_smoke = filter_web_smoke_failures(web_smoke, turn_baseline)
         if pre_smoke:
@@ -607,11 +607,11 @@ def run_runtime_verify_gate(
 ) -> GateStepResult:
     if not config.RUNTIME_VERIFY_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
-    from tools.runtime_verify_bootstrap import (
+    from magent.tools.runtime_verify_bootstrap import (
         behavioral_verify_wanted,
         ensure_runtime_verify_yaml,
     )
-    from tools.runtime_verify_config import (
+    from magent.tools.runtime_verify_config import (
         evaluate_runtime_verify_gate,
         runtime_verify_gate_nudge_message,
         runtime_verify_path,
@@ -661,8 +661,8 @@ def run_runtime_verify_gate(
         counters.retries += 1
         turn_trust.runtime_verify = "failed"
         nudge = runtime_verify_gate_nudge_message(result)
-        from core.intent_signals import user_form_control_repair_turn
-        from tools.js_delegation_audit import audit_touched_js_delegation
+        from magent.core.intent_signals import user_form_control_repair_turn
+        from magent.tools.js_delegation_audit import audit_touched_js_delegation
 
         if user_form_control_repair_turn(user_text, workspace) or user_web_repair_turn(
             user_text, workspace
@@ -701,7 +701,7 @@ def run_browser_proof_gate(
     """Ask for a browser check that shows the fix; after the retries finish, but say so."""
     if not proof.required or not page_code_touched(touched_paths):
         return GateStepResult("proceed")
-    from tools.runtime_assertions import _playwright_missing
+    from magent.tools.runtime_assertions import _playwright_missing
 
     if _playwright_missing():
         turn_trust.browser_proof = NOT_PROVEN
@@ -762,7 +762,7 @@ def run_verify_gate(
     saved_perm = permission
     verify_elevated = False
     if config.PROMPT_FOR_FULL_SHELL:
-        from security.permissions import can_run_shell
+        from magent.security.permissions import can_run_shell
 
         if not can_run_shell(permission):
             prompt_body = format_verify_full_access_prompt(workspace, touched_paths)
@@ -835,8 +835,8 @@ def run_test_regression_gate(
 ) -> GateStepResult:
     if not config.TEST_REGRESSION_GATE_ENABLED or not touched_paths:
         return GateStepResult("proceed")
-    from core.project_test_runner import run_detected_tests
-    from core.test_regression_gate import (
+    from magent.core.project_test_runner import run_detected_tests
+    from magent.core.test_regression_gate import (
         ProjectTestBaseline,
         find_regressed_test_ids,
         regression_gate_user_message,
@@ -844,17 +844,17 @@ def run_test_regression_gate(
 
     if not isinstance(baseline, ProjectTestBaseline) or not baseline.ran:
         return GateStepResult("proceed")
-    from core.test_baseline_cache import save_cached_baseline
+    from magent.core.test_baseline_cache import save_cached_baseline
 
     after = run_detected_tests(
         workspace,
         timeout_sec=config.TEST_REGRESSION_TIMEOUT_SEC,
     )
-    from core.test_regression_gate import format_regression_plain
+    from magent.core.test_regression_gate import format_regression_plain
 
     regressed = find_regressed_test_ids(baseline, after)
     if not regressed and baseline.ran:
-        from core.project_test_runner import test_baseline_cache_key
+        from magent.core.project_test_runner import test_baseline_cache_key
 
         updated = replace(
             baseline,
@@ -897,7 +897,7 @@ def run_act_report_gate(
 ) -> GateStepResult:
     if not missing_sections:
         return GateStepResult("proceed")
-    from core.act_report_gate import act_report_nudge
+    from magent.core.act_report_gate import act_report_nudge
 
     plain = (
         "Final reply needs Root cause · What changed · How verified · Not verified."
@@ -930,7 +930,7 @@ def emit_gate_retry(
     if step.action != "retry":
         return False
     try:
-        from core.step_trace import active_recorder
+        from magent.core.step_trace import active_recorder
 
         rec = active_recorder()
         if rec:
@@ -945,7 +945,7 @@ def emit_gate_retry(
     if step.activity_line:
         ui.activity_note(step.activity_line)
     if step.nudge:
-        from core.turn_guidance import push_guidance
+        from magent.core.turn_guidance import push_guidance
 
         push_guidance(messages, step.nudge)
     trim_messages(ui)

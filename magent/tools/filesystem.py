@@ -14,21 +14,21 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
-import config
-from config import PermissionMode
-from security.backups import BackupStore
-from security.permissions import can_write
-from security.protected_paths import (
+from magent import config
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.security.permissions import can_write
+from magent.security.protected_paths import (
     protected_path_reason,
     protected_path_reason_resolved,
 )
-from security.workspace_guard import (
+from magent.security.workspace_guard import (
     is_readable_path,
     read_path_label,
     resolve_for_read,
     resolve_in_workspace,
 )
-from tools.text_encoding import (
+from magent.tools.text_encoding import (
     DecodedText,
     TextReadFailure,
     read_workspace_text_file,
@@ -282,7 +282,7 @@ def _ok(
     repair_text: str | None = None,
 ) -> dict:
     if repair_path and repair_text is not None:
-        from core.edit_repair_hints import repair_pattern_hints
+        from magent.core.edit_repair_hints import repair_pattern_hints
 
         hints = repair_pattern_hints(repair_path, repair_text)
         if hints:
@@ -431,7 +431,7 @@ def tool_read_file(
     lines = text.splitlines()
     total_lines = len(lines)
     if symbol.strip() and start_line is None and end_line is None:
-        from tools.file_outline import file_symbols, find_symbol
+        from magent.tools.file_outline import file_symbols, find_symbol
 
         hit = find_symbol(text, path, symbol)
         if hit is None:
@@ -542,13 +542,13 @@ def tool_write_file(
             return _err(existing.reason, binary=existing.binary)
         encoding = existing.encoding
         write_bom = existing.had_bom
-        from tools.write_file_guard import write_file_overwrite_blocked
+        from magent.tools.write_file_guard import write_file_overwrite_blocked
 
         block = write_file_overwrite_blocked(content, "" if append else existing.text)
         if block:
             return _err(block, path=path)
         if append:
-            from tools.write_file_guard import drop_repeated_lines
+            from magent.tools.write_file_guard import drop_repeated_lines
 
             before = _normalize_newlines(existing.text)
             addition = _normalize_newlines(content)
@@ -621,7 +621,7 @@ def tool_replace_lines(
     span = lines[s - 1 : e]
     span_text = "\n".join(span)
     if expected_old is not None:
-        from core.edit_string_normalize import loose_match_key
+        from magent.core.edit_string_normalize import loose_match_key
 
         exp = _normalize_newlines(expected_old).rstrip()
         if exp != span_text.rstrip() and loose_match_key(exp) != loose_match_key(
@@ -689,7 +689,7 @@ def _edit_already_applied(text: str, old: str, new: str) -> bool:
 
 def _match_places(text: str, needle: str, path: str) -> list[dict]:
     """Where an ambiguous old_string matches, with what tells the places apart."""
-    from tools.file_outline import file_symbols
+    from magent.tools.file_outline import file_symbols
 
     lines = text.split("\n")
     symbols = file_symbols(text, Path(path).suffix)
@@ -735,7 +735,7 @@ def tool_edit_file(
         return decoded
     text = decoded.text
     if end_string.strip():
-        from core.block_edit import expand_block
+        from magent.core.block_edit import expand_block
 
         block, why = expand_block(_normalize_newlines(text), old_string, end_string)
         if block is None:
@@ -748,7 +748,7 @@ def tool_edit_file(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from core.edit_string_normalize import resolve_edit_quotes_for_match
+    from magent.core.edit_string_normalize import resolve_edit_quotes_for_match
 
     text_n = _normalize_newlines(text)
     old_n, new_n, match_mode, stripped_line_numbers = resolve_edit_quotes_for_match(
@@ -761,7 +761,7 @@ def tool_edit_file(
 
     if old_n not in text_n:
         if config.EDIT_FUZZY_AUTO:
-            from core.edit_fuzzy_match import find_closest_blocks, try_fuzzy_auto_replace
+            from magent.core.edit_fuzzy_match import find_closest_blocks, try_fuzzy_auto_replace
 
             skip_auto = False
             if not config.EDIT_FILE_RELAXED_MATCH:
@@ -837,7 +837,7 @@ def tool_edit_file(
         hint = _edit_context_hint(text_n, old_n)
         fuzzy_extra: dict = {}
         if config.EDIT_FUZZY_HINT:
-            from core.edit_fuzzy_match import edit_mismatch_feedback
+            from magent.core.edit_fuzzy_match import edit_mismatch_feedback
 
             fuzzy_extra = edit_mismatch_feedback(text_n, old_n, path=path)
             if fuzzy_extra.get("closest_excerpt"):
@@ -952,7 +952,7 @@ def tool_apply_patch(
     file_encoding = decoded.encoding
     write_bom = decoded.had_bom
     newline = _detect_newline(text)
-    from tools.patch_apply import _parse_hunks, apply_unified_patch_to_text
+    from magent.tools.patch_apply import _parse_hunks, apply_unified_patch_to_text
 
     patch = patch or ""
     max_hunks = getattr(config, "APPLY_PATCH_MAX_HUNKS", 6)
@@ -981,7 +981,7 @@ def tool_apply_patch(
                 break
         extra: dict = {}
         if config.EDIT_FUZZY_HINT and anchor.strip():
-            from core.edit_fuzzy_match import edit_mismatch_feedback
+            from magent.core.edit_fuzzy_match import edit_mismatch_feedback
 
             extra = edit_mismatch_feedback(
                 _normalize_newlines(text), _normalize_newlines(anchor), path=path
@@ -1384,7 +1384,7 @@ def tool_search_in_files(
             return _err(f"Invalid regex: {e}")
     elif ignore_case:
         query_cmp = query.lower()
-    from tools.path_ignore import (
+    from magent.tools.path_ignore import (
         load_gitignore_rules,
         rel_posix,
         should_skip_file,

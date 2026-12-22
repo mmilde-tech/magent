@@ -44,7 +44,7 @@ def push_guidance(
 ) -> None:
     """Append a gate nudge, replacing the previous nudge so retries do not stack."""
     try:
-        from core.step_trace import on_guidance
+        from magent.core.step_trace import on_guidance
 
         on_guidance(content, trigger=trigger or "push_guidance")
     except Exception:

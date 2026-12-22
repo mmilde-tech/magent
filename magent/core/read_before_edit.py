@@ -10,8 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from core.file_digest import file_content_digest, record_path_read_digest
-from security.protected_paths import normalize_rel_path, workspace_relative_path
+from magent.core.file_digest import file_content_digest, record_path_read_digest
+from magent.security.protected_paths import normalize_rel_path, workspace_relative_path
 
 READ_TOOLS = frozenset({"read_file", "read_block"})
 WRITE_TOOLS = frozenset(

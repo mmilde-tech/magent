@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from core.edit_fuzzy_match import find_closest_blocks, numbered_excerpt
+from magent.core.edit_fuzzy_match import find_closest_blocks, numbered_excerpt
 
 
 def peek_line_window(
@@ -106,7 +106,7 @@ def resolve_peek_window(
 
 
 def format_outline_peek(workspace: Path, path: str) -> str:
-    from tools.outline import tool_outline_file
+    from magent.tools.outline import tool_outline_file
 
     ol = tool_outline_file(workspace, path)
     if not ol.get("success"):

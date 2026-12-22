@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.tool_registry import openai_tool_schemas
+from magent import config
+from magent.config import PermissionMode
+from magent.core.tool_registry import openai_tool_schemas
 
 
 class ToolTierTests(unittest.TestCase):

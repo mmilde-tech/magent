@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.turn_budget import unused_drafts
+from magent.core.turn_budget import unused_drafts
 
 DRAFT = "".join(f"const planet{i} = makePlanet({i});\n" for i in range(120))
 

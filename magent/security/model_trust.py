@@ -14,8 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-import config
-from security.gguf_metadata import GgufMetadataError, chat_template_from_metadata, read_gguf_metadata
+from magent import config
+from magent.security.gguf_metadata import GgufMetadataError, chat_template_from_metadata, read_gguf_metadata
 
 _FINGERPRINTS_PATH = Path(__file__).with_name("model_fingerprints.json")
 

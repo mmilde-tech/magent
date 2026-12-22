@@ -9,11 +9,11 @@ import json
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.agent_mode import activate_act, current_mode_key, mode_status_line, set_agent_mode, toggle_ask
-from core.conversation import ASK_MODE_ADDON, build_system_prompt_for_turn
-from core.execution_loop import AgentSession
-from core.tool_registry import ASK_MODE_TOOL_NAMES, ToolContext, execute_tool, openai_tool_schemas
+from magent.config import PermissionMode
+from magent.core.agent_mode import activate_act, current_mode_key, mode_status_line, set_agent_mode, toggle_ask
+from magent.core.conversation import ASK_MODE_ADDON, build_system_prompt_for_turn
+from magent.core.execution_loop import AgentSession
+from magent.core.tool_registry import ASK_MODE_TOOL_NAMES, ToolContext, execute_tool, openai_tool_schemas
 
 
 class AskModeTests(unittest.TestCase):

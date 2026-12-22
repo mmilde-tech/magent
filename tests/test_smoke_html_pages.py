@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.builtin_web_smoke import collect_smoke_html_pages, resolve_primary_smoke_page
+from magent.tools.builtin_web_smoke import collect_smoke_html_pages, resolve_primary_smoke_page
 
 
 class SmokeHtmlPagesTests(unittest.TestCase):

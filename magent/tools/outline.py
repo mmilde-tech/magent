@@ -11,8 +11,8 @@ import re
 from collections.abc import Collection
 from pathlib import Path
 
-from security.workspace_guard import resolve_for_read
-from tools.file_outline import file_symbols
+from magent.security.workspace_guard import resolve_for_read
+from magent.tools.file_outline import file_symbols
 
 _HTML_ID = re.compile(r"""\bid\s*=\s*["']([^"']+)["']""", re.I)
 _HTML_CLASS = re.compile(r"""\bclass\s*=\s*["']([^"']+)["']""", re.I)

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-import config
-from core.turn_mode import (
+from magent import config
+from magent.core.turn_mode import (
     compute_turn_mode_state,
     primary_mode_key,
     turn_activity_note,

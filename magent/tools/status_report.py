@@ -9,15 +9,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import config
-from core.turn_completion import TurnTrustReport
-from core.turn_mode import TurnModeReport
-from core.vision import model_supports_vision
-from memory.project_rules import RULE_CANDIDATES
+from magent import config
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_mode import TurnModeReport
+from magent.core.vision import model_supports_vision
+from magent.memory.project_rules import RULE_CANDIDATES
 
 
 def figma_line() -> str:
-    from core.figma_config import figma_install_issue, figma_root, figma_tools_enabled
+    from magent.core.figma_config import figma_install_issue, figma_root, figma_tools_enabled
 
     if not figma_tools_enabled():
         raw = __import__("os").environ.get("MAGENT_FIGMA_ROOT", "").strip()
@@ -76,7 +76,7 @@ def project_rules_line(workspace: Path) -> str:
 
 
 def vision_line(model_id: str) -> str:
-    import config
+    from magent import config
 
     if config.VISION_LLAMA_ENABLED or config.VISION_MODEL_ID:
         host = config.VISION_LM_HOST or "(not set)"

@@ -19,12 +19,12 @@ from rich.style import Style
 from rich.text import Text
 from rich.theme import Theme
 
-from config import MODEL_SERVER_NAME, PermissionMode
-from interface.chat_palette import DISPLAY_NAME
-from core import lmstudio
-from core.terminal_env import is_modern_terminal
-from security.package_install import PackageInstallRequest, format_package_install_prompt
-from security.permissions import mode_label
+from magent.config import MODEL_SERVER_NAME, PermissionMode
+from magent.interface.chat_palette import DISPLAY_NAME
+from magent.core import lmstudio
+from magent.core.terminal_env import is_modern_terminal
+from magent.security.package_install import PackageInstallRequest, format_package_install_prompt
+from magent.security.permissions import mode_label
 
 THEME = Theme(
     {
@@ -77,7 +77,7 @@ class AgentUI:
         permission: PermissionMode,
         lm_online: bool,
     ) -> None:
-        from config import MODEL_SERVER_NAME, model_loaded_suffix
+        from magent.config import MODEL_SERVER_NAME, model_loaded_suffix
 
         model_line = model_id if model_id else ("—" if lm_online else f"{MODEL_SERVER_NAME} offline")
         loaded = ""
@@ -159,8 +159,8 @@ class AgentUI:
         pass
 
     def llm_live_preview(self, hint: str, step: int, model_id: str, *, progress=None) -> None:
-        from config import LLM_SHOW_STREAM_TOKENS
-        from core.llm_stream_stats import progress_status_suffix
+        from magent.config import LLM_SHOW_STREAM_TOKENS
+        from magent.core.llm_stream_stats import progress_status_suffix
 
         extra = ""
         if LLM_SHOW_STREAM_TOKENS and progress:
@@ -177,7 +177,7 @@ class AgentUI:
         self.status(f"{ts} │ {label}")
 
     def fix_plan_update(self, state: object | None) -> None:
-        from core.fix_plan import FixPlanState, fix_plan_sidebar_markup
+        from magent.core.fix_plan import FixPlanState, fix_plan_sidebar_markup
 
         if not isinstance(state, FixPlanState) or not state.issues:
             return
@@ -201,7 +201,7 @@ class AgentUI:
             console.print(f"[{style}]{line}[/]")
 
     def syntax_gate_summary(self, report) -> None:
-        from tools.verification import SyntaxGateReport
+        from magent.tools.verification import SyntaxGateReport
 
         if not isinstance(report, SyntaxGateReport):
             return
@@ -252,7 +252,7 @@ class AgentUI:
         mode_footer: str | None = None,
         fuzzy_edits: list[dict[str, str]] | None = None,
     ) -> None:
-        from core.turn_completion import format_turn_completion_block
+        from magent.core.turn_completion import format_turn_completion_block
 
         body = format_turn_completion_block(
             modified_paths,
@@ -341,7 +341,7 @@ class AgentUI:
         return self.confirm_action(reason)
 
     def confirm_project_test_run(self, reason: str, command: str) -> str:
-        from core.project_test_consent import ConsentChoice
+        from magent.core.project_test_consent import ConsentChoice
 
         console.print()
         console.print(
@@ -413,8 +413,8 @@ class AgentUI:
         console.print(Panel(Syntax(text, "diff", theme="monokai", word_wrap=True), title="Diff", box=panel_box()))
 
     def show_edit_diff(self, info: dict) -> None:
-        from config import MAX_EDIT_DIFF_LINES
-        from security.diff_format import format_diff_markup, truncate_unified_diff
+        from magent.config import MAX_EDIT_DIFF_LINES
+        from magent.security.diff_format import format_diff_markup, truncate_unified_diff
 
         path = info.get("path", "?")
         raw = info.get("diff", "")

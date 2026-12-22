@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from core.intent_signals import user_wants_smoke_driven_fixes
+from magent.core.intent_signals import user_wants_smoke_driven_fixes
 
 
 def smoke_fix_scope_guidance(user_text: str) -> str:

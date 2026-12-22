@@ -11,12 +11,12 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-import config
-from security.backups import BackupStore
-from tools.builtin_web_smoke import run_builtin_web_smoke_now
-from tools.project_verify import VerifyGateReport
+from magent import config
+from magent.security.backups import BackupStore
+from magent.tools.builtin_web_smoke import run_builtin_web_smoke_now
+from magent.tools.project_verify import VerifyGateReport
 
-from core.intent_signals import SMOKE_FIX_PASS_PREFIX
+from magent.core.intent_signals import SMOKE_FIX_PASS_PREFIX
 
 _H1_BLACK = re.compile(r"(?is)((?:[^{}\n]*h1[^{]*\{)(.*?)(\}))")
 _H1_COLOR_BLACK = re.compile(

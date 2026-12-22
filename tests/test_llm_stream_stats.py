@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.llm_stream_stats import (
+from magent.core.llm_stream_stats import (
     SessionTokenTotals,
     StreamProgress,
     apply_prompt_progress,
@@ -94,7 +94,7 @@ class StreamChatSpeedTests(unittest.TestCase):
         from types import SimpleNamespace
         from unittest import mock
 
-        from core import llm_chat
+        from magent.core import llm_chat
 
         def chunk(reasoning=None, args=None):
             tcs = None

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core.vision import _ALLOWED_SUFFIX, attachments_dir, import_image_file
+from magent.core.vision import _ALLOWED_SUFFIX, attachments_dir, import_image_file
 
 _EXT_ALT = "(?:" + "|".join(re.escape(s) for s in sorted(_ALLOWED_SUFFIX)) + ")"
 

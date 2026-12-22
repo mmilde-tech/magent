@@ -28,7 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from config import PermissionMode
+from magent.config import PermissionMode
 
 DENY_HINT = (
     "Do not retry it. Continue with another approach that stays inside the workspace, "
@@ -87,7 +87,7 @@ def is_autonomous(mode: PermissionMode | None) -> bool:
 
 
 def _shell_decision(cmd: str, pkg_req: object | None, workspace: Path | None) -> AutonomousDecision:
-    from security.shell_exfil import shell_exfil_confirm_reason
+    from magent.security.shell_exfil import shell_exfil_confirm_reason
 
     if shell_exfil_confirm_reason(cmd):
         return AutonomousDecision(False, "command looks like it could send secrets off the machine")
@@ -155,8 +155,8 @@ def autonomous_tool_decision(
     except json.JSONDecodeError:
         return AutonomousDecision(False, "malformed tool arguments")
 
-    from security.confirm import _tool_path_candidates, outside_read_request
-    from security.protected_paths import protected_path_reason, protected_path_reason_resolved
+    from magent.security.confirm import _tool_path_candidates, outside_read_request
+    from magent.security.protected_paths import protected_path_reason, protected_path_reason_resolved
 
     for path in _tool_path_candidates(name, args):
         prot = (

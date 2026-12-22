@@ -6,15 +6,15 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
+from magent.core.turn_trace import log_turn_begin, log_turn_end, new_turn_trace_id
 
 
 class TurnTraceTests(unittest.TestCase):
-    @patch("core.turn_trace.config.TURN_TRACE_ENABLED", True)
+    @patch("magent.core.turn_trace.config.TURN_TRACE_ENABLED", True)
     def test_writes_jsonl(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            with patch("config.STATE_DIR", Path(td)):
-                with patch("core.turn_trace._logs_dir", lambda: Path(td)):
+            with patch("magent.config.STATE_DIR", Path(td)):
+                with patch("magent.core.turn_trace._logs_dir", lambda: Path(td)):
                     tid = new_turn_trace_id()
                     t0 = log_turn_begin(
                         tid,

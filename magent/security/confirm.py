@@ -10,12 +10,12 @@ import re
 from collections.abc import Collection
 from pathlib import Path
 
-import config
-from security.package_install import format_package_install_prompt, parse_install_command
-from security.permissions import can_run_shell
-from security.protected_paths import protected_path_reason, protected_path_reason_resolved
-from security.shell_exfil import shell_exfil_confirm_reason
-from security.workspace_guard import outside_read_target
+from magent import config
+from magent.security.package_install import format_package_install_prompt, parse_install_command
+from magent.security.permissions import can_run_shell
+from magent.security.protected_paths import protected_path_reason, protected_path_reason_resolved
+from magent.security.shell_exfil import shell_exfil_confirm_reason
+from magent.security.workspace_guard import outside_read_target
 
 # Tools that may read outside the workspace once the user approves the path.
 OUTSIDE_READ_TOOLS = frozenset(
@@ -157,7 +157,7 @@ def tool_needs_confirmation(
     if name == "run_tests":
         if workspace is None:
             return True, "Run project tests?", None
-        from core.project_test_runner import detected_test_command
+        from magent.core.project_test_runner import detected_test_command
 
         cmd = detected_test_command(workspace)
         if (
@@ -177,7 +177,7 @@ def tool_needs_confirmation(
         path = str(args.get("path", "") or "")
         if workspace is None:
             return True, f"Run project check {kind}?", None
-        from tools.run_check import run_check_command_label
+        from magent.tools.run_check import run_check_command_label
 
         cmd = run_check_command_label(workspace, kind, path)
         if (
@@ -198,7 +198,7 @@ def tool_needs_confirmation(
     if name == "mcp_status":
         return False, "", None
     if name.startswith("mcp__") and workspace is not None:
-        from core.mcp_hub import mcp_tool_auto_approved
+        from magent.core.mcp_hub import mcp_tool_auto_approved
 
         if mcp_tool_auto_approved(workspace, name):
             return False, "", None

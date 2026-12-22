@@ -9,9 +9,9 @@ import hashlib
 import re
 from pathlib import Path, PurePosixPath
 
-from core import intent_signals
-from core.project_profile import delivery_requires_index_html
-from tools.verification import syntax_check_path
+from magent.core import intent_signals
+from magent.core.project_profile import delivery_requires_index_html
+from magent.tools.verification import syntax_check_path
 
 _WEB_SURFACE_SUFFIX = frozenset({".html", ".htm", ".css", ".scss", ".js", ".mjs", ".cjs"})
 
@@ -87,7 +87,7 @@ def touched_includes_web_surface(paths: set[str] | list[str] | None) -> bool:
 
 def smoke_should_auto_retry(user_text: str) -> bool:
     """True when automatic browser-smoke retry matches what the user asks for."""
-    from core.intent_signals import user_wants_smoke_driven_fixes
+    from magent.core.intent_signals import user_wants_smoke_driven_fixes
 
     return user_wants_smoke_driven_fixes(user_text)
 

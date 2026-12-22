@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from memory.project_memory import (
+from magent.memory.project_memory import (
     AUTO_END,
     AUTO_START,
     HISTORY_FILE,

@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-import config
+from magent import config
 
 _MAINTAINER_ONLY_TOOLS = frozenset({"run_edit_evals"})
 
@@ -95,8 +95,8 @@ def filter_schemas_for_workspace(
 ) -> list[dict]:
     if workspace is None:
         return schemas
-    from core.project_test_runner import detect_test_runner
-    from evals.edit_repair.discover import is_magent_source_workspace
+    from magent.core.project_test_runner import detect_test_runner
+    from magent.evals.edit_repair.discover import is_magent_source_workspace
 
     hidden = set() if is_magent_source_workspace(workspace) else set(_MAINTAINER_ONLY_TOOLS)
     if detect_test_runner(workspace) is None:

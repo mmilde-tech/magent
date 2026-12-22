@@ -8,7 +8,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock
 
-from core.llm_chat import complete_chat
+from magent.core.llm_chat import complete_chat
 
 
 class LlmChatEarlyCancelTests(unittest.TestCase):

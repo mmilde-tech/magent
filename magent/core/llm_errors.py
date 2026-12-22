@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from config import LLM_TIMEOUT_SEC, LLAMA_SERVER_ENABLED, MODEL_SERVER_NAME
+from magent.config import LLM_TIMEOUT_SEC, LLAMA_SERVER_ENABLED, MODEL_SERVER_NAME
 
 
 def is_context_size_llm_error(err: str | None) -> bool:

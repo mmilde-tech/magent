@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from config import PermissionMode
+from magent.config import PermissionMode
 
 
 def can_read(_mode: PermissionMode) -> bool:
