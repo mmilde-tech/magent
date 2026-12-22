@@ -54,6 +54,35 @@ class NeedsThinkingTests(unittest.TestCase):
         msgs = _history({"role": "tool", "tool_call_id": "c1", "content": "plain text"})
         self.assertFalse(needs_thinking(msgs))
 
+    def _after_call(self, name: str) -> list[dict]:
+        return [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": "fix the fonts"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {"id": "c1", "type": "function", "function": {"name": name, "arguments": "{}"}}
+                ],
+            },
+            _tool({"success": True}),
+        ]
+
+    def test_after_report_issues_thinks(self) -> None:
+        self.assertTrue(needs_thinking(self._after_call("report_issues")))
+
+    def test_after_update_plan_thinks(self) -> None:
+        self.assertTrue(needs_thinking(self._after_call("update_plan")))
+
+    def test_after_read_file_skips_thinking(self) -> None:
+        self.assertFalse(needs_thinking(self._after_call("read_file")))
+
+    def test_planning_tool_as_object_thinks(self) -> None:
+        msgs = self._after_call("report_issues")
+        fn = SimpleNamespace(name="report_issues", arguments="{}")
+        msgs[2]["tool_calls"] = [SimpleNamespace(id="c1", function=fn)]
+        self.assertTrue(needs_thinking(msgs))
+
     def test_only_results_since_last_reply_count(self) -> None:
         msgs = _history(
             _tool({"success": False, "error": "boom"}),

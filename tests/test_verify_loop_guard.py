@@ -17,10 +17,34 @@ def test_stop_redundant_verify_loop():
 
     names = ["verify_runtime"]
     results = [{"success": True, "passed": True, "skipped_redundant": True}]
-    assert should_stop_redundant_verify_loop(names, results)
+    assert should_stop_redundant_verify_loop(names, results, successful_edits=1)
     assert not should_stop_redundant_verify_loop(
-        ["verify_runtime"], [{"success": True, "passed": True}]
+        ["verify_runtime"], [{"success": True, "passed": True}], successful_edits=1
     )
+
+
+def test_redundant_probe_before_any_edit_does_not_end_turn():
+    """A repeated diagnostic probe before any edit is not verification of a fix."""
+    from core.verify_loop_guard import (
+        redundant_runtime_verify_result,
+        should_stop_redundant_verify_loop,
+    )
+
+    result = redundant_runtime_verify_result(0)
+    assert result["skipped_redundant"]
+    assert "passed" not in result
+    assert "no file has been edited" in result["message"]
+    assert not should_stop_redundant_verify_loop(
+        ["verify_runtime"], [result], successful_edits=0
+    )
+
+
+def test_redundant_verify_after_edit_keeps_passed_result():
+    from core.verify_loop_guard import redundant_runtime_verify_result
+
+    result = redundant_runtime_verify_result(2)
+    assert result["passed"] is True
+    assert result["skipped_redundant"]
 
 
 def test_finish_when_done_and_smoke_green():

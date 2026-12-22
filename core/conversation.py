@@ -143,6 +143,7 @@ COMPACT_CORE_RULES = """Rules:
 - Disk edits via edit_file or write_file — not chat-only diffs. Backups/snapshots/duplicates: copy_file (byte copy) — never read_file then write_file the same contents.
 - Reading is slow on a local model. Workflow: repo_map in the user message or search_in_files → read_file(path, symbol=name) for just that function → edit_file. Read whole files only when under ~200 lines, and never the whole project.
 - read_file before editing that path (session); use line_numbers.
+- Several changes to one file: one edit_file call with edits[] — not one call per change.
 - On edit failure, read_file the exact span and retry edit_file with 3–8 exact lines copied from the file; trust syntax_check on tool results.
 - validate_syntax on touched files before claiming done; edit only inside the workspace.
 - When the user points to another folder (parent, sibling, absolute path), read it with the read/list/search tools (e.g. path ".."); mAgent asks the user for permission.

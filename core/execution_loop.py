@@ -127,9 +127,9 @@ from tools.verification import EDIT_TOUCH_TOOLS
 
 from core.text_sanitize import strip_think_blocks  # noqa: E402
 from core.verify_loop_guard import (
-    REDUNDANT_RUNTIME_VERIFY_RESULT,
     REDUNDANT_SMOKE_RESULT,
     REDUNDANT_VALIDATE_RESULT,
+    redundant_runtime_verify_result,
     VERIFIED_DONE_GUIDANCE,
     is_verify_only_tool_batch,
     should_finish_after_verify_tools,
@@ -1822,7 +1822,7 @@ class AgentSession:
                                     "Skipped redundant run_web_smoke (already passed this turn)."
                                 )
                             elif name == "verify_runtime" and runtime_passed_since_edit:
-                                result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
+                                result = redundant_runtime_verify_result(successful_edits)
                                 ui.activity_note(
                                     "Skipped redundant verify_runtime (already passed this turn)."
                                 )
@@ -2259,7 +2259,7 @@ class AgentSession:
                                         "Stopped repeating almost the same shell command."
                                     )
                                 elif name == "verify_runtime" and browser_proof.already_passed(arg_dict):
-                                    result = dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
+                                    result = redundant_runtime_verify_result(successful_edits)
                                     ui.activity_note(
                                         "Skipped redundant verify_runtime "
                                         "(already passed this turn)."
@@ -2815,7 +2815,9 @@ class AgentSession:
                         if is_verify_only_tool_batch(batch_names)
                         else []
                     )
-                    if should_stop_redundant_verify_loop(batch_names, verify_results_batch):
+                    if should_stop_redundant_verify_loop(
+                        batch_names, verify_results_batch, successful_edits=successful_edits
+                    ):
                         verified_done = True
                         final_text = assistant_content or final_text
                         ui.activity_note(

@@ -98,8 +98,16 @@ def should_finish_after_verify_tools(
 def should_stop_redundant_verify_loop(
     tool_names: list[str],
     tool_results: list[dict[str, Any]],
+    *,
+    successful_edits: int,
 ) -> bool:
-    """End the tool loop when smoke/runtime was re-run after already passing."""
+    """End the tool loop when smoke/runtime was re-run after already passing.
+
+    Only after an edit this turn: before any edit a passing check is a diagnostic probe,
+    not proof of a fix, and ending there would leave the issues found unfixed.
+    """
+    if successful_edits < 1:
+        return False
     if not is_verify_only_tool_batch(tool_names):
         return False
     return verify_batch_all_redundant(tool_results)
@@ -137,6 +145,24 @@ REDUNDANT_RUNTIME_VERIFY_RESULT: dict[str, Any] = {
         "with Root cause · What changed · How verified · Not verified."
     ),
 }
+
+REDUNDANT_RUNTIME_PROBE_NO_EDIT_RESULT: dict[str, Any] = {
+    "success": True,
+    "skipped_redundant": True,
+    "message": (
+        "These exact steps already ran this turn and no file has been edited since, so the "
+        "result would be the same. A probe that runs is not a fix: edit the code for the "
+        "issues you found, then re-run verify_runtime."
+    ),
+}
+
+
+def redundant_runtime_verify_result(successful_edits: int) -> dict[str, Any]:
+    """Result for a verify_runtime repeated with steps that already passed."""
+    if successful_edits < 1:
+        return dict(REDUNDANT_RUNTIME_PROBE_NO_EDIT_RESULT)
+    return dict(REDUNDANT_RUNTIME_VERIFY_RESULT)
+
 
 VERIFIED_DONE_GUIDANCE = (
     "Verification passed and mAgent ended the tool loop. Do not call tools. Write the final "

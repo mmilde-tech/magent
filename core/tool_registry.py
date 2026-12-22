@@ -419,6 +419,7 @@ def _build_tool_schemas() -> list[dict]:
                 "description": (
                     "Replace a short unique snippet (old_string) with new_string, or pass "
                     "edits[] for several atomic replacements in one file (all succeed or none). "
+                    "Several changes in one file: one call with edits[], not many edit_file calls. "
                     "old_string must match the file (a few lines, not the whole file). "
                     "Long block (function, <script>, CSS section, 20+ lines): old_string = its "
                     "first line, end_string = its last line; the whole block in between is "
