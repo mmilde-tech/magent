@@ -468,6 +468,8 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 | Doc | Topic |
 |-----|--------|
 | [QUICKSTART.md](QUICKSTART.md) | Windows install |
+| [FEATURES.md](FEATURES.md) | Full user feature list, start flags, sessions (moved from README) |
+| [CONFIGURATION.md](CONFIGURATION.md) | `config.py` defaults + env vars (moved from README) |
 | [LLAMA_SERVER.md](LLAMA_SERVER.md) | Coder server |
 | [MAGENT_KIT.md](MAGENT_KIT.md) | Portable kit |
 | [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) | Gates phases |
@@ -479,6 +481,7 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 | [DESKTOP_EDITION.md](DESKTOP_EDITION.md) | Desktop |
 | [ROADMAP.md](ROADMAP.md) | Done / planned |
 | [NEXT_IMPROVEMENT_PLAN.md](dev/NEXT_IMPROVEMENT_PLAN.md) | Maintainer phases |
+| [V1_LAUNCH_PLAN.md](dev/V1_LAUNCH_PLAN.md) | 1.0 launch plan |
 
 ---
 

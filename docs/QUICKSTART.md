@@ -148,7 +148,7 @@ Search backend, first that applies: `MAGENT_WEB_SEARCH_SEARXNG_URL` (your SearXN
 | **EXFIL RISK** shell prompt | Command mixes network upload (curl, etc.) with secrets — deny unless you wrote it. See [SHELL_SAFETY.md](SHELL_SAFETY.md). |
 | Unsure about downloaded GGUF | Prefer Qwen/unsloth/bartowski builds · **`/model audit`** · [TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) |
 | WEB gate: duplicate `<script src>` with CDN + local JS | Upgrade mAgent — old builds false-failed; gate compares real URLs now. |
-| Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -File scripts/clean_dev_state.ps1` once; new builds use `.local-agent/`. |
+| Thousands of `backups/` at magent repo root | Old default state dir; run `powershell -ExecutionPolicy Bypass -File scripts\clean_dev_state.ps1` once; new builds use `.local-agent/`. |
 | **Reply hit the length limit** | One reply was longer than allowed. Finished lines of a new file are kept and the model continues. If it happens often, ask for smaller files or raise `MAGENT_LLM_MAX_TOKENS` (default 16384, see [LLAMA_SERVER.md](LLAMA_SERVER.md)). |
 | **Path is outside workspace** | Reading there needs your Allow; changing files there is not possible. Use `/workspace path` to switch project. |
 | MCP server **needs approval** / **needs sign-in** | `/mcp enable <name>` after reviewing it · `/mcp login <name>` · [MCP.md](MCP.md) |

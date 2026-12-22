@@ -240,9 +240,9 @@ cd D:\magent-kit\magent</pre></div>
         <div class="setup-flow-body">
           <h3 class="setup-flow-title">Run kit scripts (once each)</h3>
           <p>From <code>KIT_ROOT\magent</code> in PowerShell (internet required for llama binaries):</p>
-          <div class="code"><button type="button" class="copy">Copy</button><pre>.\kit\setup-kit.ps1
-.\kit\bootstrap-llama.ps1</pre></div>
-          <p class="muted">Writes <code>magent-kit.json</code>, <code>Launch-Magent.cmd</code> in <code>KIT_ROOT</code>, and <code>runtime\llama\</code>.</p>
+          <div class="code"><button type="button" class="copy">Copy</button><pre>powershell -ExecutionPolicy Bypass -File kit\setup-kit.ps1
+powershell -ExecutionPolicy Bypass -File kit\bootstrap-llama.ps1</pre></div>
+          <p class="muted">Writes <code>magent-kit.json</code>, <code>Launch-Magent.cmd</code> in <code>KIT_ROOT</code>, and <code>runtime\llama\</code>. <code>-ExecutionPolicy Bypass</code> lets Windows run these two scripts (it blocks <code>.ps1</code> files by default) without changing any system setting.</p>
         </div>
       </li>
       <li class="setup-flow-step">
@@ -406,7 +406,7 @@ setx MAGENT_LLAMA_MODEL "C:\path\to\Qwen3-Coder….gguf"</pre></div>
       <div class="details-body">
         <div class="table-wrap"><table>
           <tr><th>Problem</th><th>Try</th></tr>
-          <tr><td><code>llama-server not found</code> / model missing</td><td><code>/doctor</code> · fix kit paths or re-run <code>bootstrap-llama.ps1</code></td></tr>
+          <tr><td><code>llama-server not found</code> / model missing</td><td><code>/doctor</code> · fix kit paths or re-run <code>powershell -ExecutionPolicy Bypass -File kit\bootstrap-llama.ps1</code></td></tr>
           <tr><td>Out of memory while loading</td><td>Smaller coder model · close LM Studio · see <code>MAGENT_LLAMA_ARGS</code> in LLAMA_SERVER.md</td></tr>
           <tr><td>Model chats but never edits files</td><td>Use Qwen Coder + llama-server, not generic chat models · <code>/doctor</code> tool smoke</td></tr>
           <tr><td>Shell blocked</td><td><code>/permissions</code> → <b>full</b></td></tr>

@@ -38,7 +38,7 @@ KIT_ROOT\                     ← e.g. D:\magent-kit (no spaces in path)
 3. **Kit layout** — from that folder:
 
    ```powershell
-   .\kit\setup-kit.ps1
+   powershell -ExecutionPolicy Bypass -File kit\setup-kit.ps1
    ```
 
    Creates `KIT_ROOT\magent-kit.json`, model folders, and `Launch-Magent.cmd`.
@@ -46,10 +46,12 @@ KIT_ROOT\                     ← e.g. D:\magent-kit (no spaces in path)
 4. **llama.cpp binaries** (needs network):
 
    ```powershell
-   .\kit\bootstrap-llama.ps1
+   powershell -ExecutionPolicy Bypass -File kit\bootstrap-llama.ps1
    ```
 
-   Picks **CUDA** when `nvidia-smi` works, else **Vulkan**. Override: `-Variant cpu`.
+   Picks **CUDA** when `nvidia-smi` works, else **Vulkan**. Override: add `-Variant cpu` at the end of the command.
+
+   > **Why `-ExecutionPolicy Bypass`?** Windows blocks `.ps1` scripts by default ("running scripts is disabled on this system"). This runs only this one script and does not change any system setting.
 
 5. **Models** — copy GGUF files into `KIT_ROOT\models\coder\` and optionally `KIT_ROOT\models\vision\` (LM Studio or Hugging Face). You can also set full file paths in `magent-kit.json` instead of folders.
 

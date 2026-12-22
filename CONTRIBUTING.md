@@ -24,7 +24,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 python scripts/check_test_env.py
 ```
 
-A live model is **not** needed for the test suite. To try your change end to end, set up llama-server or
+`run.bat` / `magent` create the same `.venv` on first launch and install `requirements.txt` plus Playwright Chromium there; activate it before running tests. A live model is **not** needed for the test suite. To try your change end to end, set up llama-server or
 LM Studio as described in [docs/QUICKSTART.md](docs/QUICKSTART.md).
 
 ## Checks (same as CI)

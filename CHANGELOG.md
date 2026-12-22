@@ -14,7 +14,9 @@ First public release.
   Attribution to M.Milde is kept through the new [NOTICE](NOTICE) file, which redistributors must keep
   (Apache-2.0 §4(d)). The name and logo are not licensed (§6). Source file headers now carry
   `SPDX-License-Identifier: Apache-2.0`.
-- README: preview status, what works today and what comes next, licence section.
+- README rewritten for non-technical users (what it is, install in 6 steps, how to use it, where to get help);
+  the detailed feature list, start flags and sessions moved to [docs/FEATURES.md](docs/FEATURES.md), settings and
+  environment variables to [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 - Maintainer plans moved to `docs/dev/` (`STABILIZATION.md`, `NEXT_IMPROVEMENT_PLAN.md`,
   `CLAUDE_CODE_IMPROVEMENT_PLAN.md`, new `V1_LAUNCH_PLAN.md`); the setup guide links the roadmap instead.
 - Optional Figma Desktop helpers moved from the repo root to `integrations/figma/`;
