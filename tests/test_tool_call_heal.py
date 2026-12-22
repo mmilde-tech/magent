@@ -143,5 +143,63 @@ class ToolCallHealTests(unittest.TestCase):
         self.assertTrue(tool_calls_need_structured_retry(msg, _SCHEMAS))
 
 
+def _schema(name: str, *props: str) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "parameters": {"type": "object", "properties": {p: {"type": "string"} for p in props}},
+        },
+    }
+
+
+_FULL_SCHEMAS = [
+    _schema("edit_file", "path", "old_string", "new_string", "end_string"),
+    _schema("rename_file", "old_path", "new_path"),
+    _schema("find_references", "symbol", "path"),
+    _schema("figma_set", "property", "value"),
+    _schema("mcp__notes__post", "file", "text", "q", "body"),
+]
+
+
+def _heal_args(name: str, arguments: str) -> dict:
+    import json
+
+    msg = ChatCompletionMessage(
+        role="assistant",
+        content="",
+        tool_calls=[
+            ChatCompletionMessageToolCall(
+                id="x", type="function", function=Function(name=name, arguments=arguments)
+            )
+        ],
+    )
+    healed, _ok, _ = heal_message_tool_calls(msg, _FULL_SCHEMAS)
+    return json.loads(healed.tool_calls[0].function.arguments)
+
+
+class SchemaScopedAliasTests(unittest.TestCase):
+    def test_edit_file_old_new_map_to_strings(self) -> None:
+        args = _heal_args("edit_file", '{"path": "a.py", "old": "x", "new": "y"}')
+        self.assertEqual(args, {"path": "a.py", "old_string": "x", "new_string": "y"})
+
+    def test_rename_file_old_new_still_map_to_paths(self) -> None:
+        args = _heal_args("rename_file", '{"from": "a.py", "to": "b.py"}')
+        self.assertEqual(args, {"old_path": "a.py", "new_path": "b.py"})
+
+    def test_find_references_missing_symbol_stays_missing(self) -> None:
+        args = _heal_args("find_references", "{}")
+        self.assertNotIn("symbol", args)
+
+    def test_declared_argument_is_never_renamed(self) -> None:
+        args = _heal_args("figma_set", '{"property": "fill", "value": "#fff"}')
+        self.assertEqual(args, {"property": "fill", "value": "#fff"})
+
+    def test_mcp_arguments_untouched(self) -> None:
+        raw = '{"file": "n.md", "text": "hi", "q": "z", "body": "b"}'
+        args = _heal_args("mcp__notes__post", raw)
+        self.assertEqual(args, {"file": "n.md", "text": "hi", "q": "z", "body": "b"})
+
+
 if __name__ == "__main__":
     unittest.main()

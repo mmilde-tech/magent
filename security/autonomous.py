@@ -11,8 +11,9 @@ Allow/Deny dialog is decided here instead:
 * allowed — file edits/deletes in the workspace, shell commands, local package installs,
   tests/checks, git commit, edit previews, smoke-fix passes;
 * refused — secrets/.git/MCP config paths, reads outside the workspace, secret-exfil shell
-  patterns, global package installs, sudo/disk/format, git push, piping downloads into a
-  shell, recursive deletes that point outside the workspace, unapproved MCP tools.
+  patterns, global package installs, sudo/disk/format, git push, discarding all uncommitted
+  changes, deleting branches or .git, running downloaded code, recursive deletes that point
+  outside the workspace (or at an unexpanded $variable), unapproved MCP tools.
 
 A refusal goes back to the model as a tool error so the run continues instead of waiting.
 """
@@ -43,21 +44,28 @@ _HARD_DENY_SHELL: tuple[tuple[str, str], ...] = (
     (r"(?:^|[;&|]\s*)format(?:\s|$)", "disk format"),
     (r"\bdiskpart\b", "diskpart"),
     (r"\bshutdown\b|\brestart-computer\b|\bstop-computer\b", "shutdown/restart"),
-    (r"\bgit\s+push\b", "git push"),
+    # git push, also with options before the subcommand (git -c k=v push, git -C dir push)
+    (r"\bgit(?:\s+-c\s+\S+|\s+--?[\w-]+(?:=\S+)?)*\s+push\b", "git push"),
     (r"\bgit\s+reset\s+--hard\b", "git reset --hard"),
     (r"\bgit\s+clean\s+-\w*f", "git clean -f"),
-    (r"(curl|wget|iwr|invoke-webrequest)\b.+\|\s*(sh|bash|zsh|iex|invoke-expression|python)", "download piped into a shell"),
+    (r"\bgit\s+checkout\s+--\s+\.(?:\s|$)|\bgit\s+restore\s+(?:--?[\w-]+\s+)*\.(?:\s|$)", "discarding all uncommitted changes"),
+    (r"\bgit\s+branch\s+(?:-\w*d\w*|--delete)\b", "deleting a git branch"),
+    (r"(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b.+\|\s*(sh|bash|zsh|iex|invoke-expression|python)", "download piped into a shell"),
+    # iex (iwr …) / iex ((New-Object Net.WebClient).DownloadString(…)): run downloaded code, no pipe
+    (r"\b(iex|invoke-expression)\b.*\b(iwr|irm|invoke-webrequest|invoke-restmethod|downloadstring|curl|wget)\b", "running downloaded code"),
     (r"\b(reg|set-itemproperty|new-itemproperty)\b.*\bhk(lm|cu|ey_)", "registry change"),
     (r"\bsetx\b|\[environment\]::setenvironmentvariable", "permanent environment change"),
 )
 
 # Recursive / forced deletes: allowed only when every target stays inside the workspace.
 _RECURSIVE_DELETE = re.compile(
-    r"\brm\s+-\w*[rf]|\bremove-item\b.*-recurse|\brmdir\s+/s|\brd\s+/s|\bdel\s+/[fsq]|"
+    r"\brm\b[^;&|]*\s--?(?:\w*[rf]\w*|recursive|force)\b|\bremove-item\b.*-recurse|\brmdir\s+/s|\brd\s+/s|\bdel\s+/[fsq]|"
     r"shutil\.rmtree|\bfind\b.+-delete",
     re.I,
 )
 _HOME_MARKERS = ("~", "$home", "$env:userprofile", "%userprofile%", "$env:home")
+# $dir, ${X}, $(cmd), %VAR%, `cmd`: the target is only known when the shell runs it.
+_UNEXPANDED = re.compile(r"\$|%\w+%|`")
 _ROOT_TOKENS = frozenset({".", "./", ".\\", "*", "./*", ".\\*", "*.*"})
 
 
@@ -89,6 +97,8 @@ def _shell_decision(cmd: str, pkg_req: object | None, workspace: Path | None) ->
     for pat, label in _HARD_DENY_SHELL:
         if re.search(pat, lower):
             return AutonomousDecision(False, f"{label} is never run unattended")
+    if _RECURSIVE_DELETE.search(lower) and re.search(r"(?:^|[\s/\\'\"])\.git(?:[\s/\\'\"]|$)", lower):
+        return AutonomousDecision(False, "deleting the .git folder (repository history)")
     if _RECURSIVE_DELETE.search(lower) and _delete_reaches_outside(cmd, workspace):
         return AutonomousDecision(False, "recursive delete that points outside the workspace")
     return AutonomousDecision(True)
@@ -101,6 +111,8 @@ def _delete_reaches_outside(cmd: str, workspace: Path | None) -> bool:
     ws = workspace.resolve()
     is_find = bool(re.search(r"\bfind\b", cmd, re.I))
     for raw in re.split(r"[\s;|&,()]+", cmd):
+        if _UNEXPANDED.search(raw):
+            return True
         tok = raw.strip("'\"`")
         # flags (-rf, -Recurse) and cmd.exe switches (/s, /q)
         if not tok or tok.startswith("-") or re.fullmatch(r"/[a-z]", tok, re.I):
@@ -121,6 +133,8 @@ def _delete_reaches_outside(cmd: str, workspace: Path | None) -> bool:
             continue
         if target != ws and ws not in target.parents:
             return True
+        if target != ws and ".git" in target.relative_to(ws).parts:
+            return True  # the repository's history
         if target == ws and not is_find:
             return True
     return False

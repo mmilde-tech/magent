@@ -29,6 +29,13 @@ BLOCKED_PATTERNS = [
     re.compile(r"shutdown\s+/[rs]", re.I),
     re.compile(r"\bsudo\s+", re.I),
     re.compile(r"\brm\s+-rf\s+/", re.I),
+    # Recursive rm in any flag spelling (-fr, -r -f, --recursive --force) aimed at / or ~
+    re.compile(
+        r"\brm\b[^;&|]*\s--?(?:\w*[rf]\w*|recursive|force)\b[^;&|]*\s['\"]?(?:/|~)/?\*?['\"]?(?:\s|$)",
+        re.I,
+    ),
+    # Remove-Item with options before a bare drive root (Remove-Item -Recurse -Force C:\)
+    re.compile(r"\bremove-item\b[^;&|]*\s['\"]?[a-z]:[\\/]?\*?['\"]?(?:\s|$)", re.I),
     re.compile(r"\bmkfs\b", re.I),
     re.compile(r"\bdd\s+if=", re.I),
 ]
@@ -43,6 +50,16 @@ def shell_command_blocked(command: str) -> str | None:
         if pat.search(command):
             return f"Command blocked by safety policy: {pat.pattern}"
     return None
+
+
+def cap_output(text: str, limit: int = MAX_OUTPUT) -> str:
+    """Keep the start and, mostly, the end: errors and test summaries print last."""
+    if len(text) <= limit:
+        return text
+    head = limit // 4
+    tail = limit - head
+    omitted = len(text) - head - tail
+    return f"{text[:head]}\n… [{omitted} chars omitted] …\n{text[-tail:]}"
 
 
 def tool_run_terminal(
@@ -103,8 +120,8 @@ def tool_run_terminal(
     except OSError as e:
         return {"success": False, "error": str(e), "command": command}
 
-    stdout = (completed.stdout or "")[:MAX_OUTPUT]
-    stderr = (completed.stderr or "")[:MAX_OUTPUT]
+    stdout = cap_output(completed.stdout or "")
+    stderr = cap_output(completed.stderr or "")
     ok = completed.returncode == 0
     payload: dict = {
         "success": ok,

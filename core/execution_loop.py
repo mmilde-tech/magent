@@ -2299,6 +2299,14 @@ class AgentSession:
                                         "Plan updated. Next: read_file files you will change, "
                                         "then edit — do not call update_plan again with the same list.",
                                     )
+                                    if hasattr(ui, "plan_update"):
+                                        from core.plan_checklist import parse_plan_checklist
+                                        from tools.skills_tools import tool_update_plan
+
+                                        saved = tool_update_plan(self.workspace, "read")
+                                        ui.plan_update(
+                                            parse_plan_checklist(str(saved.get("content", "")))
+                                        )
                                 elif not result.get("success"):
                                     err = str(result.get("error", ""))
                                     if "text is required" in err.lower():
@@ -2474,6 +2482,7 @@ class AgentSession:
                                             ask_only=read_only_turn,
                                             read_line_windows=ctx.read_line_windows,
                                             edit_line_budget=ctx.edit_line_budget,
+                                            should_cancel=ctx.should_cancel,
                                         )
                                         ui.activity_note(f"Shell running (FULL): {cmd[:200]}")
                                         result = cap_tool_result(
@@ -2848,6 +2857,62 @@ class AgentSession:
                 if _rec is not None and not tool_calls:
                     _rec.step_finished(iteration, tool_count=0)
 
+                # Before the turn-end gates: an empty or cut-off reply is not a finished turn,
+                # and the gates (browser checks, test suite) would run for nothing.
+                empty_no_tools = not tool_calls and not assistant_content.strip()
+                if (
+                    empty_no_tools
+                    and reply_truncated_while_thinking(llm_progress)
+                    and auto_continues < MAX_AUTO_CONTINUE
+                    and not tool_free_turn
+                ):
+                    auto_continues += 1
+                    thinking_off_next = True
+                    ui.status(
+                        "Model used its whole output budget thinking and produced no action — "
+                        "retrying with thinking off…"
+                    )
+                    ui.activity_note("Auto-continue (reasoning hit max_tokens)")
+                    push_guidance(
+                        self.messages,
+                        "Your last reply ran out of output tokens while still reasoning, so no "
+                        "tool call was made. Do not re-plan from scratch. Reply now with the "
+                        "single next tool call (e.g. read_file or edit_file); keep any text "
+                        "to one short sentence.",
+                    )
+                    self.trim_messages(ui)
+                    continue
+                if (
+                    empty_no_tools
+                    and auto_continues < MAX_AUTO_CONTINUE
+                    and empty_reply_should_auto_continue(
+                        iteration=iteration,
+                        user_text=user_text,
+                        ask_mode=tool_free_turn,
+                    )
+                ):
+                    auto_continues += 1
+                    ui.status(
+                        "Model returned no tools and no usable text — continuing automatically…"
+                    )
+                    ui.activity_note("Auto-continue (empty model reply)")
+                    push_guidance(
+                        self.messages,
+                        (
+                            "Your last assistant message was empty (no tool calls). "
+                            + (
+                                "Summarize what you learned from the files you read and end the turn."
+                                if read_only_turn
+                                else (
+                                    "Continue the same user task now: call the tools you need "
+                                    "(e.g. edit_file after read_file), or say clearly that you are done."
+                                )
+                            )
+                        ),
+                    )
+                    self.trim_messages(ui)
+                    continue
+
                 from core.turn_budget import (
                     NO_TOOL_RETRY_GUIDANCE,
                     PROJECT_CHECK_GUIDANCE,
@@ -2971,60 +3036,6 @@ class AgentSession:
                 if turn_trust.browser_proof == NOT_PROVEN and final_text.strip():
                     final_text = final_text.rstrip() + "\n\n" + NOT_PROVEN_NOTE
                     ui.activity_note("The fix is not proven in the browser.")
-
-                empty_no_tools = not tool_calls and not assistant_content.strip()
-                if (
-                    empty_no_tools
-                    and reply_truncated_while_thinking(llm_progress)
-                    and auto_continues < MAX_AUTO_CONTINUE
-                    and not tool_free_turn
-                ):
-                    auto_continues += 1
-                    thinking_off_next = True
-                    ui.status(
-                        "Model used its whole output budget thinking and produced no action — "
-                        "retrying with thinking off…"
-                    )
-                    ui.activity_note("Auto-continue (reasoning hit max_tokens)")
-                    push_guidance(
-                        self.messages,
-                        "Your last reply ran out of output tokens while still reasoning, so no "
-                        "tool call was made. Do not re-plan from scratch. Reply now with the "
-                        "single next tool call (e.g. read_file or edit_file); keep any text "
-                        "to one short sentence.",
-                    )
-                    self.trim_messages(ui)
-                    continue
-                if (
-                    empty_no_tools
-                    and auto_continues < MAX_AUTO_CONTINUE
-                    and empty_reply_should_auto_continue(
-                        iteration=iteration,
-                        user_text=user_text,
-                        ask_mode=tool_free_turn,
-                    )
-                ):
-                    auto_continues += 1
-                    ui.status(
-                        "Model returned no tools and no usable text — continuing automatically…"
-                    )
-                    ui.activity_note("Auto-continue (empty model reply)")
-                    push_guidance(
-                        self.messages,
-                        (
-                            "Your last assistant message was empty (no tool calls). "
-                            + (
-                                "Summarize what you learned from the files you read and end the turn."
-                                if read_only_turn
-                                else (
-                                    "Continue the same user task now: call the tools you need "
-                                    "(e.g. edit_file after read_file), or say clearly that you are done."
-                                )
-                            )
-                        ),
-                    )
-                    self.trim_messages(ui)
-                    continue
 
                 if (
                     not tool_free_turn

@@ -55,7 +55,7 @@ _TOOL_DEFAULTS: dict[str, dict[str, Any]] = {
     "list_directory": {"path": "."},
     "project_tree": {"path": "."},
     "run_tests": {"path": "."},
-    "find_references": {"symbol": "symbol", "path": "."},
+    "find_references": {"path": "."},
     "run_edit_evals": {"mode": "plumbing"},
     "search_in_files": {"path": "."},
     "git_diff": {},
@@ -90,11 +90,38 @@ def _coerce_tool_name(raw: str, allowed: set[str]) -> str:
     return name
 
 
-def _apply_aliases(args: dict[str, Any]) -> dict[str, Any]:
+def _schema_props(tool_schemas: list[dict[str, Any]] | None) -> dict[str, set[str]]:
+    """Tool name → its declared argument names (only tools whose schema lists them)."""
+    out: dict[str, set[str]] = {}
+    for schema in tool_schemas or []:
+        fn = schema.get("function") if isinstance(schema, dict) else None
+        if not isinstance(fn, dict):
+            continue
+        props = (fn.get("parameters") or {}).get("properties")
+        if isinstance(props, dict) and fn.get("name"):
+            out[str(fn["name"])] = set(props)
+    return out
+
+
+def _external_tool(name: str) -> bool:
+    """MCP tools name their own arguments: never rewrite them."""
+    return name.startswith("mcp__")
+
+
+def _apply_aliases(args: dict[str, Any], props: set[str] | None = None) -> dict[str, Any]:
+    """Rename alternate keys to canonical ones.
+
+    With the tool's declared ``props``: only rename to a key the tool has, and never move a
+    key the tool already accepts (``edit_file`` old → old_string, not old_path).
+    """
     out = dict(args)
     for canonical, aliases in _ARG_ALIASES.items():
         if _non_empty(out.get(canonical)):
             continue
+        if props is not None:
+            if canonical not in props:
+                continue
+            aliases = tuple(alt for alt in aliases if alt not in props)
         if canonical == "content":
             present = [alt for alt in aliases if _non_empty(out.get(alt))]
             if len(present) != 1:
@@ -145,21 +172,23 @@ def _heal_one_call(
     raw_args: str,
     *,
     allowed: set[str],
+    props_by_tool: dict[str, set[str]] | None = None,
 ) -> tuple[str, str, list[str]]:
     """Returns (tool_name, arguments_json, notes)."""
     notes: list[str] = []
     name = _coerce_tool_name(name, allowed)
     before = raw_args or "{}"
     args = _parse_args_loose(before)
-    args = _apply_aliases(args)
-    args = _apply_defaults(name, args)
+    if not _external_tool(name):
+        args = _apply_aliases(args, (props_by_tool or {}).get(name))
+        args = _apply_defaults(name, args)
     if name == "update_plan":
         from tools.skills_tools import normalize_update_plan_args
 
         action, plan_text = normalize_update_plan_args(args)
         args = {"action": action, "text": plan_text}
     # Patches and edit strings are un-escaped by their tools, which can compare with the file.
-    if isinstance(args.get("content"), str):
+    if name in ("write_file", "replace_lines") and isinstance(args.get("content"), str):
         args["content"] = denormalize_llm_tool_string(args["content"])
     after = json.dumps(args, ensure_ascii=False)
     if after != before:
@@ -207,6 +236,7 @@ def heal_message_tool_calls(
     If all calls are hollow but assistant text has parseable tool JSON, merge that in.
     """
     allowed = _allowed_names(tool_schemas)
+    props_by_tool = _schema_props(tool_schemas)
     notes: list[str] = []
     healed = False
     tool_calls = getattr(message, "tool_calls", None) or []
@@ -219,7 +249,7 @@ def heal_message_tool_calls(
             raw_name = getattr(fn, "name", "") or ""
             raw_args = getattr(fn, "arguments", "") or "{}"
             new_name, new_args, call_notes = _heal_one_call(
-                raw_name, raw_args, allowed=allowed
+                raw_name, raw_args, allowed=allowed, props_by_tool=props_by_tool
             )
             notes.extend(call_notes)
             if new_name != raw_name:

@@ -106,6 +106,18 @@ def _fail(step: GateStepResult, default: str) -> TurnEndGateOutcome:
     return TurnEndGateOutcome(fail_error=step.error or default)
 
 
+def _retry_now(step: GateStepResult, ctx: TurnEndGateContext) -> TurnEndGateOutcome | None:
+    """Stop at the first gate that asks for a retry.
+
+    Later gates would count a retry of their own that the model never sees (only one nudge
+    is sent per step), and would run browser checks / test suites on code that is about to
+    change anyway. They run again after the model's next reply.
+    """
+    if step.action == "retry" and emit_gate_retry(step, ctx.messages, ctx.ui, ctx.trim_messages):
+        return TurnEndGateOutcome(continue_loop=True)
+    return None
+
+
 def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     steps: list[tuple[GateStepResult, str]] = []
 
@@ -122,18 +134,18 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if syn_step.action == "fail":
         return _fail(syn_step, "Syntax checks still fail on edited files.")
     steps.append((syn_step, "syntax"))
+    if (out := _retry_now(syn_step, ctx)) is not None:
+        return out
 
-    steps.append(
-        (
-            run_undefined_names_gate(
-                workspace=ctx.workspace,
-                undefined=ctx.undefined_names,
-                counters=ctx.undefined_names_gate_ct,
-                ui=ctx.ui,
-            ),
-            "undefined_names",
-        )
+    un_step = run_undefined_names_gate(
+        workspace=ctx.workspace,
+        undefined=ctx.undefined_names,
+        counters=ctx.undefined_names_gate_ct,
+        ui=ctx.ui,
     )
+    steps.append((un_step, "undefined_names"))
+    if (out := _retry_now(un_step, ctx)) is not None:
+        return out
 
     tc_step = run_typecheck_gate(
         workspace=ctx.workspace,
@@ -144,6 +156,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if tc_step.action == "fail":
         return _fail(tc_step, "TypeScript check failed.")
     steps.append((tc_step, "typecheck"))
+    if (out := _retry_now(tc_step, ctx)) is not None:
+        return out
 
     ws_step = run_web_smoke_gate(
         workspace=ctx.workspace,
@@ -160,6 +174,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
         images_attached=ctx.images_attached,
     )
     steps.append((ws_step, "web_smoke"))
+    if (out := _retry_now(ws_step, ctx)) is not None:
+        return out
 
     rv_step = run_runtime_verify_gate(
         workspace=ctx.workspace,
@@ -172,6 +188,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if rv_step.action == "fail":
         return _fail(rv_step, "Runtime verification failed.")
     steps.append((rv_step, "runtime"))
+    if (out := _retry_now(rv_step, ctx)) is not None:
+        return out
 
     if all(step.action == "proceed" for step, _name in steps):
         # Only on files that already load; a syntax error would fail every check.
@@ -184,6 +202,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
             ui=ctx.ui,
         )
         steps.append((bp_step, "browser_proof"))
+        if (out := _retry_now(bp_step, ctx)) is not None:
+            return out
 
     tr_step = run_test_regression_gate(
         workspace=ctx.workspace,
@@ -198,6 +218,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if tr_step.action == "fail":
         return _fail(tr_step, tr_step.error or "Project tests regressed.")
     steps.append((tr_step, "tests"))
+    if (out := _retry_now(tr_step, ctx)) is not None:
+        return out
 
     verify_step = run_verify_gate(
         workspace=ctx.workspace,
@@ -212,6 +234,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if verify_step.action == "fail":
         return _fail(verify_step, "Project verify hooks failed.")
     steps.append((verify_step, "verify"))
+    if (out := _retry_now(verify_step, ctx)) is not None:
+        return out
 
     rb_step = run_read_before_edit_gate(
         workspace=ctx.workspace,
@@ -226,6 +250,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if rb_step.action == "fail":
         return _fail(rb_step, "Edited files without reading them first.")
     steps.append((rb_step, "read_before_edit"))
+    if (out := _retry_now(rb_step, ctx)) is not None:
+        return out
 
     del_step = run_delivery_gate(
         user_text=ctx.user_text,
@@ -242,6 +268,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if del_step.action == "fail":
         return _fail(del_step, "Delivery check failed.")
     steps.append((del_step, "delivery"))
+    if (out := _retry_now(del_step, ctx)) is not None:
+        return out
 
     wc_step = run_work_claim_gate(
         user_text=ctx.user_text,
@@ -256,6 +284,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if wc_step.action == "fail":
         return _fail(wc_step, "Described fixes but nothing changed on disk.")
     steps.append((wc_step, "work_claim"))
+    if (out := _retry_now(wc_step, ctx)) is not None:
+        return out
 
     tgt_step = run_target_file_gate(
         user_text=ctx.user_text,
@@ -270,6 +300,8 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
     if tgt_step.action == "fail":
         return _fail(tgt_step, "Named files are still invalid.")
     steps.append((tgt_step, "target_file"))
+    if (out := _retry_now(tgt_step, ctx)) is not None:
+        return out
 
     if (
         config.ACT_REPORT_GATE_ENABLED
@@ -285,8 +317,7 @@ def run_turn_end_gates(ctx: TurnEndGateContext) -> TurnEndGateOutcome:
         if ar_step.action == "fail":
             return _fail(ar_step, "Final reply is missing required sections.")
         steps.append((ar_step, "act_report"))
+        if (out := _retry_now(ar_step, ctx)) is not None:
+            return out
 
-    for step, _name in steps:
-        if emit_gate_retry(step, ctx.messages, ctx.ui, ctx.trim_messages):
-            return TurnEndGateOutcome(continue_loop=True)
     return TurnEndGateOutcome()

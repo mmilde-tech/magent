@@ -1861,7 +1861,13 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
                     background=True,
                     keep_running=_truthy(args.get("keep_running")),
                 )
-            return shell_tools.tool_run_terminal(ws, args["command"], perm, args.get("timeout_sec", 120))
+            return shell_tools.tool_run_terminal(
+                ws,
+                args["command"],
+                perm,
+                args.get("timeout_sec", 120),
+                should_cancel=ctx.should_cancel,
+            )
         if name == "background_process":
             from core.background_processes import tool_background_process
 
