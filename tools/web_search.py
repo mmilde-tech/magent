@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 """Web search and page reading for ASK mode (opt-in: queries leave this machine).
 
 Results carry ``sources`` ([{url, title}]) so a UI can show which sites an answer used.

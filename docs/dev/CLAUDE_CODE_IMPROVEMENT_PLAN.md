@@ -1,8 +1,8 @@
 # mAgent → Local Qwen4 Pro Agent: Improvement Plan for Claude Code
 
-> **For Claude Code:** Execute the items below **in priority order** following [AGENTS.md](file:///e:/work/magent/AGENTS.md) (minimal diffs, add/update `tests/`, run targeted `python -m unittest tests.test_<area> -v`, keep local-first & KV-cache-friendly principles, do not commit `evals/edit_repair/baselines/` or `.local-agent/` noise).
+> **For Claude Code:** Execute the items below **in priority order** following [AGENTS.md](../../AGENTS.md) (minimal diffs, add/update `tests/`, run targeted `python -m unittest tests.test_<area> -v`, keep local-first & KV-cache-friendly principles, do not commit `evals/edit_repair/baselines/` or `.local-agent/` noise).
 >
-> **Audit scope:** Read-only review of `e:\work\magent` at commit `296425b` (Dec 2026). **No repository files were modified.**
+> **Audit scope:** Read-only review of the repository at commit `296425b` (Dec 2026). **No repository files were modified.**
 
 ---
 
@@ -26,7 +26,7 @@ The gap between mAgent today and **Claude Code / Cursor / Antigravity** is **not
 These are objective bugs with zero product-design ambiguity.
 
 ### P0.1 Stop `core/tool_call_heal.py` from corrupting arguments
-- **File:** [core/tool_call_heal.py](file:///e:/work/magent/core/tool_call_heal.py#L27-L109)
+- **File:** [core/tool_call_heal.py](../../core/tool_call_heal.py#L27-L109)
 - **Bugs found:**
   1. `_ARG_ALIASES` runs globally across *all* tools in fixed dict order. `"old_path": ("from", "source", "old", "src")` executes before `"old_string": ("old", ...)`, calling `out.pop("old")`. Calling `edit_file(path="a.py", old="x", new="y")` silently turns into `old_path`/`new_path` and fails with missing `old_string`/`new_string`.
   2. `_ARG_ALIASES` rewrites legitimate parameter names on `mcp__*` tools (e.g., `text`, `body`, `data`, `value`, `cmd`, `script`, `src`, `dest`, `file`, `q`).
@@ -40,7 +40,7 @@ These are objective bugs with zero product-design ambiguity.
 - **Tests:** Add cases to `tests/test_tool_call_heal.py` (or matching test file) for: `edit_file(old=..., new=...)`, MCP tool preserving `body`/`src`/`q`/`value`, and `find_references({})` leaving `symbol` missing.
 
 ### P0.2 Fix `extract_tool_calls_from_text` reading inside `<think>` + add Qwen XML fallback
-- **File:** [core/tool_call_parse.py](file:///e:/work/magent/core/tool_call_parse.py#L21-L138)
+- **File:** [core/tool_call_parse.py](../../core/tool_call_parse.py#L21-L138)
 - **Bugs found:**
   1. `enrich_message_tool_calls` (line 129) calls `extract_tool_calls_from_text(message.content or "", ...)` without stripping `<think>...</think>` blocks first. Tool JSON mentioned in reasoning can be extracted and executed as a real tool call.
   2. Only parses Hermes JSON (`<tool_call>{...}</tool_call>`), fenced JSON, and bare `[...]`. Does **not** parse Qwen3/Qwen4 native XML fallback (`<tool_call><function=name><parameter=k>v</parameter></function></tool_call>`) if `llama-server` jinja tool parsing ever falls back to plain text.
@@ -50,7 +50,7 @@ These are objective bugs with zero product-design ambiguity.
 - **Tests:** Add `<think>`-isolation and Qwen XML fallback unit tests.
 
 ### P0.3 Check empty/truncated replies *before* running `run_turn_end_gates`
-- **File:** [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L2907-L3050)
+- **File:** [core/execution_loop.py](../../core/execution_loop.py#L2907-L3050)
 - **Bug found:** When Qwen4 returns no tool calls and empty text because `finish_reason == "length"` mid-reasoning, `run_turn_end_gates(...)` (line 2907) runs the *entire* gate suite (syntax, typecheck, Playwright smoke, runtime verify, test regression!) before `reply_truncated_while_thinking` (line 2978) runs.
 - **Also check:**
   - `reply_truncated_while_thinking` (line 271-273) ignores `progress.reasoning_chars` and just aliases `reply_hit_length_limit`.
@@ -63,8 +63,8 @@ These are objective bugs with zero product-design ambiguity.
 
 ### P0.4 Pass `should_cancel` to foreground `run_terminal` + keep tail of stdout/stderr
 - **Files:**
-  - [core/tool_registry.py](file:///e:/work/magent/core/tool_registry.py#L1854-L1865)
-  - [tools/terminal.py](file:///e:/work/magent/tools/terminal.py#L106-L108)
+  - [core/tool_registry.py](../../core/tool_registry.py#L1854-L1865)
+  - [tools/terminal.py](../../tools/terminal.py#L106-L108)
 - **Bugs found:**
   1. `core/tool_registry.py:1864` omits `should_cancel=ctx.should_cancel` for foreground `run_terminal` (only passes it when `background=True` at line 1860). Pressing Esc cannot interrupt a hanging build/test command.
   2. `tools/terminal.py:106-107` truncates `stdout[:MAX_OUTPUT]` and `stderr[:MAX_OUTPUT]`, throwing away the *end* of output where `pytest`, `tsc`, `cargo`, and `npm run build` print the actual error summary and traceback.
@@ -74,18 +74,18 @@ These are objective bugs with zero product-design ambiguity.
 - **Tests:** Update `tests/test_terminal.py` (head+tail truncation + cancel propagation).
 
 ### P0.5 Fix one-shot FULL shell elevation context drop (`full_ctx`)
-- **File:** [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L2467-L2499)
+- **File:** [core/execution_loop.py](../../core/execution_loop.py#L2467-L2499)
 - **Bug found:** When a user clicks Allow on the fallback FULL shell dialog, `full_ctx = ToolContext(...)` creates a brand-new context that drops `should_cancel`, `private`, `fix_plan`, `path_read_digests`, `turn_baseline`, `tests_passed_this_turn`, `run_check_passed_this_turn`, `undefined_names`, `mcp_calls_ok`, `read_grants`, and `turn_tool_step`. It also calls `self.refresh_system_prompt()` twice unnecessarily (just changing `ctx.permission` is enough for the tool call).
 - **Plan for Claude Code:** Use `dataclasses.replace(ctx, permission=PermissionMode.FULL)` instead of constructing a partial `ToolContext`, and drop the temporary `self.permission` / `refresh_system_prompt()` toggle inside the tool dispatch block (or keep `self.permission` unchanged).
 - **Also:** Add the approved `cmd` to `self.allowed_shell_commands` (respecting `shell_exfil_never_allowlist`), matching lines 1940-1946.
 
 ### P0.6 Fix dead condition in `core/project_profile.py` + `_drop_oldest` message reordering
 - **Files:**
-  - [core/project_profile.py](file:///e:/work/magent/core/project_profile.py#L94-L100) — `if has_index and ...: if ... and not has_index:` is unreachable dead code. Fix so Node/TS repos with `package.json` `scripts.dev` and no root `index.html` classify as `NODE_APP`.
-  - [core/context_manager.py](file:///e:/work/magent/core/context_manager.py#L408-L424) — `_drop_oldest` extracts `pinned = _latest_user_turn(rest)` and places it *before* remaining `rest` messages. If any older user/assistant turns survived before `pinned`, history is reordered so older turns appear *after* the current task. Instead, only keep messages from `pinned` onward (or drop oldest turns *before* `pinned` while preserving chronological order).
+  - [core/project_profile.py](../../core/project_profile.py#L94-L100) — `if has_index and ...: if ... and not has_index:` is unreachable dead code. Fix so Node/TS repos with `package.json` `scripts.dev` and no root `index.html` classify as `NODE_APP`.
+  - [core/context_manager.py](../../core/context_manager.py#L408-L424) — `_drop_oldest` extracts `pinned = _latest_user_turn(rest)` and places it *before* remaining `rest` messages. If any older user/assistant turns survived before `pinned`, history is reordered so older turns appear *after* the current task. Instead, only keep messages from `pinned` onward (or drop oldest turns *before* `pinned` while preserving chronological order).
 
 ### P0.7 Fix `identical_tool_call_should_stop` missing A→B→A→B loops
-- **File:** [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L1793-L1810)
+- **File:** [core/execution_loop.py](../../core/execution_loop.py#L1793-L1810)
 - **Bug found:** Only compares `signature == last_tool_signature` (consecutive repeats). An alternating loop like `read_file` → `edit_file` (fail) → `read_file` → `edit_file` (fail) runs until the step limit.
 - **Plan for Claude Code:** Keep a small rolling window (e.g., last 8–12 signatures) and detect:
   - exact repeat counts (only reset edit repeats when a file *succeeds* on disk — note a read returning the same bytes after a failed edit is a cycle), and
@@ -100,8 +100,8 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 
 ### P1.1 Fix Qwen4 tool-schema compaction (restore descriptions!)
 - **Files:**
-  - [core/tool_schema_compact.py](file:///e:/work/magent/core/tool_schema_compact.py#L64-L89)
-  - [config.py](file:///e:/work/magent/config.py#L370-L377)
+  - [core/tool_schema_compact.py](../../core/tool_schema_compact.py#L64-L89)
+  - [config.py](../../config.py#L370-L377)
 - **Problem:** With `TOOL_SCHEMA_COMPACT=1` and `TOOL_SCHEMA_MAX_DESC=120`, **every parameter description on every built-in tool is deleted** and tool descriptions are chopped mid-sentence at 120 chars. That throws away critical Qwen4 guidance like `end_string`, `edits[]`, `content_from`, `append`, `symbol`, `root_cause`, `references_checked`, and `replaces`. On a 49K–65K context, that's penny-wise and pound-foolish (~500–800 tokens saved vs huge tool-accuracy loss).
 - **Plan for Claude Code:**
   - Make schema compaction **context-size aware**:
@@ -111,11 +111,11 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 
 ### P1.2 Fix Qwen4 thinking-mode plumbing across *all* LLM calls
 - **Files:**
-  - [core/llm_chat.py](file:///e:/work/magent/core/llm_chat.py#L156-L185)
-  - [core/llm_structured_tools.py](file:///e:/work/magent/core/llm_structured_tools.py#L84-L135)
-  - [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L471-L490)
-  - [core/model_profiles.py](file:///e:/work/magent/core/model_profiles.py#L29-L77)
-  - [config.py](file:///e:/work/magent/config.py#L50-L60)
+  - [core/llm_chat.py](../../core/llm_chat.py#L156-L185)
+  - [core/llm_structured_tools.py](../../core/llm_structured_tools.py#L84-L135)
+  - [core/execution_loop.py](../../core/execution_loop.py#L471-L490)
+  - [core/model_profiles.py](../../core/model_profiles.py#L29-L77)
+  - [config.py](../../config.py#L50-L60)
 - **Issues found:**
   1. `core/llm_chat.py:163`: `if thinking is not False:` applies `thinking_temperature=0.6` and `thinking_top_p=0.95` even when `thinking is None` (e.g., `_complete_read_turn_summary`, `_run_plan_turn`, compaction calls). Change condition to `if thinking is True:` (or pass `thinking=False` explicitly on `_complete_read_turn_summary`, compaction, and structured tool repair).
   2. `core/llm_chat.py:216-222`: `cache_prompt: True` is only added when `stream=True`, not on `stream=False` calls. Move `cache_prompt: True` to the shared `LLAMA_SERVER_ENABLED` block so fallback/handoff/repair calls reuse the KV cache too.
@@ -135,9 +135,9 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 
 ### P1.3 Align tool surface (`SLIM_ACT_TOOL_NAMES`) with prompts & real workflows
 - **Files:**
-  - [core/tool_tiers.py](file:///e:/work/magent/core/tool_tiers.py#L16-L139)
-  - [core/conversation.py](file:///e:/work/magent/core/conversation.py#L151,L296)
-  - [core/harness_turn.py](file:///e:/work/magent/core/harness_turn.py#L22)
+  - [core/tool_tiers.py](../../core/tool_tiers.py#L16-L139)
+  - [core/conversation.py](../../core/conversation.py#L151,L296)
+  - [core/harness_turn.py](../../core/harness_turn.py#L22)
 - **Mismatches found:**
   1. `find_files` is in `ASK_MODE_TOOL_NAMES` but **missing** from `SLIM_ACT_TOOL_NAMES`. It's one of the highest-signal navigation tools for any repo > 20 files.
   2. `git_log` and `git_commit` are **missing** from `SLIM_ACT_TOOL_NAMES`, even though `COMPACT_CORE_RULES` explicitly mentions `git_commit only when asked` (line 151).
@@ -153,12 +153,12 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
   - Update `harness_edit_turn_suffix` flow line to include `run_tests / run_check / verify_runtime` when applicable.
 
 ### P1.4 Enable `LLAMA_STRUCTURED_TOOLS=2` (or verify safely) for llama-server
-- **File:** [config.py](file:///e:/work/magent/config.py#L930-L931)
+- **File:** [config.py](../../config.py#L930-L931)
 - **Observation:** Default is `"1"` (parse content only) when `LLAMA_SERVER_ENABLED` — meaning `json_schema` repair retry (level 2) never triggers unless the user sets an env var.
 - **Plan for Claude Code:** **After** fixing P1.2 item 4 (`enable_thinking: False` + `cache_prompt: True` + `strip_think_blocks` in `llm_structured_tools.py`), test `LLAMA_STRUCTURED_TOOLS=2` against the live eval suite. If repair latency and pass rate improve, promote default to `2`.
 
 ### P1.5 Add parallel execution for independent read-only tool calls
-- **File:** [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L1689)
+- **File:** [core/execution_loop.py](../../core/execution_loop.py#L1689)
 - **Observation:** Qwen4 is explicitly told in `model_profiles.py:74` to *"call several independent reads in one step"*, which saves LLM round-trips — great! Currently the loop runs them serially.
 - **Plan for Claude Code:** When a batch has 2+ purely read-only, non-confirming tools (`read_file`, `search_in_files`, `find_files`, `find_references`, `outline_file`, `list_directory`, `project_tree`, `git_status`, `git_diff`, `git_log`), execute them concurrently with a small `ThreadPoolExecutor(max_workers=4)` while preserving tool-call result order and deterministic logging. Keep mutations, confirmations, shell, and MCP serial.
 
@@ -167,7 +167,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 ## P2 — Make Prompts, Context & Approach Selection Smarter
 
 ### P2.1 Consolidate overlapping per-turn user suffixes into ONE structured `[mAgent turn brief]`
-- **File:** [core/turn_setup.py](file:///e:/work/magent/core/turn_setup.py#L164-L278,L341-L406)
+- **File:** [core/turn_setup.py](../../core/turn_setup.py#L164-L278,L341-L406)
 - **Problem:** A single edit turn can stack 10–13 separate suffix blocks (`[mAgent EDIT]`, scope, runtime behavior, form controls, snapshot, usages-first, revert, extend-existing, `[mAgent fix plan]`, `repo_map`, recent work, skills, browser proof, page check). Several duplicate or subtly contradict `BUG_FIX_PROCEDURE` in `core/conversation.py`, diluting Qwen4's attention on the user's actual request and wasting prompt tokens.
 - **Plan for Claude Code:**
   - Introduce one compact renderer (e.g. `core/turn_brief.py` or a helper in `core/turn_setup.py`) that emits **at most**:
@@ -178,7 +178,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
   - Add a unit test asserting total harness boilerplate chars stay below a budget (e.g. ≤ 1,200 chars excluding `repo_map`/skills/page check) and contains zero contradictory workflow lines.
 
 ### P2.2 Upgrade `repo_map` for multilingual prompts, versioned identifiers, and large repos
-- **File:** [core/repo_map.py](file:///e:/work/magent/core/repo_map.py#L45,L288-L294)
+- **File:** [core/repo_map.py](../../core/repo_map.py#L45,L288-L294)
 - **Issues found:**
   1. `_PART = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+")` drops digits and non-ASCII letters (`v2`, `http2`, `es6`, `i18n`, `utf8`, German/French/etc. words).
   2. Line 289: when `scores[ranked[0]] == 0.0`, it still returns the first 12 files alphabetically (pure noise). Return a compact top-level directory summary or entry-point files instead.
@@ -186,12 +186,12 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 - **Plan for Claude Code:** Fix those 3 items and extend `evals/repo_map/` with digit-bearing and >400-file cases.
 
 ### P2.3 Preserve modified-file summary when collapsing finished turns
-- **File:** [core/turn_history.py](file:///e:/work/magent/core/turn_history.py#L24-L57)
+- **File:** [core/turn_history.py](../../core/turn_history.py#L24-L57)
 - **Problem:** When a prior turn is collapsed (or stopped/cancelled), all tool calls vanish — including the exact list of files edited or key failed commands. On Turn 2 ("now fix the other case there"), the model loses concrete path anchoring.
 - **Plan for Claude Code:** Keep a 1-line `[Files touched: a.py, b.py]` (and `[Commands run: pytest (failed)]` if any) trailer on each collapsed assistant turn, extracted deterministically from the dropped tool calls/results.
 
 ### P2.4 Better token estimation + context headroom for 32K thinking models
-- **Files:** [core/llm_limits.py](file:///e:/work/magent/core/llm_limits.py#L19-L67), [core/context_manager.py](file:///e:/work/magent/core/context_manager.py#L48-L58)
+- **Files:** [core/llm_limits.py](../../core/llm_limits.py#L19-L67), [core/context_manager.py](../../core/context_manager.py#L48-L58)
 - **Issues found:**
   1. `chars // 4` underestimates code/JSON/Unicode tokens (often 2.5–3.2 chars/token), causing occasional unexpected `is_context_size_llm_error` mid-turn retries.
   2. At `ctx = 32768`, `effective_llm_max_tokens` returns `ctx // 8 = 4096`. On a thinking Qwen4 model, one reasoning block can easily consume 4096 tokens and truncate before any tool call.
@@ -200,14 +200,14 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
   - Raise `effective_llm_max_tokens` floor slightly for `adaptive_thinking` models when `ctx >= 24576` (e.g. `min(LLM_MAX_TOKENS, max(6144, ctx // 4))`), while adjusting `_usable_prompt_tokens` accordingly.
 
 ### P2.5 Smarter multi-pass & dynamic task sizing (for complex Claude-Code-scale tasks)
-- **Files:** [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L745-L771), [config.py](file:///e:/work/magent/config.py#L744-L754)
+- **Files:** [core/execution_loop.py](../../core/execution_loop.py#L745-L771), [config.py](../../config.py#L744-L754)
 - **Issue:** `EDIT_ITERATION_CAP = 26` is great for single-bug eval fixtures (stops runaway loops), **but** in `run_turn` line 762, a second pass *only* starts if `ledger is not None` and `done.edits or done.issues_closed`. So if a complex refactor spends 26 steps exploring + partially editing without having called `report_issues` (or hits step limit after editing 1 file before planning the rest), it stops as "Not finished".
 - **Plan for Claude Code:**
   - When a task is clearly multi-file / multi-step (e.g. 3+ files mentioned, or `report_issues` has multiple open items, or `POWER_PROFILE`), keep the per-pass cap tight (26 keeps context crisp!) **and** make the hand-off note reliably populate `ledger.handoff` + `ledger.files` even when `report_issues` wasn't called, so pass 2 can continue seamlessly for genuine multi-file feature work.
   - Keep single-issue bug-fix turns bounded so eval regression/time never explodes.
 
 ### P2.6 Optional ACT-mode web search for docs/errors (opt-in, local-first safe)
-- **Files:** [core/tool_registry.py](file:///e:/work/magent/core/tool_registry.py#L90-L93), [config.py](file:///e:/work/magent/config.py#L835)
+- **Files:** [core/tool_registry.py](../../core/tool_registry.py#L90-L93), [config.py](../../config.py#L835)
 - **Gap vs Claude Code / Cursor / Antigravity:** Today `web_search` / `web_fetch` only work in `ASK` mode. In `ACT` mode, Qwen4 cannot check current library APIs, breaking changes, or cryptic errors.
 - **Plan for Claude Code:**
   - Keep `WEB_SEARCH` **OFF by default** (preserves local-first privacy invariant).
@@ -218,7 +218,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 ## P3 — Smarter Verification Gates & Multi-Language Reach
 
 ### P3.1 Short-circuit & batch `run_turn_end_gates`
-- **File:** [core/turn_end_gates.py](file:///e:/work/magent/core/turn_end_gates.py#L109-L292)
+- **File:** [core/turn_end_gates.py](../../core/turn_end_gates.py#L109-L292)
 - **Bug/inefficiency:** Even when `syn_step` returns `"retry"`, lines 138-288 still run `typecheck`, `web_smoke`, `runtime_verify`, **`test_regression` (full test suite!)**, `verify.yaml`, `read_before_edit`, `delivery`, `work_claim`, `target_file`, and `act_report` — and then lines 289-291 throw away every retry after the first one!
 - **Plan for Claude Code:**
   - Fast-fail/short-circuit **expensive** gates (`web_smoke`, `runtime_verify`, `browser_proof`, `test_regression`, `verify.yaml`) whenever `syntax` or `typecheck` already returned `"retry"`.
@@ -226,7 +226,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
   - Add the same non-web guard check for step-limit `run_web_smoke_gate` (`execution_loop.py:1243-1261`) so it's crystal clear it's a fast no-op outside web projects.
 
 ### P3.2 Expand `project_profile.py` and verification beyond static web / Node / Python
-- **File:** [core/project_profile.py](file:///e:/work/magent/core/project_profile.py#L16-L116)
+- **File:** [core/project_profile.py](../../core/project_profile.py#L16-L116)
 - **Gap:** Only knows `STATIC_WEB`, `NODE_APP`, `PYTHON`, `UNKNOWN`.
 - **Plan for Claude Code:** Add lightweight detection (and matching test/check detection in `core/project_test_runner.py` / `tools/run_check.py`) for:
   - **Rust** (`Cargo.toml` → `cargo check`, `cargo test`)
@@ -237,7 +237,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
   - Note: Keep `repo_map` + `syntax` + `run_tests`/`run_check` language-agnostic wherever possible so Qwen4 feels equally sharp on any repo, not just static HTML/JS.
 
 ### P3.3 Upgrade "approach selection" for non-trivial tasks
-- **Files:** [core/fix_plan_turn.py](file:///e:/work/magent/core/fix_plan_turn.py), [core/execution_loop.py](file:///e:/work/magent/core/execution_loop.py#L3209-L3313)
+- **Files:** [core/fix_plan_turn.py](../../core/fix_plan_turn.py), [core/execution_loop.py](../../core/execution_loop.py#L3209-L3313)
 - **Gap vs Antigravity / Claude Code:**
   - `PLAN` mode currently has **zero tools** (`tools=None` in `_run_plan_turn`), so the model has to plan *blind* without reading the actual codebase! (Users can use `ASK` to inspect, then `/plan`, then `/act`, which is clunky.)
   - On `ACT` turns, `report_issues` is a checklist, not a brief exploration→plan→execute handoff.
@@ -256,7 +256,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 ## P4 — Security Hardening (`AUTONOMOUS` Mode & Shell Guard)
 
 ### P4.1 Tighten `security/autonomous.py` recursive-delete & shell checks
-- **File:** [security/autonomous.py](file:///e:/work/magent/security/autonomous.py#L38-L126)
+- **File:** [security/autonomous.py](../../security/autonomous.py#L38-L126)
 - **Holes found:**
   1. `_delete_reaches_outside` treats arbitrary shell variables like `rm -rf $dir` as `ws / "$dir"` (inside workspace) and **allows** them, even though `$dir` could be `/` or `$HOME`. Treat unexpanded `$var` / `%VAR%` / `` `...` `` / `$(...)` targets in recursive deletes as **unsafe → deny**.
   2. `_HARD_DENY_SHELL` misses:
@@ -268,7 +268,7 @@ These changes deliver the biggest jump in "feels as smart as Claude Code / Curso
 - **Tests:** Extend `tests/test_autonomous.py` with every bypass pattern above.
 
 ### P4.2 Tighten `tools/terminal.py` `BLOCKED_PATTERNS`
-- **File:** [tools/terminal.py](file:///e:/work/magent/tools/terminal.py#L23-L34)
+- **File:** [tools/terminal.py](../../tools/terminal.py#L23-L34)
 - **Holes found:**
   - `rm -rf /` misses `rm -fr /`, `rm -r -f /`, `rm --recursive --force /`.
   - `remove-item [a-z]:\` misses flags before path (e.g. `Remove-Item -Recurse -Force C:\`).

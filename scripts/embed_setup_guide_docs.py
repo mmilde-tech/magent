@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 """Bake markdown docs into setup-guide-docs.js for SETUP_GUIDE.html (offline-friendly)."""
 
 from __future__ import annotations
@@ -27,8 +27,7 @@ DOC_PATHS = [
     "docs/EDIT_EVAL_LIVE.md",
     "docs/EVALS.md",
     "docs/SHELL_SAFETY.md",
-    "docs/STABILIZATION.md",
-    "docs/NEXT_IMPROVEMENT_PLAN.md",
+    "docs/ROADMAP.md",
 ]
 
 

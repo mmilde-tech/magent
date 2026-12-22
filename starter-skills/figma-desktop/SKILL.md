@@ -8,7 +8,7 @@ triggers: figma
 
 ## Prerequisites
 
-1. `MAGENT_FIGMA_ROOT` points at your opencode-figma clone (e.g. `E:\work\oc-f-cli`).
+1. `MAGENT_FIGMA_ROOT` points at your opencode-figma clone (e.g. `C:\tools\opencode-figma`).
 2. `npm install` has been run in that folder.
 3. Figma Desktop is running with a **design file** open (not only the home screen).
 4. `/status` shows **Figma tools: on**.

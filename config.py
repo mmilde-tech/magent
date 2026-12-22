@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 
 """Application configuration (local-only; no cloud APIs).
 
@@ -15,6 +15,9 @@ import os
 from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import Path
+
+# Release version (keep equal to pyproject.toml; Desktop reports it as core_version).
+__version__ = "0.2.0"
 
 APP_DIR = Path(__file__).resolve().parent
 

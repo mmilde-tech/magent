@@ -8,7 +8,7 @@ OLD = "local llama-server coding agent"
 NEW = "local llama-server coding agent"
 EXTRA = [
     "# mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)",
-    "# Free use; no sale, rebrand, or profit from this software.",
+    "# SPDX-License-Identifier: Apache-2.0",
     "# See LICENSE.",
 ]
 SKIP = {

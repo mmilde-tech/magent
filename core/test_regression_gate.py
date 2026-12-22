@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 """Compare project test results at turn start vs end (regression blocking)."""
 
 from __future__ import annotations

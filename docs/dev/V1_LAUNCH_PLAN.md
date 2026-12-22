@@ -1,0 +1,489 @@
+# mAgent 1.0 — launch plan
+
+Maintainer plan for the major update before mAgent is presented publicly.
+Written 2026-12-22 against `main` @ `d967c30` (777 tests green).
+
+**Goal:** mAgent runs at its full potential on *every* setup — a 4 GB GPU, a 24 GB GPU, a Mac later, or a
+cloud model such as Claude — and stays as stable as it is today on the smallest one.
+
+---
+
+## 1. Principles (apply to every phase)
+
+1. **Local-first, cloud optional.** Default install never contacts a cloud model. Cloud providers are
+   opt-in, clearly labelled in the UI, and can be locked off.
+2. **Trust gates are the product.** Syntax, delivery, work-claim, target-file and runtime-verify gates stay
+   on for every model and every hardware tier. Only *budgets and nudges* scale with model strength.
+3. **No setup is the "reference" setup.** Nothing in code or defaults may assume one GPU, one model, one OS.
+   (Today `config.py` defaults to `--n-cpu-moe 48 -c 49152`, tuned for one 4 GB MoE setup.)
+4. **Windows first, Mac-ready.** Windows ships at 1.0. All OS-specific code goes behind one platform layer
+   so the Mac version is packaging work, not a rewrite.
+5. **Nothing breaks for existing users.** Every `MAGENT_*` env var keeps working through 1.x; old sessions
+   load; Desktop keeps working at each step.
+6. **Measured, not guessed.** Every phase that touches the agent loop is checked against the Phase 0 eval
+   baseline. A phase that lowers the small-GPU score does not land.
+
+---
+
+## 2. What the code looks like today (facts this plan is built on)
+
+| Area | Today | Consequence |
+|------|-------|-------------|
+| Model access | One `OpenAI` client (`core/openai_client.py`) pointed at llama-server or LM Studio; host var is `MAGENT_LM_STUDIO_HOST` | No Ollama, no cloud, no Claude |
+| Choke point | Agent-loop calls go through `core/llm_chat.complete_chat()` (~12 call sites in `execution_loop.py`) + `vision_bridge.py`, `web_smoke_vision.py`, `memory/project_analyzer.py` | Provider layer can be added behind one façade |
+| Message format | OpenAI chat dicts; `ChatCompletionMessage` types used in `llm_chat`, `tool_call_parse`, `tool_call_heal`, `structured_tool_policy`, `llm_structured_tools` | Keep this as the internal format; translate at the edge |
+| Context limit | `llm_limits.effective_context_char_limit()` returns `min(CONTEXT_LIMIT_CHARS=120000, …)` | A 1M-token model is capped at ~30k tokens of history |
+| Small-model knobs | `TOOL_SCHEMA_COMPACT`, `COMPACT_SYSTEM_PROMPT` on by default; 40 steps; 120 edited lines/file/turn; tool-call heal/repair always on | Strong models are held back by limits meant for small ones |
+| History handling | `context_manager.trim_context()` shrinks old tool results / drops oldest messages in place; system prompt is refreshed between steps | Breaks llama-server KV-cache reuse, Claude prompt caching, and Claude's preserved-thinking check |
+| Hardware | `MAGENT_POWER_PROFILE` / `MAGENT_LOW_MEMORY` switches only; no detection | User has to know llama.cpp flags |
+| OS coupling | ~90 OS-specific sites in 26 files (top: `config.py` 16, `shell_runtime.py` 14, `llama_server.py` 14, `mcp_client.py` 8); `taskkill`, registry env reads, PowerShell rewrite | Mac/Linux need a platform layer |
+| Packaging | Top-level modules `config`, `main` and packages `core`, `tools`, … ; 472 absolute imports; state under the install dir (`APP_DIR/.local-agent`) | Can't publish to PyPI; pip-installed state would land in site-packages |
+| PyPI name | `magent` is **taken** on PyPI (checked 2026-12-22); `magent-cli`, `magent-agent` free | Distribution needs another name; the command can stay `magent` |
+| Desktop | `magent-desktop` bridge imports `core.*`, `security.*`, `memory.*`, `interface.*`, `config` via PYTHONPATH | Package move needs a compatibility shim |
+| Secrets | `mcp_auth.json` (OAuth tokens) stored as plain JSON in state dir | Must move to OS keychain before API keys are added |
+| Headless | No non-interactive mode; UI contract is `interface/ui_protocol.AGENT_UI_METHODS` | Headless = one more UI implementation |
+| Verification | Deep for HTML/CSS/JS; tests for pytest/unittest/cargo/npm; syntax for py/js/ts/css/html | Other languages get weaker gates |
+
+---
+
+## 3. Phase order and why
+
+```
+Preview  Low-risk launch items (24.12.2026)     → 0.2.0
+Phase 0  Decisions + baseline                (no code)
+Phase 1  Package restructure + user state dirs   → 0.3.0
+Phase 2  Platform layer (Win now, POSIX ready)   → 0.3.x
+Phase 3  Provider layer (Ollama, OpenAI-compat, Claude) → 0.4.0
+Phase 4  Capability profiles + hardware auto-tune      → 0.5.0
+Phase 5  Append-only, cache-friendly context           → 0.5.x
+Phase 6  Headless mode + benchmarks                     → 0.6.0
+Phase 7  Verification beyond web                        → 0.7.0
+Phase 8  Launch readiness (docs, community, release)    → 1.0.0
+Phase 9  macOS (after 1.0)                              → 1.1
+```
+
+- **Phase 1 first:** it is a large mechanical move. Doing it while the tree is clean and before new modules
+  exist keeps every later diff small and reviewable.
+- **Phase 2 before 3:** providers add new processes (Ollama detection, keychain) — they should be written
+  against the platform layer from day one.
+- **Phase 3 before 4:** capabilities come from providers (`/props`, Ollama `/api/show`, Anthropic Models API).
+- **Phase 5 gates "Claude out of preview":** Claude works after Phase 3 but is expensive and loses
+  thinking continuity until context handling is append-only.
+- **Phase 6 needs 3+4:** benchmarks only mean something once mAgent can run every model class properly.
+
+Effort sizes: S ≈ days, M ≈ 1–2 weeks, L ≈ 2–4 weeks (one maintainer + agents).
+
+---
+
+## Release scope for 24.12.2026 (public preview — approved, implemented 2026-12-22)
+
+Phases 1–8 are months of work, not days. Rushing the package move or the provider layer into two days
+would trade away the stability this plan exists to protect. Proposal: **24.12 = public preview `0.2.0`**
+with only low-risk changes; 1.0 follows the phases below.
+
+| In 24.12 (low risk) | Not in 24.12 (announced on the public roadmap) |
+|---------------------|-----------------------------------------------|
+| Apache-2.0 `LICENSE` + `NOTICE`, file headers updated | Package restructure / PyPI (`magent-agent`) — Phase 1 |
+| README: real date, "preview" status, honest scope (Windows, llama-server / LM Studio), roadmap link, privacy text unchanged (still true) | Ollama, OpenAI-compatible, Claude — Phase 3 |
+| `CONTRIBUTING.md` (DCO), `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, issue/PR templates | Hardware auto-tune, model tiers — Phase 4 |
+| Internal plans → `docs/dev/`; Figma setup files → `integrations/figma/` | Headless mode, benchmarks — Phase 6 |
+| `magent-web/` removed (maintainer) and README link dropped | macOS — Phase 9 |
+| Git tag `v0.2.0` + GitHub Release notes | |
+| Full test suite green; manual smoke on the maintainer's setup | |
+
+---
+
+## Phase 0 — Decisions and baseline (S, no code)
+
+| # | Item | Notes |
+|---|------|-------|
+| 0.1 | **Licence** | **Decided: Apache-2.0 + `NOTICE`.** Apache §4(d) obliges redistributors to keep the NOTICE text, so the "created by M.Milde" credit survives; add a short trademark note for the name/logo. Add DCO sign-off for contributions. |
+| 0.2 | **Distribution name** | **Decided: `magent-agent`** (`magent` is taken on PyPI); import package and command stay `magent`. Re-check availability right before first upload. |
+| 0.3 | **Eval baseline** | Run `scripts/run_edit_evals.py --live --write-baseline` on the current 4 GB setup; also record avg steps/turn and wall time. Keep results local (AGENTS.md: baselines are not committed). Tag commit `v0.1.3-baseline`. |
+| 0.4 | **Version line** | 0.2 → 1.0 as in §3; one `CHANGELOG.md` entry per phase. |
+| 0.5 | **Claude access model** | Claude is used through the **Claude API** (Console account: `ant auth login` or `ANTHROPIC_API_KEY`), Amazon Bedrock or Google Vertex. A claude.ai chat subscription is not an API credential (Max/Team/Ultra plans include monthly API credits that are claimed separately on claude.ai). Docs must say this plainly. |
+
+---
+
+## Phase 1 — Package restructure and user state dirs (M) → 0.3.0
+
+**Goal:** `pipx install magent-agent` works on Windows and Linux; nothing changes for git-clone users or Desktop.
+
+### 1.1 Move code into one package
+- `git mv` `core/ tools/ security/ interface/ memory/ evals/ config.py main.py` → `magent/…` (history kept).
+- Mechanical import rewrite with a script (`scripts/dev/rewrite_imports.py`):
+  `from core.x import y` → `from magent.core.x import y`, `import config` → `from magent import config`.
+  **Do not** change `from config import NAME` value-copy semantics in this phase (config has runtime
+  re-binding via `global …` in `config.py`); only the module path changes.
+- `magent/__about__.py` = single version source; `magent --version`; `python -m magent`.
+- `pyproject.toml`: `[project.scripts] magent = "magent.cli:main"`; package discovery `magent*` only.
+- `run.bat`, `magent.cmd`, `install-cli.bat`, `.vscode/tasks.json` updated to call `python -m magent`.
+
+### 1.2 Legacy import shim (for Desktop and old scripts)
+- `magent/_legacy_imports.py`: a `sys.meta_path` finder that maps `core`, `tools`, `security`, `interface`,
+  `memory`, `config` → **the same module objects** under `magent.*` (same object matters: `config` is
+  mutated at runtime).
+- Enabled only by explicit call `magent._legacy_imports.install()` or `MAGENT_LEGACY_IMPORTS=1`; emits one
+  deprecation warning; scheduled for removal in 1.1. Never installed as top-level packages.
+- Desktop: step 1 — bridge calls `install()` (works unchanged); step 2 — bridge migrates to `magent.*`.
+
+### 1.3 Package data
+- `starter-skills/`, `grammars/tool-calls.gbnf`, `security/model_fingerprints.json`, `bridge/figma_invoke.mjs`
+  move inside the package; load via `importlib.resources` (today: `config.APP_DIR / …` in `core/skills.py`,
+  `core/figma_config.py`, `core/tool_grammar.py`).
+
+### 1.4 State and config directories
+- New `magent/paths.py` using `platformdirs`:
+  - Windows `%LOCALAPPDATA%\mAgent\`, Linux `~/.local/state/magent` + `~/.config/magent`,
+    macOS `~/Library/Application Support/mAgent` (ready for Phase 9).
+- Precedence: `MAGENT_STATE_DIR` → **portable kit mode** (`magent-kit.json` present → keep install-relative,
+  as today) → user dir.
+- One-time **copy** (not move) from old `<install>/.local-agent/` when the new dir is empty: `sessions/`,
+  `backups/`, `ui_settings.json`, `mcp_servers.json`, `mcp_trust.json`, `mcp_auth.json`,
+  `coder_models.json`, `active_coder_model.json`, `global_memory.md`, `input_history`. Write a marker file.
+- Files to switch from `config.AGENT_STATE_DIR`: `core/coder_model_catalog.py`, `core/llama_server.py`,
+  `core/mcp_config.py`, `core/mcp_oauth.py`, `core/user_settings.py`, `memory/global_memory.py`, `main.py`.
+- Workspace data stays in `<workspace>/.local-agent/` (unchanged).
+
+### 1.5 Tests and CI
+- Update all test imports (same script).
+- New CI job: build wheel + sdist → install in clean venv → `magent --version`,
+  `python -c "import magent.core.execution_loop"`; assert the wheel contains **no** top-level `core`, `tools`,
+  `config`, `main`.
+- Tests: legacy shim identity (`import core.execution_loop is magent.core.execution_loop`), state-dir
+  precedence, migration copies once and never overwrites.
+
+### Docs to update in this phase
+`AGENTS.md` and `docs/CLAUDE_CODE_DEVELOPER.md` "where to edit" tables (all paths change), README layout.
+
+**Done when:** full suite green on Windows + Linux; pipx install works in a clean VM; existing state is
+migrated; Desktop runs unchanged with the shim.
+
+---
+
+## Phase 2 — Platform layer (M) → 0.3.x
+
+**Goal:** zero behaviour change on Windows; POSIX code paths exist and are tested in CI, so macOS later is
+packaging work.
+
+- New `magent/platform/`:
+  - `process.py` — pids listening on a port, kill process tree (Windows `taskkill /T`; POSIX process groups
+    via `start_new_session=True` + `os.killpg`). Consider `psutil` to replace `netstat` parsing on all OSes.
+  - `shell.py` — shell detection (PowerShell 5/7, cmd; bash/zsh), command rewrite rules (`&&` only on PS 5),
+    quoting (`shlex.split(posix=…)` lives here only).
+  - `env.py` — persistent user env (Windows registry read now in `config._windows_user_env`; POSIX: none —
+    config file from Phase 3 replaces it).
+  - `binaries.py` — executable suffix, `llama-server` name, `which` with Windows `PATHEXT`.
+  - `open.py` — open URL/file (`os.startfile` / `open` / `xdg-open`).
+- Move every OS-specific site out of: `config.py`, `core/shell_runtime.py`, `core/llama_server.py`,
+  `core/mcp_client.py`, `core/vision.py`, `tools/web_smoke_dev.py`, `tools/validator_capabilities.py`,
+  `core/project_test_runner.py`, `security/autonomous.py`, `interface/textual_app.py`, `tools/verification.py`,
+  `tools/terminal.py`, `tools/project_diagnostics.py`, `interface/terminal_ui.py`, `interface/commands.py`,
+  `core/background_processes.py` and the rest of the grep list.
+- **Guard test:** no `sys.platform`, `os.name`, `platform.system`, `taskkill`, `winreg` outside
+  `magent/platform/` (grep-based test, with an explicit allow-list for justified exceptions).
+- **Security parity (`security/shell_exfil.py`, `security/autonomous.py`):** POSIX patterns — `curl … | sh`,
+  `~/.ssh`, `~/.aws`, `~/.config/gcloud`, macOS `security find-generic-password`, `chmod -R 777`, `rm -rf /`
+  or `~`, `sudo`, `launchctl`/`crontab` persistence. Update `docs/SHELL_SAFETY.md`.
+- **CI:** add `macos-latest` to the test matrix now (catches POSIX bugs early, even before Mac ships).
+
+**Done when:** guard test passes; suite green on Windows/Linux/macOS runners; manual Windows check of
+llama auto-start/stop, shell confirm, background processes, MCP stdio servers, Ctrl+C cancel.
+
+---
+
+## Phase 3 — Provider layer (L) → 0.4.0
+
+**Goal:** the same task runs on managed llama-server, LM Studio, Ollama, any OpenAI-compatible endpoint
+(vLLM, OpenRouter, OpenAI, Groq, DeepSeek, Mistral, LiteLLM …) and Claude — with identical gates.
+
+### 3.1 Design
+- **Internal format stays OpenAI chat dicts** (execution loop, context manager, sessions, tests all use it).
+  Providers translate at the edge.
+- Assistant messages may carry an opaque `native` field (e.g. Anthropic content blocks incl. thinking
+  signatures) for faithful replay to the *same* provider. Adapters strip every non-standard key before
+  sending to other providers. Sessions persist it (session schema gets a `version` field + loader migration).
+- `magent/providers/base.py`:
+  - `Provider.complete(request, *, stream, on_live, should_cancel) -> ChatResult`
+  - `ChatResult`: normalized message (text, tool_calls[id, name, arguments_json], reasoning_text, native),
+    `finish_reason` ∈ {stop, tool_calls, length, refusal, error}, usage {input, output, cache_read, cache_write}.
+  - `list_models()`, `model_info(id) -> ModelInfo` (context window, max output, tools, parallel tools,
+    vision, thinking style), `health()`.
+- `core/llm_chat.complete_chat()` keeps its signature (provider instead of client) and still returns a
+  `ChatCompletionMessage`-compatible object, so `execution_loop.py` changes only at client creation
+  (`_ensure_client`, lines ~340/378). Tool-call parse/heal/structured repair run only when the provider's
+  capability says `tool_calls=text_or_unreliable` (local models), never for native tool APIs.
+- **Roles:** `main` (agent loop), `vision`, `compact` (summaries — may be a cheaper model), `smoke_vision`.
+  Each role → provider + model. A vision-capable main model receives images directly; the VLM bridge
+  (`core/vision_bridge.py`) is used only when it is not.
+
+### 3.2 Providers
+1. **`openai_compat`** — base_url, key (env name or keychain), extra headers, per-preset param quirks
+   (`max_tokens` vs `max_completion_tokens`, reasoning-effort field). Presets: OpenAI, OpenRouter, Groq,
+   DeepSeek, Mistral, Together, vLLM, LiteLLM.
+2. **`llama_server`** — `openai_compat` + today's extras (`cache_prompt`, `chat_template_kwargs`, `top_k`,
+   `repeat_penalty`, `/props` for `n_ctx`) + managed process (existing `core/llama_server.py`).
+3. **`lmstudio`** — `openai_compat` + load/list from existing `core/lmstudio.py`.
+4. **`ollama`** — model list (`/api/tags`), capabilities + context length (`/api/show`).
+   **Pitfall:** Ollama's default context is small and silently truncates long agent prompts.
+   **Decided:** native `/api/chat` endpoint (own translation, tools + streaming) with `options.num_ctx` set
+   from the capability profile; verify current Ollama docs at implementation time.
+5. **`anthropic`** — official `anthropic` Python SDK, native Messages API (not the OpenAI-compat shim):
+   - Translate: system → top-level `system`; tools → `{name, description, input_schema}` with `strict: true`
+     where the schema allows; assistant `tool_calls` → `tool_use` blocks; **all tool results of one step in
+     a single user message** (splitting them discourages parallel tool calls); images → image blocks.
+   - Stream with `client.messages.stream(...)` + `get_final_message()`; `max_tokens` from the Models API
+     (default 64000 while streaming). Set `eager_input_streaming: true` on tools, validate each parsed tool
+     input against its schema before running it, and check `stop_reason == "max_tokens"` before executing
+     tool calls.
+   - Thinking: adaptive (omit `thinking` or `{type: "adaptive"}`), `display: "summarized"` so the UI can show
+     progress. Effort via `output_config.effort`, set **explicitly** (Opus 5.5 defaults to `medium`):
+     planning/recovery steps `high`, routine edit steps `medium`, compaction/summary role `low`; user-tunable.
+   - Never send: `thinking: disabled`, `budget_tokens`, `temperature`/`top_p`/`top_k` (model profiles must
+     skip sampling for this provider), forced `tool_choice` `any`/`tool` (400 on current models → use `auto`).
+   - Pass assistant content blocks back **unchanged** (thinking continuity) — see Phase 5 for the
+     history-editing rule.
+   - Stop reasons: `end_turn`, `tool_use`, `max_tokens`, `pause_turn` (continue), `refusal` (+`stop_details`;
+     show to user). Enable server-side refusal fallback (`fallbacks: "default"`, beta
+     `server-side-fallback-2026-07-01`) on the Claude API with a setting to turn it off; not available on
+     Bedrock/Vertex.
+   - Prompt caching: top-level `cache_control: {type: "ephemeral"}`; deterministic tool order; show
+     `cache_read_input_tokens` ratio in `/status`.
+   - Errors: SDK typed exceptions (most specific first); SDK does its own retries — do **not** wrap it in
+     `core/llm_retry.py` as well.
+   - Auth order: `ANTHROPIC_API_KEY` → `ant auth login` profile (picked up by the zero-arg client) → key in
+     OS keychain. Bedrock (`AnthropicBedrockMantle`) and Vertex (`AnthropicVertex`) as presets.
+   - Default model `claude-opus-5-5`; picker lists models from the Models API (`claude-sonnet-5-5`,
+     `claude-haiku-5-5`, …) with context window and capabilities from the API, not hard-coded.
+
+### 3.3 Configuration
+- User file `config.toml` (from Phase 1 config dir):
+  ```toml
+  [default]
+  provider = "local"            # name of a [providers.*] entry
+  model = "auto"
+
+  [providers.local]   kind = "llama-server"   # exe/model paths, or "auto" from kit/setup
+  [providers.ollama]  kind = "ollama"         base_url = "http://127.0.0.1:11434"
+  [providers.claude]  kind = "anthropic"      # credentials: env / ant login / keychain — never in this file
+  [providers.router]  kind = "openai-compatible" base_url = "https://openrouter.ai/api/v1" api_key_env = "OPENROUTER_API_KEY"
+
+  [roles]
+  compact = { provider = "local" }
+  vision  = { provider = "local-vision" }
+  ```
+- Precedence: CLI flags → `MAGENT_*` env → workspace `.local-agent/magent.profile.yaml` → `config.toml` →
+  defaults. **Env-only users (today's setup) get an implicit provider with identical behaviour** — test it.
+- **Secrets:** `keyring` (Windows Credential Manager, macOS Keychain, Secret Service). Never in
+  `config.toml`, `ui_settings.json`, sessions or logs. Move `mcp_auth.json` tokens to keyring in the same change.
+- Slash commands: `/provider list|add|use|test`, `/model` lists the active provider's models,
+  `/doctor` checks every configured provider. Settings registry (`core/user_settings.py`) gains provider keys.
+
+### 3.4 Privacy and cost
+- First use of a remote provider: consent dialog stating what leaves the machine (prompts, file contents the
+  tools read, tool output, images).
+- Permanent indicator in status bar / Desktop: **local** vs **☁ provider name**.
+- `allow_cloud_providers = false` hard lock (for companies).
+- Usage per session (input/output/cache tokens); cost estimate from a user-editable price table; optional
+  per-session budget that pauses the loop and asks.
+- README privacy section rewritten: "local by default; cloud only when you add it".
+
+### 3.5 Tests
+- `FakeProvider` for the loop; translation golden tests (OpenAI dicts ↔ Anthropic blocks round trip:
+  parallel tool results, images, thinking blocks, refusal); recorded-stream fixtures (no network in CI);
+  env-only compatibility test; secret-scan test over sessions/settings/logs after a fake run.
+
+### Desktop impact
+Settings → **Providers** page; bridge actions `provider_list/add/test/use`; cloud badge; consent dialog.
+Core exposes `magent.__api_version__` so Desktop can say "update core" instead of failing.
+
+**Done when:** one scripted task passes all gates on llama-server, LM Studio, Ollama, OpenRouter and Claude;
+env-only setup unchanged; Phase 0 baseline not lowered.
+
+---
+
+## Phase 4 — Capability profiles and hardware auto-tuning (L) → 0.5.0
+
+**Goal:** "full potential on every setup" — small models keep their guard rails, big models are not held back.
+
+### 4.1 Model capabilities
+- `magent/core/capabilities.py` → `ModelCapabilities` resolved from: provider `model_info` (live) →
+  built-in catalog (YAML, by model family) → GGUF metadata (params, layers, experts, trained ctx — reader
+  already exists in `security/model_trust.py`) → user overrides in `config.toml`.
+- Fields: `context_window`, `max_output`, `tool_calling` (native / text / none), `parallel_tools`, `vision`,
+  `thinking` (none / chat-template toggle / anthropic adaptive / openai reasoning effort), `tier`.
+- **Tiers:** `compact` (≈ ≤14B or ctx < 32k), `standard` (≈ 30B class, 32–128k), `large` (70B+ open
+  weights), `frontier` (Claude and similar).
+
+### 4.2 Tier-derived defaults (env vars still win)
+
+Starting values — tune with evals:
+
+| Knob | compact | standard | large / frontier |
+|------|---------|----------|------------------|
+| History budget | from real window (as today) | from real window | from real window — **remove the 120k-char ceiling** |
+| `TOOL_SCHEMA_COMPACT` | on | on | off |
+| `COMPACT_SYSTEM_PROMPT` | on | off | off |
+| Max steps per turn | 40 | 60 | 100 |
+| Edited lines / file / turn | 120 | 400 | off |
+| Harness nudges, fix-plan suffix | full | reduced | minimal |
+| Tool-call heal / structured repair | on | on | off for native-tool providers |
+| `repo_map` budget, `read_file` window | small | medium | scaled to window |
+| LLM compaction trigger | % of window | % of window | % of window / server-side (Phase 5) |
+| Trust gates | **on** | **on** | **on** |
+
+- Model profiles (`core/model_profiles.py`, `core/thinking_policy.py`) stay for family-specific prompts and
+  sampling; tiers sit above them. `MAGENT_POWER_PROFILE` / `MAGENT_LOW_MEMORY` become aliases that pin a tier.
+
+### 4.3 Hardware probe and llama-server auto-tune
+- `magent/core/hardware.py` (via platform layer): NVIDIA (`nvidia-smi`), AMD (Windows WMI/DXGI, `rocm-smi`),
+  Apple (unified memory `sysctl hw.memsize`, Metal), RAM, CPU cores.
+- Replace the fixed default `-c 49152 -ngl 99 --n-cpu-moe 48 -fa on -ctk q8_0 -ctv q8_0` with an **auto plan**
+  computed from GGUF metadata + VRAM/RAM: `-ngl`, `--n-cpu-moe` (MoE only), `-c` (largest fitting with q8 KV,
+  capped by trained ctx), flash-attention, KV type, threads. Explicit `MAGENT_LLAMA_ARGS` still wins entirely.
+- On start: read `/props` (real `n_ctx`) and log the plan; on out-of-memory exit, retry automatically one
+  step down a fixed ladder (smaller ctx → more CPU experts → fewer GPU layers).
+- `magent setup` (cross-platform Python wizard): detect hardware → recommend backend (managed llama-server,
+  Ollama, LM Studio, or cloud) and a model size class → download the right llama-server build
+  (CUDA / Vulkan / Metal / CPU) → write `config.toml`. `kit/*.ps1` become thin wrappers around it.
+- `/doctor` shows hardware, tier, every effective knob and **why** (source: tier / env / profile / user).
+
+### 4.4 Tests and evals
+- Unit: tier resolution table, knob derivation, override precedence, auto-plan as a pure function over
+  fixture GGUF metadata + fake hardware (no GPU in CI), OOM ladder.
+- Eval matrix: compact local (current 4 GB), standard local (after your GPU upgrade), Claude Sonnet/Opus.
+  **Compact must be ≥ Phase 0 baseline**; large/frontier must score better with their tier than when
+  forced to `compact` (proves the limits were the bottleneck).
+
+---
+
+## Phase 5 — Append-only, cache-friendly context (M) → 0.5.x
+
+**Problem (all backends):** in-place history rewriting and a changing system prompt invalidate the
+llama-server prompt cache (`cache_prompt` re-evaluates the whole prompt → slow steps on small GPUs), the
+Claude prompt cache (cost), and on current Claude models the preserved-thinking check (earlier thinking is
+dropped or the request is rejected).
+
+- **Frozen prefix per session:** system prompt = identity, rules, project rules, tool list in fixed order.
+  Volatile per-step context (repo map, mode suffixes, gate nudges, plan checklist, budget notes) goes into
+  the newest user/tool-result message — or, on Claude models that support it, a mid-conversation
+  `role: "system"` message.
+- **Local backends:** keep trimming, but in **checkpoints** (shrink a big batch rarely) instead of every
+  step, so the KV-cache prefix stays valid across many steps.
+- **Claude:** no client-side rewriting of earlier messages. Use API context management instead — context
+  editing (`clear_tool_uses_20250919`) and/or server-side compaction (`compact-2026-01-12`). Before
+  implementing, read the preserved-thinking / history-editing rules in the Claude docs and confirm both
+  features are compatible with the chosen model.
+- Mode switch (ASK ↔ ACT) changing the tool list is allowed (rare cache break); per-step tool changes are not.
+- **Metrics** in step trace: llama `timings.cache_n / prompt_n`; Claude `cache_read_input_tokens`.
+- **Test:** FakeLLM harness asserts system + tools + earlier messages are byte-identical between consecutive
+  steps except at a declared checkpoint.
+
+**Done when:** Claude shows cache reads from step 2 on; local prompt-eval time per step drops measurably on
+long turns; Claude provider leaves "preview".
+
+---
+
+## Phase 6 — Headless mode, automation, benchmarks (M) → 0.6.0
+
+- `magent run "task"` (also `-p`, prompt from stdin):
+  - `--workspace`, `--provider`, `--model`, `--permission read-only|edit|full|autonomous`, `--max-steps`,
+    `--timeout`, `--resume ID`, `--output text|json|stream-json`.
+  - `stream-json` = JSON Lines events (tool_call, tool_result, gate summaries, final: files changed, gate
+    status, usage, cost, session id).
+  - Any confirmation **denies** unless the permission mode allows it — headless never silently allows.
+  - Exit codes: 0 done + gates pass · 1 not done / gate failed · 2 config error · 3 provider error · 130 cancelled.
+- Implement as a JSON-event UI in core (`magent/interface/json_ui.py`) that the Desktop bridge can reuse
+  (removes duplicate event code).
+- **Benchmarks** (`scripts/bench/`): run through headless mode — Aider polyglot (multi-language) and a
+  SWE-bench Lite/Verified subset (Linux + Docker). Publish per model × hardware with method and raw logs.
+  Publish edit-repair eval results too.
+- Tests: FakeProvider headless e2e in CI, exit codes, event schema snapshot.
+
+---
+
+## Phase 7 — Verification beyond web (M) → 0.7.0
+
+- Per-language check adapters with the existing gate contract (run only if the tool exists; missing tool =
+  **NOTE**, not FAIL, matching `SYNTAX_GATE_STRICT_UNKNOWN`): Python (ruff/pyflakes; mypy/pyright when
+  configured), Go (`gofmt -l`, `go vet`, `go build ./...`), Rust (`cargo check`), Java/Kotlin (Gradle/Maven
+  wrapper compile), C# (`dotnet build`), PHP (`php -l`), Ruby (`ruby -c`).
+- Test runner detection (`core/project_test_runner.py`): add `go test`, jest/vitest via `package.json`
+  scripts, `dotnet test`, Gradle/Maven test, phpunit — feeding the existing test-regression gate.
+- Intent routing (`core/intent_signals.py`): fixtures proving non-web tasks are not routed to web repair.
+- Starter skills: Python backend, Go service, Rust crate, CLI tool, refactor, "fix failing test".
+- Evals: ≥ 30 % non-web fixtures in `evals/edit_repair/` (Python bugfix, TS refactor, Go test fix …).
+
+---
+
+## Phase 8 — Launch readiness (M) → 1.0.0
+
+### Repository
+- Internal plans (`CLAUDE_CODE_IMPROVEMENT_PLAN.md`, `NEXT_IMPROVEMENT_PLAN.md`, `STABILIZATION.md`, this
+  file) → `docs/dev/`.
+- Figma files from repo root (`configure_figma.bat`, `setup_figma_env.py`, `verify_figma_setup.py`,
+  `FIGMA_INTEGRATION.md`) → `integrations/figma/`, documented as optional (needs opencode-figma).
+- `magent-web/` mirror: removed manually by the maintainer; drop the README link to it.
+
+### README and docs
+- Positioning: *local-first coding agent that proves its work — from a 4 GB GPU to Claude.*
+- 30–60 s demo GIF/video; one-command install per OS; provider table; hardware → recommended model table;
+  benchmark table; honest comparison; fix "Officially released on 1 December 2026".
+- Docs structure: Getting started (Windows, Linux; macOS later) · Providers · Hardware guide · Trust gates ·
+  Security · Headless & CI · MCP · Skills · Configuration reference **generated** from `SETTING_REGISTRY`
+  and the `config.toml` schema (no drift).
+
+### Community and release
+- `CONTRIBUTING.md` (setup, tests, AGENTS.md, DCO/CLA), `SECURITY.md` (private report channel; scope: shell,
+  exfil guard, autonomous mode, MCP, providers/secrets), `CODE_OF_CONDUCT.md`, issue templates (bug report
+  asks for `magent doctor --json`; model-compatibility report), PR template, `CHANGELOG.md`.
+- Release pipeline: tag → CI builds wheel + sdist → PyPI trusted publishing → GitHub Release with notes.
+  Later: winget/Scoop (Windows), Homebrew (Phase 9).
+- No telemetry — say so. Update notice only inside `/doctor` / `--version` (no background calls).
+- Final security review over the whole diff since `v0.1.3-baseline`.
+
+**Done when:** on a fresh Windows VM and a fresh Ubuntu VM, a new user goes from the README to a finished,
+gate-verified task with (a) Ollama and (b) Claude in under 10 minutes, without help.
+
+---
+
+## Phase 9 — macOS (after 1.0) → 1.1
+
+Metal llama-server builds and unified-memory tuning in the auto-plan; `install.sh` + Homebrew formula;
+zsh defaults; Keychain (already via `keyring`); Playwright on macOS; Desktop: Electron build, signing and
+notarization. Remove the legacy import shim (Phase 1.2).
+
+---
+
+## After launch — feature backlog (in order)
+
+1. **Subagents** — explore/review/test delegates with their own small context; can use the cheaper `compact`
+   role model. Biggest win on large/frontier tiers.
+2. **LSP integration** — pyright, tsserver, gopls, rust-analyzer diagnostics into gates and `find_references`.
+3. **Editor integration** — Agent Client Protocol (ACP) server mode on top of headless JSON; VS Code
+   extension later.
+4. **Hooks + custom commands** — user hooks (pre/post tool, turn end); markdown slash commands.
+5. **Session export** — Markdown/HTML transcript with diffs and gate results.
+6. **Optional local RAG** over docs for large tiers (VRAM-aware).
+
+---
+
+## Cross-cutting rules for every phase
+
+- Own branch per phase; full suite green on Windows + Linux (+ macOS runner from Phase 2).
+- Phase 0 baseline evals re-run after Phases 3, 4, 5, 7 — small-GPU score must not drop.
+- `AGENTS.md` and `docs/CLAUDE_CODE_DEVELOPER.md` updated **in the same phase** as the code they describe.
+- New trust-gate or intent behaviour always comes with tests (AGENTS.md rule 2).
+- Desktop compatibility checked at the end of every phase (bridge still starts, chat + confirm + MCP work).
+- Security review checkpoints: end of Phase 3 (secrets, consent, cloud lock), Phase 6 (headless
+  permissions), before 1.0 (full diff).
+
+## Decisions (maintainer, 2026-12-22)
+
+1. **Licence:** Apache-2.0 + `NOTICE` (credit line in NOTICE; trademark note for name/logo). Per-file
+   headers ("Free use; no sale, rebrand…") updated via `scripts/update_file_headers.py`.
+2. **PyPI distribution name:** `magent-agent` (import package and command stay `magent`).
+3. **`magent-web/` mirror:** removed from this repo manually by the maintainer.
+4. **Default Claude model:** `claude-opus-5-5`.
+5. **Ollama:** native `/api/chat` with `options.num_ctx` from the capability profile.
+6. **Public date:** 24.12.2026 — see "Release scope for 24.12" below.

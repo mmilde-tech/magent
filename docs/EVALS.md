@@ -38,4 +38,4 @@ python scripts/run_edit_evals.py --live --runs 3 --write-baseline
 
 See [evals/edit_repair/README.md](../evals/edit_repair/README.md).
 
-See also [STABILIZATION.md](STABILIZATION.md) for the full P0–P5 map.
+See also [STABILIZATION.md](dev/STABILIZATION.md) for the full P0–P5 map.

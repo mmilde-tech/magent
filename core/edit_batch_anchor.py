@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 """Apply an edit_file batch against the file the model read, not the half-edited file.
 
 A model writes every old_string of a batch from one read_file. Applied in order, an early

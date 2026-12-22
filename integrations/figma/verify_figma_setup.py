@@ -17,7 +17,7 @@ def verify_figma_setup():
     
     if not figma_root:
         print("❌ FAIL: MAGENT_FIGMA_ROOT environment variable is NOT set")
-        print("   Please set it to: E:\work\oc-f-cli")
+        print("   Please set it to the folder of your opencode-figma clone")
         return False
     
     print(f"✅ MAGENT_FIGMA_ROOT is set to: {figma_root}")
@@ -54,7 +54,7 @@ def verify_figma_setup():
     print(f"✅ Node.js found at: {node_path}")
     
     # Check 5: Bridge script exists
-    bridge_script = Path('bridge') / 'figma_invoke.mjs'
+    bridge_script = Path(__file__).resolve().parents[2] / 'bridge' / 'figma_invoke.mjs'
     if not bridge_script.exists():
         print("❌ FAIL: Bridge script missing")
         return False
@@ -64,7 +64,7 @@ def verify_figma_setup():
     print("\n🎉 SUCCESS: Figma integration appears to be properly configured!")
     print("\nNext steps:")
     print("1. Make sure Figma Desktop is running with a design file open")
-    print("2. Run 'npm install' in the opencode-figma directory (E:\work\oc-f-cli)")
+    print("2. Run 'npm install' in your opencode-figma directory")
     print("3. You can now use mAgent's figma_* tools")
     
     return True

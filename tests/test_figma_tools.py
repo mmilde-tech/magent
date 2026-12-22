@@ -1,7 +1,7 @@
 # Copyright (c) 2026 M.Milde <m.milde@gmail.com>
 # mAgent — local llama-server coding agent (https://github.com/mmilde-tech/magent)
-# Free use; no sale, rebrand, or profit from this software.
-# See LICENSE.
+# SPDX-License-Identifier: Apache-2.0
+# See LICENSE and NOTICE.
 
 from __future__ import annotations
 
@@ -27,6 +27,10 @@ class FigmaConfigTests(unittest.TestCase):
         self.assertEqual(missing_required_tool_args("figma_render", {"jsx": "x"}), [])
 
 
+# Live smoke test runs only when the developer points MAGENT_FIGMA_ROOT at an opencode-figma clone.
+_LIVE_FIGMA_ROOT = os.environ.get("MAGENT_FIGMA_ROOT", "").strip().strip('"')
+
+
 class FigmaBridgeTests(unittest.TestCase):
     def test_disabled_without_root(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
@@ -36,11 +40,11 @@ class FigmaBridgeTests(unittest.TestCase):
             self.assertFalse(out["success"])
 
     @unittest.skipUnless(
-        Path(r"E:\work\oc-f-cli\src\index.js").is_file(),
-        "oc-f-cli not present on this machine",
+        _LIVE_FIGMA_ROOT and (Path(_LIVE_FIGMA_ROOT) / "src" / "index.js").is_file(),
+        "set MAGENT_FIGMA_ROOT to an opencode-figma clone to run this live test",
     )
     def test_list_tools_smoke(self) -> None:
-        root = Path(r"E:\work\oc-f-cli")
+        root = Path(_LIVE_FIGMA_ROOT)
         with patch.dict(os.environ, {"MAGENT_FIGMA_ROOT": str(root)}, clear=False):
             self.assertEqual(figma_root(), root.resolve())
             if not (root / "node_modules").is_dir():

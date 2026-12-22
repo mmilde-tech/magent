@@ -53,16 +53,19 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 | **Stability batch (smoke)** | Contrast audit alpha fix, smoke autofix, `/smokefix`, stale smoke context collapse, step bonus at turn cap |
 | **Edit/fix stability** | Web repair turn, read-before-edit auto-peek, re-read loop guard, shell activity log, smoke deferred on fix turns |
 | **User file scope** | `core/edit_file_scope.py` — css/js/html only, named paths, forbid types; tool gate + prompts |
-| **Reliability Nov 2026** | Default `STATE_DIR` → `.local-agent/`, `clean_dev_state.ps1`, `/server` + auto-recover, Windows shell hints, web duplicate-script fix — [STABILIZATION.md](STABILIZATION.md) |
+| **Reliability Nov 2026** | Default `STATE_DIR` → `.local-agent/`, `clean_dev_state.ps1`, `/server` + auto-recover, Windows shell hints, web duplicate-script fix — [STABILIZATION.md](dev/STABILIZATION.md) |
 | **Skills + step runtime (Nov 2026)** | `starter-skills/`, `list_skills` / `load_skill` / `update_plan`, `core/step_trace.py` + sidebar timeline, `step-events.jsonl` (`MAGENT_STEP_TRACE`) |
 | **llama structured tools (Nov 2026)** | `MAGENT_LLAMA_STRUCTURED_TOOLS`, `grammars/tool-calls.gbnf`, required-arg guard — [EXPERIMENTAL_LLM.md](EXPERIMENTAL_LLM.md) |
 | **Runtime verify (Nov 2026)** | `verify_runtime` tool + `.local-agent/runtime-verify.yaml` gate — [RUNTIME_VERIFY.md](RUNTIME_VERIFY.md) |
 | **Smoke contrast trust** | Gradient-safe contrast audit; **NOTE — not measured** vs FAIL — [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) |
+| **Public preview 0.2.0 (24 Dec 2026)** | Apache-2.0 + NOTICE, CONTRIBUTING/SECURITY/CoC/CHANGELOG, issue templates, maintainer plans → `docs/dev/`, Figma helpers → `integrations/figma/` |
 | **Stream verbose** | `/verbose` + `stream_verbose` in `/settings`; `MAGENT_STREAM_VERBOSE` |
 
 ## Next (planned)
 
-See **[NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md)** (maintainer phases and status).
+See **[NEXT_IMPROVEMENT_PLAN.md](dev/NEXT_IMPROVEMENT_PLAN.md)** (maintainer phases and status).
+
+**1.0 launch plan** (packaging, cross-platform, providers incl. Claude, hardware tiers, headless, launch): **[V1_LAUNCH_PLAN.md](dev/V1_LAUNCH_PLAN.md)**.
 
 | Tier | Focus |
 |------|--------|

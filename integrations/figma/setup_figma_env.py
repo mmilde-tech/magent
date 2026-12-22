@@ -17,7 +17,7 @@ def check_figma_setup():
     
     if not figma_root:
         print("❌ MAGENT_FIGMA_ROOT environment variable is NOT set")
-        print("   Set it to: E:\work\oc-f-cli")
+        print("   Set it to the folder of your opencode-figma clone")
         return False
     else:
         print(f"✅ MAGENT_FIGMA_ROOT is set to: {figma_root}")
@@ -49,7 +49,7 @@ def check_figma_setup():
             
         print("\n=== Next Steps ===")
         print("1. Make sure Figma Desktop is running with a design file open")
-        print("2. Run 'npm install' in the opencode-figma directory (E:\work\oc-f-cli)")
+        print("2. Run 'npm install' in your opencode-figma directory")
         print("3. Then you can use mAgent's figma_* tools")
         
         return True

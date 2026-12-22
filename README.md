@@ -1,6 +1,7 @@
 <!--
   Copyright (c) 2026 M.Milde <m.milde@gmail.com>
-  mAgent — local coding agent — See LICENSE.
+  mAgent — local coding agent
+  SPDX-License-Identifier: Apache-2.0 — See LICENSE and NOTICE.
 -->
 
 <p align="center">
@@ -9,9 +10,23 @@
 
 # mAgent
 
-**Officially released on 1 December 2026** · Created and developed by **M.Milde** · [License](#license) · [Credit requirement](#credit-requirement)
+**Public preview 0.2.0** · 24 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license) · [Roadmap](docs/ROADMAP.md)
 
 Fully local coding agent: **Qwen Coder on llama-server → tools → your project files**. **Privacy and security first:** prompts and edits stay on **loopback** (`127.0.0.1`); no cloud API for the agent loop; GGUF trust checks, protected `.env`, shell confirmations, and an **exfil guard** on risky `run_terminal` commands. The one exception is **opt-in**: web search in **Ask** mode (globe switch in Desktop, `web_search_ask` in `/settings`) sends search queries and page requests to the web — Agent mode never searches.
+
+## Status: public preview
+
+mAgent 0.2.0 is a **preview**. What it is today, and what comes next:
+
+| Today (0.2.0) | Coming next ([roadmap](docs/ROADMAP.md)) |
+|---------------|-------------------------------------------|
+| **Windows** (PowerShell / Windows Terminal) | macOS; Linux install scripts (the test suite already runs on Linux in CI) |
+| Local models via **llama-server** (auto-started) or **LM Studio** | **Ollama**, any OpenAI-compatible endpoint, and **Claude** (Anthropic API) as an opt-in cloud provider |
+| Install from a git clone (or the portable Kit) | `pip install magent-agent` / `pipx` |
+| Defaults tuned by hand (`MAGENT_LLAMA_ARGS`, `MAGENT_POWER_PROFILE`) | Automatic tuning for your GPU / RAM and model size |
+| Interactive UI (Textual, classic, Desktop) | Non-interactive `magent run "task"` for scripts and CI |
+
+Bug reports and model-compatibility reports are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 GGUF models are **not part of this repo** — download once (LM Studio, Hugging Face, etc.) and point mAgent at the paths. Prefer **official coder builds** (Qwen, unsloth, bartowski, lmstudio-community); run **`/model audit`** after download.
 
@@ -37,7 +52,7 @@ Open a **new** terminal in your **project folder** and run **`magent`** — that
 
 **Alternative:** run a tool-capable model in [LM Studio](https://lmstudio.ai/) on `http://127.0.0.1:1234` (do **not** set `MAGENT_LLAMA_SERVER` / `MAGENT_LLAMA_MODEL`).
 
-**Setup guide (HTML):** open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) — short install path; embedded docs include **MAGENT_KIT**, **MCP**, **EDIT_EVAL_LIVE**, trust gates, and more. Regenerate: `python scripts/embed_setup_guide_docs.py`. Promo site: [`magent-web/`](magent-web/) (mirror of standalone `magent-web` repo).
+**Setup guide (HTML):** open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) — short install path; embedded docs include **MAGENT_KIT**, **MCP**, **EDIT_EVAL_LIVE**, trust gates, and more. Regenerate: `python scripts/embed_setup_guide_docs.py`.
 
 **mAgent Desktop (window app):** separate repo [mmilde-tech/magent-desktop](https://github.com/mmilde-tech/magent-desktop) — same core via `MAGENT_CORE_PATH`, install via `mAgent-Desktop-Setup-*.exe`. Overview: [docs/DESKTOP_EDITION.md](docs/DESKTOP_EDITION.md) · Desktop guide: [magent-desktop SETUP_GUIDE.html](https://github.com/mmilde-tech/magent-desktop/blob/main/SETUP_GUIDE.html).
 
@@ -64,7 +79,7 @@ magent
 
 Or: `magent -w "C:\path\to\your\project"`.
 
-**Workspace:** `magent` sets the workspace to the folder you launched from (`MAGENT_START_DIR`). Running `magent` from the **mAgent install folder** edits the agent repo — for your app, `cd` into that project first (e.g. `E:\work\my-site`) or use `-w`.
+**Workspace:** `magent` sets the workspace to the folder you launched from (`MAGENT_START_DIR`). Running `magent` from the **mAgent install folder** edits the agent repo — for your app, `cd` into that project first (e.g. `C:\projects\my-site`) or use `-w`.
 
 | Flag | Effect |
 |------|--------|
@@ -168,7 +183,7 @@ Tasks live in [`.vscode/tasks.json`](.vscode/tasks.json). With llama setup, mAge
 
 **Tools:** `read_file` accepts `start_line`, `end_line`, `line_numbers` for large files.
 
-**Figma Desktop (opencode-figma):** set `MAGENT_FIGMA_ROOT` to your [opencode-figma](https://github.com/mmilde-tech/opencode-figma) clone, run `npm install` there, open Figma Desktop with a file. mAgent exposes the same `figma_*` tools as the OpenCode plugin (local CDP, no shell confirm). `/status` shows on/off. `MAGENT_FIGMA_TOOLS=0` disables. Load skill **figma-desktop** for workflow.
+**Figma Desktop (opencode-figma):** set `MAGENT_FIGMA_ROOT` to your [opencode-figma](https://github.com/mmilde-tech/opencode-figma) clone, run `npm install` there, open Figma Desktop with a file. mAgent exposes the same `figma_*` tools as the OpenCode plugin (local CDP, no shell confirm). `/status` shows on/off. `MAGENT_FIGMA_TOOLS=0` disables. Load skill **figma-desktop** for workflow. Optional setup helpers: [`integrations/figma/`](integrations/figma/).
 
 ## Contributing & CI
 
@@ -186,9 +201,9 @@ python -m unittest discover -s tests -v
 
 If you already use `run.bat`, activate the same env first: `.\.venv\Scripts\Activate.ps1`, then run the tests above. Python **3.11+**. Runtime deps: `requirements.txt`; `pyproject.toml` is metadata only. Optional: `requirements-dev.txt` (pytest).
 
-**CI:** On push/PR to `main`/`master`, Actions installs `requirements.txt` and runs the unittest suite on Ubuntu (no live llama/LM Studio, no live browser smoke).
+**CI:** On push/PR to `main`/`master`, Actions installs `requirements.txt`, runs `ruff` and the test suite on Ubuntu and Windows (no live llama/LM Studio, no live browser smoke).
 
-Pull requests should keep tests green; add or update tests under `tests/` when behavior changes.
+Pull requests should keep tests green; add or update tests under `tests/` when behavior changes. Full guide: [CONTRIBUTING.md](CONTRIBUTING.md) · Security reports: [SECURITY.md](SECURITY.md) · Changes: [CHANGELOG.md](CHANGELOG.md).
 
 See [docs/TRUST_AND_VERIFICATION.md](docs/TRUST_AND_VERIFICATION.md) for behavior and future phases (C–E).
 
@@ -206,7 +221,7 @@ security/                 # Workspace guard, model trust, shell exfil guard, con
 memory/                   # Sessions + project memory
 docs/TRUST_AND_VERIFICATION.md  # Trust roadmap (Phases A–E)
 docs/ROADMAP.md                 # Feature tiers + what's done / next
-docs/STABILIZATION.md           # P0–P5 program + local hygiene
+docs/dev/                       # Maintainer plans (1.0 launch plan, stabilization, improvement plans)
 docs/RELIABLE_STATIC_WEB.md     # Static HTML/CSS/JS on small GPU
 docs/RUNTIME_VERIFY.md          # Behavioral Playwright checks (preview/DOM)
 docs/PLAYWRIGHT_VERIFY.md       # Built-in web smoke + contrast policy
@@ -219,15 +234,11 @@ kit/                            # setup-kit.ps1, bootstrap-llama.ps1, Launch-Mag
 
 ## License
 
-mAgent — Free Use License v1.0 — see [LICENSE](LICENSE).
+mAgent is licensed under the **[Apache License 2.0](LICENSE)**.
 
-### Credit requirement
+**mAgent is created and developed by M.Milde.** If you redistribute mAgent or a work based on it, the Apache License requires you to keep the [NOTICE](NOTICE) file (or its text in your documentation or About screen), which carries this credit and a link to the official repository.
 
-> **mAgent is created and developed by M.Milde.**
->
-> Any use, modification or adaptation of mAgent's code or setup, in whole or in part, and any public presentation of mAgent must clearly credit **M.Milde** as the developer of mAgent and link to the official repository.
-
-Giving credit does not replace the [LICENSE](LICENSE): selling, rebranding or redistributing modified versions still needs written permission.
+The name **mAgent** and the logo are not covered by the licence: a modified version may say it is *based on mAgent by M.Milde*, but must not present itself as the official mAgent.
 
 ## Acknowledgements
 

@@ -13,7 +13,7 @@
 | **Repo map** (ranked symbols) | Ranked workspace context | **Done** — `repo_map` + auto-inject |
 | Fix-plan first nudge on repair turns | Plan → act on repair turns | **Done** — `core/fix_plan_turn.py` |
 | Git auto-snapshot after successful turn | Opt-in git integration | **Done (opt-in)** `MAGENT_GIT_AUTO_SNAPSHOT` |
-| MCP servers | Local + remote (HTTP/SSE), OAuth sign-in, `/mcp`, Desktop panel; read-only tools in ASK | **Done** — on by default, [MCP.md](MCP.md) |
+| MCP servers | Local + remote (HTTP/SSE), OAuth sign-in, `/mcp`, Desktop panel; read-only tools in ASK | **Done** — on by default, [MCP.md](../MCP.md) |
 | Reads outside the workspace | Ask once per folder or file | **Done** — `security/confirm.py` |
 | Cut-off file writes | Keep finished lines, continue with `append` | **Done** — `tools/write_file_guard.py` |
 | Agent profile YAML | Workspace profile file | **Done** — `.local-agent/magent.profile.yaml` |
@@ -83,5 +83,5 @@ After a **successful** turn with disk edits, optional `git add` touched paths + 
 
 ## References
 
-- [ROADMAP.md](ROADMAP.md)
-- [EVALS.md](EVALS.md)
+- [ROADMAP.md](../ROADMAP.md)
+- [EVALS.md](../EVALS.md)

@@ -36,8 +36,8 @@ magent/
   scripts/                # run_edit_evals.py, check_test_env.py, embed docs, …
   starter-skills/         # Bundled skill markdown (copied to workspace on use)
   tests/                  # unittest suite (primary CI style)
-  docs/                   # Human + agent documentation
-  magent-web/             # Promo site (optional)
+  docs/                   # Human + agent documentation (maintainer plans in docs/dev/)
+  integrations/figma/     # Optional Figma Desktop setup helpers
 ```
 
 **Not in git:** per-machine state under `magent/.local-agent/` and `<workspace>/.local-agent/` (mostly gitignored).
@@ -475,10 +475,10 @@ Full list: `rg '^[A-Z_]+ = ' config.py` and `SETTING_REGISTRY` in `core/user_set
 | [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) | Smoke |
 | [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) | Static web playbook |
 | [MCP.md](MCP.md) | MCP servers |
-| [STABILIZATION.md](STABILIZATION.md) | Reliability program |
+| [STABILIZATION.md](dev/STABILIZATION.md) | Reliability program |
 | [DESKTOP_EDITION.md](DESKTOP_EDITION.md) | Desktop |
 | [ROADMAP.md](ROADMAP.md) | Done / planned |
-| [NEXT_IMPROVEMENT_PLAN.md](NEXT_IMPROVEMENT_PLAN.md) | Maintainer phases |
+| [NEXT_IMPROVEMENT_PLAN.md](dev/NEXT_IMPROVEMENT_PLAN.md) | Maintainer phases |
 
 ---
 

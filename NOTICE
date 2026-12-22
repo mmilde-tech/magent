@@ -1,0 +1,20 @@
+mAgent
+Copyright 2026 M.Milde
+
+mAgent was created and developed by M.Milde.
+Official source: https://github.com/mmilde-tech/magent
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Attribution: under section 4(d) of the Apache License, anyone who
+redistributes mAgent or a work derived from it must keep a readable copy
+of this NOTICE (for example in a NOTICE file, in the documentation, or on
+an About screen).
+
+Trademarks: the name "mAgent" and the mAgent logo are not licensed under
+the Apache License (see section 6). A modified version must not be
+presented as the official mAgent; describe it as, for example,
+"based on mAgent by M.Milde".
+
+Third-party dependencies (see requirements.txt) remain under their own
+licenses.

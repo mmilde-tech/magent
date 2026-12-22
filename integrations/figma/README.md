@@ -1,62 +1,56 @@
-# Figma Integration Setup
+# Figma Desktop integration (optional)
 
-This document explains how to connect mAgent to Figma using the opencode-figma plugin.
+mAgent can drive **Figma Desktop** through the `figma_*` tools, using the
+[opencode-figma](https://github.com/mmilde-tech/opencode-figma) bridge (local CDP — nothing is sent to the cloud).
+This is optional; mAgent works without it.
 
 ## Prerequisites
 
-1. **opencode-figma clone** - You already have this at `E:\work\oc-f-cli`
-2. **Node.js** - Must be installed and available in PATH
-3. **Figma Desktop** - Must be running with a design file open (not just the home screen)
+1. A clone of **opencode-figma** (any folder, e.g. `C:\tools\opencode-figma`)
+2. **Node.js 18+** on `PATH`
+3. **Figma Desktop** running with a design file open (not just the home screen)
 
-## Setup Steps
+## Setup
 
-### 1. Set Environment Variable
+1. Point mAgent at your clone (run from this folder):
 
-The `MAGENT_FIGMA_ROOT` environment variable must point to your opencode-figma clone:
+   ```bat
+   configure_figma.bat "C:\tools\opencode-figma"
+   ```
 
-```bash
-set MAGENT_FIGMA_ROOT=E:\work\oc-f-cli
-```
+   or set it yourself: `setx MAGENT_FIGMA_ROOT "C:\tools\opencode-figma"`, then open a new terminal.
 
-Or use the provided batch script:
-```bash
-configure_figma.bat
-```
+2. Install its dependencies:
 
-### 2. Install Dependencies
+   ```bat
+   cd C:\tools\opencode-figma
+   npm install
+   ```
 
-Navigate to your opencode-figma directory and run:
-```bash
-cd E:\work\oc-f-cli
-npm install
-```
+3. Check the setup:
 
-### 3. Verify Setup
+   ```bat
+   python integrations\figma\verify_figma_setup.py
+   ```
 
-1. Start Figma Desktop
-2. Open a design file (not just the home screen)
-3. Run the setup script:
-```bash
-python setup_figma_env.py
-```
+   (`setup_figma_env.py` runs a shorter check of the same settings.)
 
-## Using Figma Tools
+## Tools
 
-Once properly configured, you can use mAgent's Figma tools such as:
-- `figma_preflight` or `figma_context` - Confirm CDP and selection
-- `figma_build` / `figma_recipe` - Create UI components
-- `figma_render` - Render JSX components
-- `figma_tokens` - Get design tokens
-- `figma_export` / `figma_screenshot` - Export designs
+- `figma_preflight` / `figma_context` — confirm the connection and selection
+- `figma_build` / `figma_recipe` — create UI components
+- `figma_render` — render JSX components
+- `figma_tokens` — read design tokens
+- `figma_export` / `figma_screenshot` — export designs
+
+In mAgent, `/status` shows whether the Figma tools are on; `MAGENT_FIGMA_TOOLS=0` turns them off.
+Load the **figma-desktop** skill for the workflow.
 
 ## Troubleshooting
 
-If you encounter issues:
-1. Ensure Figma Desktop is running with an open design file
-2. Verify Node.js is installed (`node --version`)
-3. Confirm `npm install` has been run in the opencode-figma directory
-4. Check that `MAGENT_FIGMA_ROOT` points to the correct path
+1. Figma Desktop must be running with a design file open
+2. `node --version` must work
+3. `npm install` must have run in the opencode-figma folder
+4. `MAGENT_FIGMA_ROOT` must point to that folder (open a new terminal after `setx`)
 
-## Note
-
-The first Figma tool call will automatically connect when Figma has a design file open.
+The first Figma tool call connects automatically once a design file is open.

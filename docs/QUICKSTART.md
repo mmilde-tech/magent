@@ -26,8 +26,8 @@ magent
 | You run | Workspace (files the agent edits) |
 |---------|-----------------------------------|
 | `cd C:\projects\my-site` → `magent` | `C:\projects\my-site` |
-| `cd E:\work\magent` → `magent` | **The mAgent repo** (usually wrong for app fixes) |
-| Anywhere → `magent -w E:\work\my-site` | Path you pass |
+| `cd C:\tools\magent` → `magent` | **The mAgent repo** (usually wrong for app fixes) |
+| Anywhere → `magent -w C:\projects\my-site` | Path you pass |
 
 Use **`/workspace`** or **`/status`** to confirm the active workspace.
 
@@ -179,6 +179,6 @@ Copy `docs/examples/runtime-verify.yaml.example` → `.local-agent/runtime-verif
 | **Workspace profile** | Optional `.local-agent/magent.profile.yaml` (env `MAGENT_*` wins). |
 | **Edit-repair checks** | Maintainers: `python scripts/run_edit_evals.py --plumbing-only`; `/edit-evals` in chat — [EDIT_EVAL_LIVE.md](EDIT_EVAL_LIVE.md). |
 
-Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [DESKTOP_EDITION.md](DESKTOP_EDITION.md) · [STABILIZATION.md](STABILIZATION.md).
+Setup walkthrough: [SETUP_GUIDE.html](../SETUP_GUIDE.html) (simple) · [MAGENT_KIT.md](MAGENT_KIT.md) · [LLAMA_SERVER.md](LLAMA_SERVER.md) · [DESKTOP_EDITION.md](DESKTOP_EDITION.md) · [STABILIZATION.md](dev/STABILIZATION.md).
 
 **About:** mAgent was developed with substantial help from [Cursor AI](https://cursor.com) in the Cursor editor.
