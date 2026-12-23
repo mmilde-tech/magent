@@ -9,6 +9,7 @@ import os
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from textual import events, work
@@ -570,6 +571,11 @@ class MAgentApp(App[None]):
         self._chat_plain = ""
         self._mode_select_guard = False
         self._agent_busy = False
+        self._spinner_timer = None
+        self._spinner_tick = 0
+        self._spinner_t0 = 0.0
+        self._spinner_verb = "Thinking"
+        self._activity_detail = ""
         self._prompt_queue: list[dict] = []
         self._pending_interrupt: dict | None = None
         self._sidebar_drag = False
@@ -784,15 +790,65 @@ class MAgentApp(App[None]):
         self._chat_plain += plain_from_markup(markup)
 
     def set_activity_busy(self, busy: bool, status: str) -> None:
+        """Busy: ``status`` is detail (step/tokens/hint) shown after the spinner."""
+        if busy and self._spinner_timer is not None:
+            self._activity_detail = status
+            status = self._spinner_markup()
+        elif not busy:
+            self._activity_detail = ""
         self.query_one("#activity-status", Static).update(status)
 
     def begin_turn_status(self) -> None:
         self.clear_step_timeline()
         self._fix_plan_sidebar = ""
         self._agent_busy = True
+        self._start_spinner()
+
+    def _spinner_markup(self) -> str:
+        from magent.interface.thinking_spinner import busy_status_markup
+
         q = len(self._prompt_queue)
         hint = f" · {q} queued" if q else ""
-        self.set_activity_busy(True, f"[{ACCENT}]Working…[/][{FG_DIM}]{hint}[/]")
+        return busy_status_markup(
+            self._spinner_tick,
+            time.monotonic() - self._spinner_t0,
+            hint,
+            self._spinner_verb,
+            self._activity_detail,
+        )
+
+    def set_busy_verb(self, verb: str) -> None:
+        self._spinner_verb = verb or "Working"
+        self._activity_detail = ""  # stale step/token text from the previous phase
+        if self._agent_busy and self._spinner_timer is not None:
+            self.query_one("#activity-status", Static).update(self._spinner_markup())
+
+    def _start_spinner(self) -> None:
+        from magent.interface.thinking_spinner import SPINNER_INTERVAL_SEC
+
+        self._stop_spinner()
+        self._spinner_tick = 0
+        self._spinner_verb = "Thinking"
+        self._activity_detail = ""
+        self._spinner_t0 = time.monotonic()
+        self.query_one("#activity-status", Static).update(self._spinner_markup())
+        self._spinner_timer = self.set_interval(SPINNER_INTERVAL_SEC, self._spinner_step)
+
+    def _spinner_step(self) -> None:
+        if not self._agent_busy:
+            self._stop_spinner()
+            return
+        self._spinner_tick += 1
+        try:
+            self.query_one("#activity-status", Static).update(self._spinner_markup())
+        except Exception:
+            self._stop_spinner()
+
+    def _stop_spinner(self) -> None:
+        timer = self._spinner_timer
+        self._spinner_timer = None
+        if timer is not None:
+            timer.stop()
 
     def append_activity_log(self, markup: str) -> None:
         """Progress lines go into the main chat log (no separate activity pane)."""
@@ -855,6 +911,7 @@ class MAgentApp(App[None]):
 
     def finish_activity_log(self) -> None:
         self._agent_busy = False
+        self._stop_spinner()
         q = len(self._prompt_queue)
         idle = "Idle — ready for next prompt" if not q else f"Idle — {q} prompt(s) queued"
         self.set_activity_busy(False, f"[dim]{idle}[/]")

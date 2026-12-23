@@ -114,6 +114,7 @@ class TextualAgentUI:
     def llm_wait_start(
         self, step: int, model_id: str, *, context_tokens_est: int = 0
     ) -> None:
+        self._call_ui(self.app.set_busy_verb, "Thinking")
         self._llm_elapsed = 0
         self._last_heartbeat_log = 0
         self._last_live_hint = ""
@@ -348,6 +349,9 @@ class TextualAgentUI:
         pass
 
     def tool_call(self, name: str, args: str) -> None:
+        from magent.interface.thinking_spinner import verb_for_tool
+
+        self._call_ui(self.app.set_busy_verb, verb_for_tool(name))
         self._enter_log_section("tool")
         try:
             pretty = json.dumps(json.loads(args), indent=2, ensure_ascii=False)

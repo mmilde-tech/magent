@@ -754,8 +754,10 @@ class AgentSession:
                 done = self._pass
                 iterations += result.iterations
                 touched |= done.touched
-                self._save_task_state(user_text, result, resumed=number > 1)
-                ledger = load_ledger(self.workspace) if done.edit_turn else None
+                # Only a ledger this request wrote may start another pass: an open one left by an
+                # older, unrelated request must not take over this one.
+                saved = self._save_task_state(user_text, result, resumed=number > 1)
+                ledger = load_ledger(self.workspace) if done.edit_turn and saved else None
                 if (
                     number >= passes
                     or self.cancel_event.is_set()
@@ -806,8 +808,11 @@ class AgentSession:
 
     def _save_task_state(
         self, user_text: str, result: AgentRunResult, *, resumed: bool, final: bool = True
-    ) -> None:
-        """Save what is done and what is left, so the next pass or session need not start over."""
+    ) -> bool:
+        """Save what is done and what is left, so the next pass or session need not start over.
+
+        Returns True when this request wrote the ledger.
+        """
         from magent.core.issue_ledger import (
             TaskLedger,
             close_issues,
@@ -819,7 +824,7 @@ class AgentSession:
 
         done = self._pass
         if not done.edit_turn or self._is_private():
-            return
+            return False
         if final:
             done.issues_closed += close_issues(
                 done.plan,
@@ -833,7 +838,7 @@ class AgentSession:
             resumed or done.resumed or resumable(self.workspace, user_text) is not None
         )
         if not goes_on and done.plan is None and result.finished:
-            return  # a small task that ended normally leaves nothing to resume
+            return False  # a small task that ended normally leaves nothing to resume
         issues = list(done.plan.issues) if done.plan is not None else []
         ledger = TaskLedger(task=user_text, issues=issues)
         if goes_on:
@@ -849,6 +854,7 @@ class AgentSession:
         ledger.handoff = result.assistant_text.strip() or (previous.handoff if goes_on else "")
         ledger.finished = result.finished
         save_ledger(self.workspace, ledger)
+        return True
 
     def _handoff_note(self, ui: AgentUI, *, step: int, tools: list[dict[str, Any]] | None) -> str:
         """At the step limit: one short reply that says what is fixed and what comes next."""
