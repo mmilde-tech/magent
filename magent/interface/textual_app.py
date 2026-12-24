@@ -818,8 +818,12 @@ class MAgentApp(App[None]):
         )
 
     def set_busy_verb(self, verb: str) -> None:
+        self.set_busy_phase(verb, "")  # stale step/token text from the previous phase
+
+    def set_busy_phase(self, verb: str, detail: str) -> None:
+        """State word next to the spinner plus the detail markup after it, in one update."""
         self._spinner_verb = verb or "Working"
-        self._activity_detail = ""  # stale step/token text from the previous phase
+        self._activity_detail = detail
         if self._agent_busy and self._spinner_timer is not None:
             self.query_one("#activity-status", Static).update(self._spinner_markup())
 
@@ -828,7 +832,8 @@ class MAgentApp(App[None]):
 
         self._stop_spinner()
         self._spinner_tick = 0
-        self._spinner_verb = "Thinking"
+        # Turn setup (mode, skills, repo map) runs before the first model call.
+        self._spinner_verb = "Preparing"
         self._activity_detail = ""
         self._spinner_t0 = time.monotonic()
         self.query_one("#activity-status", Static).update(self._spinner_markup())

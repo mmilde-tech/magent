@@ -38,6 +38,45 @@ def spinner_frame(tick: int) -> str:
     return SPINNER_FRAMES[tick % len(SPINNER_FRAMES)]
 
 
+def format_elapsed(elapsed_sec: float) -> str:
+    """``42s`` under a minute, ``6m 39s`` after, ``1h 02m`` after an hour."""
+    secs = max(0, int(elapsed_sec))
+    if secs < 60:
+        return f"{secs}s"
+    if secs < 3600:
+        return f"{secs // 60}m {secs % 60:02d}s"
+    return f"{secs // 3600}h {secs % 3600 // 60:02d}m"
+
+
+WAITING = "Waiting for model"
+
+
+def stream_phase(hint: str, *, verbose: bool = False) -> tuple[str, str]:
+    """What the model is doing now, from a live stream hint: ``(verb, detail)``.
+
+    The status line shows one timer (the request's) and one state word, so the timers and
+    state words inside stream hints ("Thinking… ~500 tok · 42s", "Streaming…") are dropped
+    here. ``detail`` is plain text: only what the verb does not already say.
+    """
+    h = (hint or "").strip()
+    if not h or h.startswith("waiting for first tokens"):
+        return WAITING, ""
+    if h.startswith("Reading prompt"):
+        if "model is thinking" in h:
+            return "Thinking", ""
+        return "Reading prompt", h[len("Reading prompt"):].strip()
+    if h == "Reasoning…" or h.startswith("Thinking…"):
+        return "Thinking", ""
+    if h.startswith("Preparing tool(s):"):
+        return "Preparing tool call", h.split(":", 1)[1].strip()
+    if h == "Complete":
+        return "Finishing", ""
+    if h == "Composing response…":
+        return "Writing", ""
+    # Answer text: verbose mode already streams it into the log above the status line.
+    return "Writing", "" if verbose else h
+
+
 def busy_status_markup(
     tick: int,
     elapsed_sec: float,
@@ -47,13 +86,12 @@ def busy_status_markup(
 ) -> str:
     """Rich markup: `⠋ Reading… 12s · esc to interrupt · <detail>`.
 
-    ``detail`` is pre-built markup from the UI (step, token counter, model hint); it is
-    appended so the spinner never hides it.
+    The time is the whole request's (one timer only). ``detail`` is pre-built markup from the
+    UI (step, token counter, phase detail); it is appended so the spinner never hides it.
     """
-    secs = max(0, int(elapsed_sec))
     out = (
         f"[{ACCENT}]{spinner_frame(tick)} {verb}…[/]"
-        f"[{FG_DIM}] {secs}s{hint} · esc to interrupt[/]"
+        f"[{FG_DIM}] {format_elapsed(elapsed_sec)}{hint} · esc to interrupt[/]"
     )
     if detail:
         out += f"[{FG_DIM}] · [/]{detail}"

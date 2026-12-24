@@ -60,6 +60,11 @@ Phase 6  Headless mode + benchmarks                     → 0.6.0
 Phase 7  Verification beyond web                        → 0.7.0
 Phase 8  Launch readiness (docs, community, release)    → 1.0.0
 Phase 9  macOS (after 1.0)                              → 1.1
+
+Track S  Skills (parallel, after Phase 1 merge) — see SKILLS_PLAN.md
+  S1 Skill system upgrade (multi-file skills, packs, selection, checks) → with 0.3.x
+  S2 Pilots: simulation-core, design-direction
+  S3 Packs: physics, design, apps, education, chemistry, biology, mechanical (alongside Phases 3–7)
 ```
 
 - **Phase 1 first:** it is a large mechanical move. Doing it while the tree is clean and before new modules
@@ -70,6 +75,9 @@ Phase 9  macOS (after 1.0)                              → 1.1
 - **Phase 5 gates "Claude out of preview":** Claude works after Phase 3 but is expensive and loses
   thinking continuity until context handling is append-only.
 - **Phase 6 needs 3+4:** benchmarks only mean something once mAgent can run every model class properly.
+- **Track S after Phase 1:** the skill loader lives in `magent/core/skills.py` and skill data in the package;
+  starting before the merge would mix two large diffs. Pilots are measured against the Phase 0 baseline.
+  Full plan: [SKILLS_PLAN.md](SKILLS_PLAN.md).
 
 Effort sizes: S ≈ days, M ≈ 1–2 weeks, L ≈ 2–4 weeks (one maintainer + agents).
 
@@ -417,7 +425,8 @@ long turns; Claude provider leaves "preview".
 - Test runner detection (`core/project_test_runner.py`): add `go test`, jest/vitest via `package.json`
   scripts, `dotnet test`, Gradle/Maven test, phpunit — feeding the existing test-regression gate.
 - Intent routing (`core/intent_signals.py`): fixtures proving non-web tasks are not routed to web repair.
-- Starter skills: Python backend, Go service, Rust crate, CLI tool, refactor, "fix failing test".
+- Starter skills: Python backend, Go service, Rust crate, CLI tool, refactor, "fix failing test" (written in
+  the Track S multi-file format, `code` / `apps` packs).
 - Evals: ≥ 30 % non-web fixtures in `evals/edit_repair/` (Python bugfix, TS refactor, Go test fix …).
 
 ---

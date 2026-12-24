@@ -20,6 +20,7 @@ from magent.config import (
     STREAM_PREVIEW_LOG_INTERVAL_SEC,
 )
 from magent.core.llm_stream_stats import StreamProgress, format_token_count, progress_status_suffix
+from magent.interface.thinking_spinner import WAITING, stream_phase
 from magent.interface.chat_palette import (
     ACCENT,
     CMD,
@@ -53,6 +54,7 @@ class TextualAgentUI:
         self._last_model_output_log_at = 0.0
         self._last_nudge_bucket = 0
         self._context_tokens_est = 0
+        self._step = 0
         self._last_progress: StreamProgress | None = None
         self._stream_preview_ts: str | None = None
         self._log_section: str | None = None
@@ -102,6 +104,8 @@ class TextualAgentUI:
 
     def begin_turn_activity(self) -> None:
         self._reset_log_sections()
+        self._step = 0
+        self._last_progress = None
         self._call_ui(self.app.begin_turn_status)
 
     def end_turn_activity(self) -> None:
@@ -111,10 +115,27 @@ class TextualAgentUI:
     def session_tokens_updated(self) -> None:
         self._call_ui(self.app._refresh_sidebar)
 
+    def _show_busy(self, verb: str, *, step: int | None = None, extra: str = "") -> None:
+        """Status line after the spinner: ``Step N · tokens · <extra>``.
+
+        No timer here: the spinner shows the request's time, and one timer is enough.
+        """
+        if step is not None:
+            self._step = step
+        parts = [f"[{ACCENT}]Step {self._step}[/]"] if self._step else []
+        if config.LLM_SHOW_STREAM_TOKENS:
+            stats = progress_status_suffix(self._last_progress, elapsed=False)
+            if not stats and self._context_tokens_est and verb == WAITING:
+                stats = f"ctx ~{format_token_count(self._context_tokens_est)}"
+            if stats:
+                parts.append(f"[{FG_DIM}]{escape(stats)}[/]")
+        if extra:
+            parts.append(f"[{FG_MUTED}]{escape(extra)}[/]")
+        self._call_ui(self.app.set_busy_phase, verb, " · ".join(parts))
+
     def llm_wait_start(
         self, step: int, model_id: str, *, context_tokens_est: int = 0
     ) -> None:
-        self._call_ui(self.app.set_busy_verb, "Thinking")
         self._llm_elapsed = 0
         self._last_heartbeat_log = 0
         self._last_live_hint = ""
@@ -128,14 +149,8 @@ class TextualAgentUI:
         self._context_tokens_est = context_tokens_est
         self._call_ui(self.app.refresh_context_memory)
         short = model_id if len(model_id) <= 40 else "…" + model_id[-37:]
-        ctx = ""
-        if config.LLM_SHOW_STREAM_TOKENS and context_tokens_est > 0:
-            ctx = f" · [{FG_DIM}]ctx ~{format_token_count(context_tokens_est)}[/]"
-        msg = (
-            f"[{ACCENT}]Step {step}[/] · [{FG_DIM}]Waiting for model[/]{ctx} · "
-            f"[{FG_MUTED}]{escape(short)}[/]"
-        )
-        self._call_ui(self.app.set_activity_busy, True, msg)
+        # The model name is in the sidebar; the status line only says what is happening.
+        self._show_busy(WAITING, step=step)
         ctx_note = (
             f" · context ~{format_token_count(context_tokens_est)} tok (est.)"
             if config.LLM_SHOW_STREAM_TOKENS and context_tokens_est
@@ -167,14 +182,8 @@ class TextualAgentUI:
         self._last_live_hint = self._status_bar_tail(hint, short=short)
         self._last_stream_hint_full = hint
         self._last_progress = progress
-        tok = ""
-        if config.LLM_SHOW_STREAM_TOKENS and progress:
-            suffix = progress_status_suffix(progress)
-            if suffix:
-                tok = f" · [{FG_DIM}]{escape(suffix)}[/]"
-        tail = self._status_bar_tail(hint, short=short)
-        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(tail)}[/]"
-        self._call_ui(self.app.set_activity_busy, True, bar)
+        verb, extra = stream_phase(short, verbose=config.STREAM_VERBOSE)
+        self._show_busy(verb, step=step, extra=extra)
         line = self._format_stream_hint(hint)
         if not line:
             return
@@ -259,24 +268,8 @@ class TextualAgentUI:
         self._llm_elapsed = elapsed_sec
         hint = self._last_live_hint or "waiting for first tokens…"
         short = hint if len(hint) <= 80 else hint[:79] + "…"
-        bar_tail = "Streaming…" if config.STREAM_VERBOSE else short
-        tok = ""
-        if config.LLM_SHOW_STREAM_TOKENS:
-            if self._last_progress:
-                suffix = progress_status_suffix(self._last_progress)
-                if suffix:
-                    tok = f" · [{FG_DIM}]{escape(suffix)}[/]"
-            elif self._context_tokens_est:
-                tok = (
-                    f" · [{FG_DIM}]{elapsed_sec}s · ctx ~"
-                    f"{format_token_count(self._context_tokens_est)}[/]"
-                )
-            else:
-                tok = f" · [{FG_DIM}]{elapsed_sec}s[/]"
-        else:
-            tok = f" · [{FG_DIM}]{elapsed_sec}s[/]"
-        bar = f"[{ACCENT}]Step {step}[/]{tok} · [{FG_MUTED}]{escape(bar_tail)}[/]"
-        self._call_ui(self.app.set_activity_busy, True, bar)
+        # The status line is kept current by llm_live_preview and the spinner's own clock;
+        # this heartbeat only adds an occasional note to the log during long waits.
         if elapsed_sec - self._last_heartbeat_log < ACTIVITY_HEARTBEAT_LOG_SEC:
             return
         self._last_heartbeat_log = elapsed_sec
@@ -351,7 +344,9 @@ class TextualAgentUI:
     def tool_call(self, name: str, args: str) -> None:
         from magent.interface.thinking_spinner import verb_for_tool
 
-        self._call_ui(self.app.set_busy_verb, verb_for_tool(name))
+        # Model output is done: drop its token counter, keep the step and name the tool.
+        self._last_progress = None
+        self._show_busy(verb_for_tool(name), extra=name)
         self._enter_log_section("tool")
         try:
             pretty = json.dumps(json.loads(args), indent=2, ensure_ascii=False)

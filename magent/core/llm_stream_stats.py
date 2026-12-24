@@ -229,11 +229,12 @@ class SessionTokenTotals:
         )
 
 
-def progress_status_suffix(progress: StreamProgress | None) -> str:
+def progress_status_suffix(progress: StreamProgress | None, *, elapsed: bool = True) -> str:
+    """``12s · ~340 out · 18.0 tok/s``; ``elapsed=False`` when the caller already shows a timer."""
     if progress is None:
         return ""
     parts: list[str] = []
-    if progress.elapsed_sec >= 0.5:
+    if elapsed and progress.elapsed_sec >= 0.5:
         parts.append(f"{progress.elapsed_sec:.0f}s")
     comp = progress.completion_display()
     if comp > 0:
