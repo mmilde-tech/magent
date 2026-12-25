@@ -30,6 +30,11 @@ from magent.core.kit_config import apply_kit_environment
 
 _KIT = apply_kit_environment(APP_DIR)
 
+# Per-user config.toml from `magent setup` (below env, setx and kit; above built-in defaults).
+from magent.core import user_config as _user_config
+
+USER_CONFIG = _user_config.apply(_paths.user_config_file())
+
 # Global agent state (settings, MCP config/auth, model catalog, global memory) — see magent/paths.py.
 AGENT_STATE_DIR = _paths.resolve_agent_state_dir(APP_DIR, kit_mode=_KIT.kit_root is not None)
 if not os.environ.get("MAGENT_AGENT_STATE_DIR"):
@@ -65,9 +70,11 @@ _DEFAULT_LLAMA_SAMPLING = (
 )
 LLAMA_SERVER_ARGS = os.environ.get(
     "MAGENT_LLAMA_ARGS",
+    # No -ngl / --n-cpu-moe: llama.cpp's --fit (default on) places layers and MoE experts to fit this
+    # machine's GPU/RAM, so the default is right on a 4 GB GPU, a 24 GB GPU and Apple Silicon alike.
     # --load-mode none: with mmap + CPU-offloaded experts the weights end up in RAM twice.
-    f"--jinja --load-mode none -c {_DEFAULT_LLAMA_CTX} -ngl 99 --n-cpu-moe 48 "
-    f"-fa on -ctk q8_0 -ctv q8_0 {_DEFAULT_LLAMA_SAMPLING}",
+    f"--jinja --load-mode none -c {_DEFAULT_LLAMA_CTX} "
+    f"-fa auto -ctk q8_0 -ctv q8_0 {_DEFAULT_LLAMA_SAMPLING}",
 )
 LLAMA_START_TIMEOUT_SEC = int(os.environ.get("MAGENT_LLAMA_START_TIMEOUT_SEC", "300"))
 LLAMA_SERVER_ENABLED = bool(LLAMA_SERVER_EXE and LLAMA_MODEL_PATH)

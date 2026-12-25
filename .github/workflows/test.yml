@@ -52,6 +52,41 @@ jobs:
           print("ok", len(names), "files")
           PY
 
+  installer:
+    # The one-command installers on clean machines (setup's downloads are skipped in CI).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: install.sh (Linux / macOS)
+        if: runner.os != 'Windows'
+        env:
+          MAGENT_SKIP_SETUP: "1"
+          MAGENT_NO_PATH: "1"
+        run: |
+          sh ./install.sh
+          ~/.local/bin/magent --version
+          ~/.local/bin/magent doctor --json > doctor.json || true
+          python -c "import json; d=json.load(open('doctor.json')); print(d['hardware']); assert d['checks']"
+          ~/.local/bin/magent setup --yes --no-download || test $? -eq 1
+      - name: install.ps1 (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MAGENT_SKIP_SETUP: "1"
+          MAGENT_NO_PATH: "1"
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+          & "$env:LOCALAPPDATA\mAgent\bin\magent.cmd" --version
+          & "$env:LOCALAPPDATA\mAgent\bin\magent.cmd" doctor --json
+          exit 0
+
   test:
     strategy:
       fail-fast: false

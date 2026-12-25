@@ -136,11 +136,16 @@ That is all — no LM Studio, no second window.
 
 ### Make it faster or use less memory
 
-mAgent starts llama-server with these settings by default (**`n_ctx` 49152**; power **65536**; low-memory **24576** via `MAGENT_LOW_MEMORY=1`):
+`magent setup` writes launch settings that fit your computer into `config.toml`. Without them, mAgent starts
+llama-server with these defaults (**`n_ctx` 49152**; power **65536**; low-memory **24576** via `MAGENT_LOW_MEMORY=1`):
 
 ```
---jinja --load-mode none -c 49152 -ngl 99 --n-cpu-moe 48 -fa on -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05
+--jinja --load-mode none -c 49152 -fa auto -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05
 ```
+
+There is no `-ngl` / `--n-cpu-moe` on purpose: current llama.cpp builds **fit** the model to your GPU and RAM
+automatically (`--fit`, on by default) — GPU layers first, MoE experts in RAM when the card is small. Set them
+yourself only if you know your card needs something else (older llama.cpp builds without `--fit` need them).
 
 To change them, set `MAGENT_LLAMA_ARGS` with **all** settings you want (it replaces the whole line, so always keep `--jinja` and `--load-mode none`):
 
@@ -151,7 +156,7 @@ setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 8192 -ngl 99 --n-cpu-moe 44 
 - **`--load-mode none`** loads the model into memory once. Without it, this model can take up the RAM **twice** and Windows starts swapping to disk, which makes everything very slow.
 
 - **`-c`** is how much text the model can remember at once. Lower (8192) = less memory. Default **49152** suits 32 GB RAM + Qwen Coder; **65536** with `MAGENT_POWER_PROFILE=1`; **24576** with `MAGENT_LOW_MEMORY=1` (watch Task Manager).
-- **`--n-cpu-moe`** is how much of the model stays in normal RAM instead of the graphics card. Lower = more on the graphics card = faster, but too low gives "out of memory". On a 4 GB card, try 44, then 40.
+- **`--n-cpu-moe`** (only if you set it yourself) is how much of the model stays in normal RAM instead of the graphics card. Lower = more on the graphics card = faster, but too low gives "out of memory". On a 4 GB card, try 44, then 40. Leave it out to let llama.cpp decide.
 
 Open a new window after changing it.
 

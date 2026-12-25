@@ -17,6 +17,20 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"mAgent {__version__}")
         return 0
+    if args[:1] in (["setup"], ["doctor"]):
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                stream.reconfigure(errors="replace")  # legacy Windows consoles (cp1252)
+            except (AttributeError, ValueError):
+                pass
+    if args[:1] == ["setup"]:
+        from magent.core.setup_wizard import run as setup_run
+
+        return setup_run(args[1:])
+    if args[:1] == ["doctor"]:
+        from magent.core.doctor import run as doctor_run
+
+        return doctor_run(args[1:])
     if argv is not None:
         sys.argv = [sys.argv[0], *argv]
     from magent.main import main as app_main
