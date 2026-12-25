@@ -5,6 +5,14 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-26 — setup for mAgent Desktop
+
+### Added
+- `setup_wizard.run(argv, say=..., progress=...)`: setup output and download progress can go to a GUI
+  (mAgent Desktop shows a first-run setup dialog instead of asking users to open a terminal).
+- `config.reload_user_config()` re-reads `config.toml` in a running process after setup;
+  `config.needs_setup()` tells front ends that no model server is configured yet.
+
 ## [0.3.2] — 2026-12-26 — one-command install
 
 ### Added

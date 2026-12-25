@@ -213,6 +213,32 @@ def refresh_llama_server_settings() -> None:
     LM_STUDIO_BASE_URL = f"{LM_STUDIO_HOST}/v1"
 
 
+def reload_user_config() -> None:
+    """Re-read config.toml after `magent setup` wrote it in this process (Desktop first-run setup).
+
+    Values the previous config.toml put into the environment are replaced; values set by env / setx / kit
+    still win.
+    """
+    global USER_CONFIG
+    for name, value in USER_CONFIG.applied.items():
+        if os.environ.get(name) == value:
+            del os.environ[name]
+    USER_CONFIG = _user_config.apply(_paths.user_config_file())
+    refresh_llama_server_settings()
+    refresh_vision_settings()
+
+
+def needs_setup() -> bool:
+    """True when no local model is configured and no other OpenAI-compatible server was chosen."""
+    if LLAMA_SERVER_ENABLED:
+        return False
+    return not (
+        os.environ.get("MAGENT_LM_STUDIO_HOST", "").strip()
+        or os.environ.get("MAGENT_LLM_STUDIO_HOST", "").strip()
+        or _windows_user_env("MAGENT_LM_STUDIO_HOST")
+    )
+
+
 def refresh_vision_settings() -> None:
     """Re-read MAGENT_VISION_* (process env + Windows user profile)."""
     refresh_llama_server_settings()

@@ -104,6 +104,49 @@ class UserConfigTests(unittest.TestCase):
         self.assertFalse(user_config.apply(self.path).loaded)
 
 
+class SetupRunTests(unittest.TestCase):
+    """The Desktop path: setup with output callbacks, then config reload in the same process."""
+
+    def test_run_with_callbacks_then_reload(self) -> None:
+        from magent import config
+        from magent.core import setup_wizard
+
+        env_only = lambda n: os.environ.get(n, "")  # noqa: E731 — ignore this machine's setx values
+        keys = ("MAGENT_LLAMA_SERVER", "MAGENT_LLAMA_MODEL", "MAGENT_LLAMA_ARGS", "MAGENT_LM_STUDIO_HOST")
+        with tempfile.TemporaryDirectory() as td:
+            model = Path(td) / "m.gguf"
+            model.write_bytes(b"GGUF")
+            cfg = Path(td) / "config.toml"
+            lines: list[str] = []
+            saved_cfg, saved_args = config.USER_CONFIG, config.LLAMA_SERVER_ARGS
+            with patch.dict(os.environ, {"MAGENT_CONFIG_FILE": str(cfg)}), patch(
+                "magent.core.user_config.user_env", side_effect=env_only
+            ), patch("magent.core.setup_wizard.user_env", side_effect=env_only), patch(
+                "magent.config._user_env", side_effect=env_only
+            ):
+                for k in keys:
+                    os.environ.pop(k, None)
+                try:
+                    rc = setup_wizard.run(
+                        ["--llama-server", sys.executable, "--model", str(model), "--no-download"],
+                        say=lines.append,
+                    )
+                    self.assertEqual(rc, 0, "\n".join(lines))
+                    self.assertTrue(cfg.is_file())
+                    self.assertTrue(any("[4/4]" in ln for ln in lines))
+                    config.reload_user_config()
+                    self.assertEqual(Path(config.LLAMA_MODEL_PATH), model.resolve())
+                    self.assertTrue(config.LLAMA_SERVER_ENABLED)
+                    self.assertFalse(config.needs_setup())
+                    self.assertNotIn("-ngl", config.LLAMA_SERVER_ARGS)
+                finally:
+                    for k in keys:
+                        os.environ.pop(k, None)
+                    config.USER_CONFIG = saved_cfg
+                    config.refresh_llama_server_settings()
+                    config.LLAMA_SERVER_ARGS = saved_args
+
+
 class VariantTests(unittest.TestCase):
     def test_choose(self) -> None:
         nv = Gpu("RTX", 8192, "nvidia")
