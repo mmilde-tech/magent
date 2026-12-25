@@ -20,10 +20,11 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Callable
 
 from magent import paths
 from magent.core import llama_install, model_recommend, user_config
-from magent.core.downloads import DownloadError, progress_printer
+from magent.core.downloads import DownloadError, ProgressFn, progress_printer
 from magent.platform import display_name
 from magent.platform.env import user_env
 from magent.platform.hardware import Hardware, probe
@@ -43,8 +44,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 class _Asker:
-    def __init__(self, assume_yes: bool) -> None:
-        self.assume_yes = assume_yes or not sys.stdin.isatty()
+    """Questions and output of one setup run. The terminal default prints; Desktop passes its own ``say`` and
+    ``progress`` (``run(argv, say=..., progress=...)``) and always runs with ``--yes``."""
+
+    def __init__(
+        self,
+        assume_yes: bool,
+        say: Callable[[str], None] | None = None,
+        progress: Callable[[], ProgressFn] | None = None,
+    ) -> None:
+        self.assume_yes = assume_yes or say is not None or not sys.stdin.isatty()
+        self.say = say or print
+        self.progress = progress or progress_printer
 
     def yes(self, question: str, default: bool = True) -> bool:
         if self.assume_yes:
@@ -101,24 +112,24 @@ def find_llama_server(args: argparse.Namespace, hw: Hardware, ask: _Asker) -> Pa
         return exe if exe.is_file() else None
     configured = "" if args.variant else _configured("MAGENT_LLAMA_SERVER")
     if configured and Path(configured).is_file():
-        print(f"  Found llama-server from your settings: {configured}")
+        ask.say(f"  Found llama-server from your settings: {configured}")
         if ask.yes("  Keep using it?"):
             return Path(configured)
     on_path = None if args.variant else shutil.which("llama-server")
     if on_path:
-        print(f"  Found llama-server on PATH: {on_path}")
+        ask.say(f"  Found llama-server on PATH: {on_path}")
         if ask.yes("  Use it?"):
             return Path(on_path)
     if args.no_download:
         return None
     variant = args.variant or llama_install.choose_variant(hw)
     if not variant:
-        print(_homebrew_hint())
+        ask.say(_homebrew_hint())
         return None
     if not ask.yes(f"  Download the official llama.cpp build '{variant}' from GitHub?"):
         return None
     dest = paths.user_data_dir() / "llama"
-    return llama_install.install(variant, dest, say=lambda m: print(f"  {m}"), progress=progress_printer())
+    return llama_install.install(variant, dest, say=lambda m: ask.say(f"  {m}"), progress=ask.progress())
 
 
 def choose_model(args: argparse.Namespace, hw: Hardware, ask: _Asker) -> tuple[Path | None, model_recommend.ModelChoice | None]:
@@ -128,14 +139,14 @@ def choose_model(args: argparse.Namespace, hw: Hardware, ask: _Asker) -> tuple[P
         return (p if p.is_file() else None), None
     configured = _configured("MAGENT_LLAMA_MODEL")
     if not raw and configured and Path(configured).is_file():
-        print(f"  Found a model in your settings: {configured}")
+        ask.say(f"  Found a model in your settings: {configured}")
         if ask.yes("  Keep using it?"):
             return Path(configured), None
     rec = model_recommend.by_key(raw) if raw and raw.lower() != "auto" else model_recommend.recommend(hw)
-    print("  Models that work with mAgent (Q4, from Hugging Face):")
+    ask.say("  Models that work with mAgent (Q4, from Hugging Face):")
     for m in model_recommend.CATALOG:
         mark = "  <- recommended for this computer" if m.key == rec.key else ""
-        print(f"    {m.key:>4}  {m.label:<22} {m.size_mib / 1024:5.1f} GB  needs ~{m.min_ram_gib or 8} GB RAM  {mark}")
+        ask.say(f"    {m.key:>4}  {m.label:<22} {m.size_mib / 1024:5.1f} GB  needs ~{m.min_ram_gib or 8} GB RAM  {mark}")
     pick = ask.text(
         f"  Model to use [{rec.key}] (or a path to your own .gguf file):", rec.key
     )
@@ -152,41 +163,46 @@ def choose_model(args: argparse.Namespace, hw: Hardware, ask: _Asker) -> tuple[P
     if not ask.yes(f"  Download {chosen.label} ({chosen.size_mib / 1024:.1f} GB) to {models_dir}?"):
         return None, chosen
     path = model_recommend.download_model(
-        chosen, models_dir, say=lambda m: print(f"  {m}"), progress=progress_printer()
+        chosen, models_dir, say=lambda m: ask.say(f"  {m}"), progress=ask.progress()
     )
     return path, chosen
 
 
-def run(argv: list[str] | None = None) -> int:
+def run(
+    argv: list[str] | None = None,
+    *,
+    say: Callable[[str], None] | None = None,
+    progress: Callable[[], ProgressFn] | None = None,
+) -> int:
     args = build_parser().parse_args(argv)
-    ask = _Asker(args.yes)
-    print(f"mAgent setup - {display_name()}\n")
+    ask = _Asker(args.yes, say, progress)
+    ask.say(f"mAgent setup - {display_name()}\n")
     hw = probe()
-    print(f"[1/4] This computer: {hw.summary()}\n")
+    ask.say(f"[1/4] This computer: {hw.summary()}\n")
 
-    print("[2/4] llama-server (runs the AI model on this computer)")
+    ask.say("[2/4] llama-server (runs the AI model on this computer)")
     try:
         server = find_llama_server(args, hw, ask)
     except (DownloadError, OSError) as exc:
-        print(f"  Could not get llama-server: {exc}")
+        ask.say(f"  Could not get llama-server: {exc}")
         return 1
     if server is None:
-        print("  No llama-server - setup cannot continue. Use --llama-server PATH or allow the download.")
+        ask.say("  No llama-server - setup cannot continue. Use --llama-server PATH or allow the download.")
         return 1
-    print(f"  Using {server}  ({_llama_version(server)})\n")
+    ask.say(f"  Using {server}  ({_llama_version(server)})\n")
 
-    print("[3/4] AI model")
+    ask.say("[3/4] AI model")
     try:
         model, choice = choose_model(args, hw, ask)
     except (DownloadError, OSError) as exc:
-        print(f"  Model download failed: {exc}\n  Run `magent setup` again to continue the download.")
+        ask.say(f"  Model download failed: {exc}\n  Run `magent setup` again to continue the download.")
         return 1
     if model is None:
-        print("  No model selected - setup cannot continue.")
+        ask.say("  No model selected - setup cannot continue.")
         return 1
-    print(f"  Using {model}\n")
+    ask.say(f"  Using {model}\n")
 
-    print("[4/4] Saving settings")
+    ask.say("[4/4] Saving settings")
     llama = {
         "server": str(server.resolve()),
         "model": str(model.resolve()),
@@ -199,15 +215,15 @@ def run(argv: list[str] | None = None) -> int:
         comment="Written by `magent setup`. Environment variables (MAGENT_*) override these values.\n"
         "Run `magent setup` again to change the model, or edit this file.",
     )
-    print(f"  Wrote {cfg}")
+    ask.say(f"  Wrote {cfg}")
     keys = {"MAGENT_LLAMA_SERVER": "server", "MAGENT_LLAMA_MODEL": "model", "MAGENT_LLAMA_ARGS": "args"}
     overrides = [name for name, key in keys.items() if user_env(name) and user_env(name) != llama[key]]
     if overrides:
-        print(
+        ask.say(
             "  Note: these environment variables are set and take precedence over config.toml: "
             + ", ".join(overrides)
         )
-    print(
+    ask.say(
         "\nDone. Open a terminal in your project folder and run:\n"
         "    magent\n"
         "The first start loads the model (can take a minute). `magent doctor` checks the setup."
