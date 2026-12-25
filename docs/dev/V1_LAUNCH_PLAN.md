@@ -115,9 +115,10 @@ with only low-risk changes; 1.0 follows the phases below.
 
 ## Phase 1 — Package restructure and user state dirs (M) → 0.3.0
 
-> **Status (2026-12-23):** implemented on branch `phase-1-package` (core) + `core-0.3-package` (Desktop bridge
-> calls the shim). 792 unittest / 863 pytest green on Windows. Open: Linux CI run, pipx install in a clean VM,
-> Desktop end-to-end check (chat + confirm + MCP). Deviation: migration runs when `config` is first imported
+> **Status (2026-12-26): done, merged into `main` as 0.3.0** (Desktop: `core-0.3-package` merged, 0.3.60).
+> 881 pytest green on Windows; Desktop end-to-end check (`magent-desktop/scripts/e2e_bridge_smoke.py`: chat +
+> shell confirm + MCP against a fake model server) passes. Deferred by the maintainer: Linux CI run (runs on
+> the next push) and the clean-VM pipx installs on Windows/Linux/macOS. Deviation: migration runs when `config` is first imported
 > (one place for CLI, Desktop and scripts) instead of per state file; per-file switches were not needed
 > because every state path already derives from `config.AGENT_STATE_DIR` / `STATE_DIR`.
 

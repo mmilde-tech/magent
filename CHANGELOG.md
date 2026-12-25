@@ -5,7 +5,9 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
-### Changed (Phase 1 — package restructure, towards 0.3.0)
+## [0.3.0] — 2026-12-26 — package restructure (Phase 1)
+
+### Changed
 - All code now lives in one `magent` package (`magent/core`, `magent/tools`, `magent/config.py`, …); history
   kept with `git mv`. Start with `python -m magent` or the `magent` command; `run.bat`, `run.ps1` and the VS Code
   tasks do this already. `python main.py` no longer works.
