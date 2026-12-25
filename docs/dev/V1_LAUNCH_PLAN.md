@@ -212,6 +212,16 @@ llama auto-start/stop, shell confirm, background processes, MCP stdio servers, C
 
 ---
 
+## Interlude — one-command install (done 2026-12-26, 0.3.2)
+
+Pulled forward from Phase 4.3 / Phase 8 so testers on Linux and macOS can install now: `install.ps1`,
+`install.sh`, `magent setup` (hardware probe in `magent/platform/hardware.py`, `magent/core/llama_install.py`,
+`magent/core/model_recommend.py`), per-user `config.toml` (`magent/core/user_config.py`, the Phase 3.3 shape with
+only `kind = "llama-server"` read so far), `magent doctor`. Auto-tune decision: instead of computing `-ngl` /
+`--n-cpu-moe` ourselves (4.3), mAgent leaves placement to llama.cpp's built-in `--fit` (default on since late
+2025) and only chooses context size and model size class. The OOM ladder of 4.3 is therefore not needed for
+layer placement; context-size fallback remains open.
+
 ## Phase 3 — Provider layer (L) → 0.4.0
 
 **Goal:** the same task runs on managed llama-server, LM Studio, Ollama, any OpenAI-compatible endpoint

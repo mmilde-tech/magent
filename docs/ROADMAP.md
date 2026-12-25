@@ -60,6 +60,8 @@ Positioning: **local coding agent (llama-server + optional VLM) that proves disk
 | **Smoke contrast trust** | Gradient-safe contrast audit; **NOTE — not measured** vs FAIL — [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) |
 | **Public preview 0.2.0 (24 Dec 2026)** | Apache-2.0 + NOTICE, CONTRIBUTING/SECURITY/CoC/CHANGELOG, issue templates, maintainer plans → `docs/dev/`, Figma helpers → `integrations/figma/` |
 | **1.0 Phase 1 — package restructure (Dec 2026)** | One `magent` package (`python -m magent`, PyPI `magent-agent`), per-user state dir + one-time copy (`magent/paths.py`), legacy import shim for Desktop (`magent/_legacy_imports.py`), wheel CI job — [V1_LAUNCH_PLAN.md](dev/V1_LAUNCH_PLAN.md) §Phase 1 |
+| **1.0 Phase 2 — platform layer (Dec 2026)** | All OS-specific code in `magent/platform/` (guard test), POSIX shell safety parity, macOS in CI — 0.3.1 |
+| **One-command install + `magent setup` (Dec 2026)** | `install.ps1` / `install.sh`, hardware probe, verified llama.cpp + model download, `config.toml`, `magent doctor` — [INSTALL.md](INSTALL.md) — 0.3.2 |
 | **Stream verbose** | `/verbose` + `stream_verbose` in `/settings`; `MAGENT_STREAM_VERBOSE` |
 
 ## Next (planned)

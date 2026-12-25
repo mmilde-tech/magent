@@ -8,6 +8,33 @@
 
 Most people never need this page: mAgent works with its defaults, and the common options are in **`/settings`** inside the app. Environment variables (`MAGENT_*`) override the defaults below.
 
+## `config.toml` (written by `magent setup`)
+
+Precedence for every value: **environment variable** → Windows user variable (`setx`) → portable kit
+(`magent-kit.json`) → **`config.toml`** → built-in default. Location: see [INSTALL.md](INSTALL.md#what-gets-installed-where)
+(`MAGENT_CONFIG_FILE` overrides it). `magent doctor` shows which file was loaded.
+
+```toml
+[default]
+provider = "local"
+
+[providers.local]
+kind = "llama-server"
+server = "/home/me/.local/share/magent/llama/b13714-linux-vulkan/llama-server"
+model = "/home/me/.local/share/magent/models/Qwen2.5-Coder-7B-Instruct-Q4_K_M.gguf"
+args = "--jinja -c 32768 -fa auto -ctk q8_0 -ctv q8_0 --top-p 0.8 --top-k 20 --repeat-penalty 1.05"
+# host = "http://127.0.0.1:8080"
+# vision_model = "/path/to/vlm.gguf"     # optional screenshot model
+# vision_mmproj = "/path/to/mmproj.gguf"
+
+[env]                                     # any other MAGENT_* setting from the table below
+MAGENT_MAX_AGENT_ITERATIONS = "50"
+```
+
+The file never holds secrets: keys whose names contain `KEY`, `TOKEN`, `SECRET` or `PASSWORD` are ignored in
+`[env]`. Other providers (Ollama, OpenAI-compatible, Claude) come with Phase 3 of the
+[launch plan](dev/V1_LAUNCH_PLAN.md) under `[providers.*]`.
+
 ## Defaults in `magent/config.py`
 
 | Variable | Default | Purpose |

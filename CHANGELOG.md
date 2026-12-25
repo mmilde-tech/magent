@@ -5,6 +5,33 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-12-26 — one-command install
+
+### Added
+- **One-command installers**: `install.ps1` (Windows) and `install.sh` (Linux, macOS preview). They install mAgent
+  into its own virtual environment (no admin rights), add the `magent` command, and run `magent setup`.
+  See [docs/INSTALL.md](docs/INSTALL.md).
+- **`magent setup`**: detects RAM / GPU / Apple Silicon, downloads the matching official llama.cpp build
+  (CUDA, Vulkan, Metal or CPU) and a coder model that fits (Qwen2.5-Coder 3B / 7B, Qwen3-Coder-30B), verifies
+  every download against its published SHA-256, resumes interrupted downloads, and writes `config.toml`.
+- **`config.toml`** per user: llama-server, model and launch args without environment variables (env vars and
+  `setx` values still take precedence). Never holds secrets.
+- **`magent doctor`** (`--json` for bug reports): Python, config, llama-server, model, server status, optional
+  tools, each with a fix.
+- CI runs both installers on fresh Windows, Linux and macOS machines.
+
+### Changed
+- Default llama-server args no longer hard-code `-ngl 99 --n-cpu-moe 48` (tuned for one 4 GB GPU): llama.cpp's
+  automatic fitting places layers and experts for the machine it runs on. `-fa auto` instead of `-fa on`.
+  Explicit `MAGENT_LLAMA_ARGS` (or `args` in `config.toml`) still replaces the whole line.
+- Packaging: SPDX licence expression (`license = "Apache-2.0"`, LICENSE + NOTICE in the wheel); eval fixtures
+  packaged as data without build warnings; no `.pyc` files in the wheel.
+
+### Fixed
+- `kit/bootstrap-llama.ps1` failed on current llama.cpp releases ("latest" is now an empty marker release, and
+  the CUDA pattern matched the runtime archive twice). It now takes the newest build with binaries and checks
+  the SHA-256 of each file.
+
 ## [0.3.1] — 2026-12-26 — platform layer (Phase 2)
 
 ### Changed

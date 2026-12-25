@@ -12,7 +12,7 @@
 
 **An AI coding assistant that runs on your own computer.**
 
-**Public preview 0.3.1** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
+**Public preview 0.3.2** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
 
 You describe what you want ("fix the menu on my website", "add a dark mode", "why does this crash?"),
 and mAgent reads your project, makes the changes, and **checks its own work** before it tells you it is done.
@@ -29,55 +29,59 @@ and mAgent reads your project, makes the changes, and **checks its own work** be
 
 ## What you need
 
-- **Windows 10 or 11**
-- **Python 3.11 or newer** — from [python.org](https://www.python.org/downloads/) (tick **"Add python.exe to PATH"** during setup)
-- **An AI model file** (a `.gguf` file, downloaded once — see step 4 below)
-- **Enough memory for the model.** More memory = a stronger model = better results:
+- **Windows 10 or 11**, or **Linux** (Ubuntu, Debian, Fedora, Arch …). **macOS** (Apple Silicon) works as a preview.
+- **Python 3.11 or newer.** The Windows installer offers to install it for you.
+- **Enough memory for the AI model.** Setup looks at your computer and picks a model that fits:
 
-  | Your computer | Model to start with |
-  |---------------|---------------------|
-  | about 16 GB RAM | [Qwen2.5-Coder-7B](https://huggingface.co/unsloth/Qwen2.5-Coder-7B-Instruct-GGUF) |
-  | 24 GB RAM or more | [Qwen3-Coder-30B](https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF) (Q4 version, ~18 GB download) |
+  | Your computer | Model setup picks | Download |
+  |---------------|-------------------|----------|
+  | 8 GB RAM | Qwen2.5-Coder-3B (simple edits) | 1.8 GB |
+  | 16 GB RAM | Qwen2.5-Coder-7B | 4.4 GB |
+  | 24 GB RAM or more (Mac: 32 GB) | Qwen3-Coder-30B — the strongest | 17 GB |
 
-  A graphics card (GPU) makes it much faster, but is not required.
+  A graphics card (GPU) makes it much faster, but is not required. mAgent lets llama.cpp spread the model
+  over your GPU and RAM automatically.
 
-## Install (about 15 minutes)
+## Install (one command, about 10 minutes)
 
-1. **Make a folder** for mAgent, for example `C:\magent-kit`. Use a path **without spaces**.
+**Windows** — open **PowerShell** and paste:
 
-2. **Download mAgent** into `C:\magent-kit\magent`:
-   on GitHub click **Code → Download ZIP**, unzip it, and rename the folder to `magent`
-   — or, if you use git: `git clone https://github.com/mmilde-tech/magent.git C:\magent-kit\magent`
+```powershell
+irm https://raw.githubusercontent.com/mmilde-tech/magent/main/install.ps1 | iex
+```
 
-3. **Run the setup.** Open **PowerShell** in `C:\magent-kit\magent` and run these two lines:
+**Linux / macOS** — open a **terminal** and paste:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File kit\setup-kit.ps1
-   powershell -ExecutionPolicy Bypass -File kit\bootstrap-llama.ps1
-   ```
+```sh
+curl -fsSL https://raw.githubusercontent.com/mmilde-tech/magent/main/install.sh | sh
+```
 
-   The first creates the folders, the second downloads the program that runs the AI model (llama.cpp).
+The installer puts mAgent in its own folder (no administrator rights, nothing else on your computer is
+changed), adds the `magent` command, and then runs **`magent setup`**, which:
 
-4. **Add the model.** Download a model file from the table above and put the `.gguf` file into
-   `C:\magent-kit\models\coder\`.
+1. looks at your computer (memory, graphics card),
+2. downloads the matching official [llama.cpp](https://github.com/ggml-org/llama.cpp) build that runs the model,
+3. downloads a model that fits (you can pick another one or use a `.gguf` file you already have),
+4. saves the settings. Every download is checked against its published checksum.
 
-5. **Make the `magent` command available.** Double-click **`install-cli.bat`** in the `magent` folder.
+Prefer to read the script first? Download [`install.ps1`](install.ps1) / [`install.sh`](install.sh), look at it,
+and run it from the downloaded folder. Already have a git checkout? Run `./install.sh` or
+`powershell -ExecutionPolicy Bypass -File install.ps1` inside it.
 
-6. **Close PowerShell and open a new one.** Done.
-
-Full step-by-step guide with pictures: open [`SETUP_GUIDE.html`](SETUP_GUIDE.html) in your browser.
+**Check your install** at any time: `magent doctor`. **Change the model:** `magent setup` again.
 Already using [LM Studio](https://lmstudio.ai/)? mAgent can use it instead — see [docs/QUICKSTART.md](docs/QUICKSTART.md).
+Portable USB-stick install (Windows): [docs/MAGENT_KIT.md](docs/MAGENT_KIT.md). Full guide: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Use it
 
-1. Open PowerShell **in your project folder** (the folder with your website or code) and type:
+1. Open a terminal **in your project folder** (the folder with your website or code) and type:
 
-   ```powershell
-   cd C:\projects\my-site
+   ```sh
+   cd my-site
    magent
    ```
 
-   The first start takes a few minutes (it installs what it needs and loads the model).
+   The first start takes a minute or two (it loads the model).
 
 2. **Type what you want** in plain words, for example:
    - *"The contact form does not send. Find out why and fix it."*
@@ -97,7 +101,7 @@ Already using [LM Studio](https://lmstudio.ai/)? mAgent can use it instead — s
 **Useful commands:** `/help` all commands · `/undo` take back the last step · `/diff index.html` show what changed in a file ·
 `/settings` options · `/exit` quit (or **Ctrl+Shift+Q**)
 
-**Screenshots:** copy a screenshot (Win+Shift+S) and press **F2** to attach it — for example *"make my page
+**Screenshots:** copy a screenshot (Windows: Win+Shift+S · macOS: Cmd+Ctrl+Shift+4) and press **F2** to attach it — for example *"make my page
 look like this"*. This needs an optional second model; see [docs/QUICKSTART.md](docs/QUICKSTART.md#screenshots-text-only-coder).
 
 ## Prefer a normal window?
@@ -107,10 +111,11 @@ look like this"*. This needs an optional second model; see [docs/QUICKSTART.md](
 
 ## Status: public preview
 
-This is the first public version. It works on **Windows** with models on your own computer.
+mAgent works on **Windows** and **Linux** with models on your own computer; **macOS** (Apple Silicon) is in
+preview. Nothing is sent to the internet while you work (setup downloads llama.cpp and the model once).
 
-Coming next: **macOS**, more model sources (**Ollama**, **Claude** and other online models — always optional),
-one-command install, and automatic tuning for your hardware. See the [roadmap](docs/ROADMAP.md).
+Coming next: more model sources (**Ollama**, **Claude** and other online models — always optional), a
+headless mode for scripts and CI, and checks for more languages. See the [roadmap](docs/ROADMAP.md).
 
 Found a problem or have an idea? [Open an issue](https://github.com/mmilde-tech/magent/issues) — reports
 about which models work well on which computers are especially welcome.
@@ -119,7 +124,7 @@ about which models work well on which computers are especially welcome.
 
 | I want to… | Read |
 |------------|------|
-| Set up step by step | [SETUP_GUIDE.html](SETUP_GUIDE.html) · [Quick start](docs/QUICKSTART.md) · [Kit](docs/MAGENT_KIT.md) |
+| Set up step by step | [Install guide](docs/INSTALL.md) · [Quick start](docs/QUICKSTART.md) · [Kit](docs/MAGENT_KIT.md) · [SETUP_GUIDE.html](SETUP_GUIDE.html) |
 | Choose or configure the model | [Model setup (llama-server)](docs/LLAMA_SERVER.md) |
 | See everything mAgent can do | [Full feature list](docs/FEATURES.md) |
 | Change settings | [Configuration](docs/CONFIGURATION.md) |

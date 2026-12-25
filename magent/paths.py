@@ -63,6 +63,30 @@ def user_config_dir() -> Path:
     return Path(platformdirs.user_config_dir(_app_name(), appauthor=False))
 
 
+def user_data_dir() -> Path:
+    """Per-user folder for large downloads (llama.cpp builds, model files; not created).
+
+    ``MAGENT_DATA_DIR`` overrides it. Windows: same folder as state; Linux ``~/.local/share/magent``;
+    macOS ``~/Library/Application Support/mAgent``.
+    """
+    explicit = os.environ.get("MAGENT_DATA_DIR", "").strip().strip('"')
+    if explicit:
+        return Path(explicit).expanduser()
+    import platformdirs
+
+    if _plat.is_windows():
+        return user_state_dir()
+    return Path(platformdirs.user_data_dir(_app_name(), appauthor=False))
+
+
+def user_config_file() -> Path:
+    """``config.toml`` (``MAGENT_CONFIG_FILE`` overrides the location)."""
+    explicit = os.environ.get("MAGENT_CONFIG_FILE", "").strip().strip('"')
+    if explicit:
+        return Path(explicit).expanduser()
+    return user_config_dir() / "config.toml"
+
+
 def install_state_dir(app_dir: Path) -> Path:
     """Pre-0.3 location: ``<install>/.local-agent``."""
     return Path(app_dir) / ".local-agent"

@@ -50,6 +50,15 @@ def display_name() -> str:
     return {WINDOWS: "Windows", MACOS: "macOS", LINUX: "Linux"}[system()]
 
 
+def os_description() -> str:
+    """``"Windows 11"``, ``"macOS 15.2"``, ``"Linux 6.8.0-49-generic"`` (for /doctor and bug reports)."""
+    import platform as _stdlib_platform
+
+    if is_macos():
+        return f"macOS {_stdlib_platform.mac_ver()[0] or _stdlib_platform.release()}"
+    return f"{display_name()} {_stdlib_platform.release()}"
+
+
 __all__ = [
     "LINUX",
     "MACOS",

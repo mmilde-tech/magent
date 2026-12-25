@@ -23,6 +23,7 @@ Full architecture, modules, tools, gates, config, evals, and “where to edit”
 | Textual UI | `magent/interface/textual_app.py` |
 | CLI entry | `magent/main.py`, `magent/core/startup.py` |
 | Config & env | `magent/config.py`, `magent/core/user_settings.py` (`SETTING_REGISTRY`) |
+| Install, `magent setup` / `doctor`, `config.toml` | `install.ps1`, `install.sh`, `magent/core/setup_wizard.py`, `magent/core/doctor.py`, `magent/core/user_config.py`, `magent/core/llama_install.py`, `magent/core/model_recommend.py` |
 | OS-specific code (only here) | `magent/platform/` — guarded by `tests/test_platform_guard.py` |
 | Package layout, state dirs, legacy imports | `magent/__about__.py`, `magent/cli.py`, `magent/paths.py`, `magent/_legacy_imports.py` |
 | Tests | `tests/`, `python -m unittest discover -s tests` |

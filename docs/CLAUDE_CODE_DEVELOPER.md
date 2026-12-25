@@ -53,6 +53,13 @@ mAgent is a **fully local coding agent**:
 fails on `sys.platform`, `os.name`, `taskkill`, `winreg`, `CREATE_NO_WINDOW` … outside that package. Tests patch
 one point: `magent.platform.system` (`"windows"` / `"macos"` / `"linux"`).
 
+**Install & setup:** `install.ps1` / `install.sh` (venv + `magent` command) → `magent setup`
+(`magent/core/setup_wizard.py`: hardware probe `magent/platform/hardware.py`, llama.cpp build choice/download
+`magent/core/llama_install.py`, model choice/download `magent/core/model_recommend.py`, all via
+`magent/core/downloads.py` with SHA-256 checks) → writes `config.toml` (`magent/core/user_config.py`, applied in
+`config.py` right after the kit; env/setx win). `magent doctor` = `magent/core/doctor.py`. Subcommands are
+dispatched in `magent/cli.py` before the agent starts.
+
 **Not in git:** per-machine state in the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux, `~/Library/Application Support/mAgent` on macOS; `<install>/.local-agent` in kit mode) and `<workspace>/.local-agent/` (mostly gitignored).
 
 ---
