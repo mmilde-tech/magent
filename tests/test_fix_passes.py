@@ -8,10 +8,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.issue_ledger import LEDGER_REL, RESUME_TAG, load_ledger
+from magent import config
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.issue_ledger import LEDGER_REL, RESUME_TAG, load_ledger
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -36,13 +36,13 @@ class FixPassesTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.ws = Path(self.tmp.name)
         self.patches = [patch.object(config, flag, False) for flag in _FLAGS] + [
-            patch("core.execution_loop.lmstudio.llm_detail", return_value=None),
-            patch("core.execution_loop.lmstudio.ensure_model_loaded"),
+            patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None),
+            patch("magent.core.execution_loop.lmstudio.ensure_model_loaded"),
             patch(
-                "core.execution_loop.lmstudio.reconcile_model_choice",
+                "magent.core.execution_loop.lmstudio.reconcile_model_choice",
                 return_value=("fake-model", None),
             ),
-            patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock()),
+            patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock()),
         ]
         for p in self.patches:
             p.start()
@@ -66,7 +66,7 @@ class FixPassesTests(unittest.TestCase):
             self.tools_sent.append(kwargs.get("tools"))
             return replies.pop(0) if replies else make_chat_completion("Nothing more to do.")
 
-        with patch("core.execution_loop.complete_chat", side_effect=chat):
+        with patch("magent.core.execution_loop.complete_chat", side_effect=chat):
             return self.session.run_turn(text, self.ui)
 
     def two_bugs(self) -> None:
@@ -182,6 +182,45 @@ class FixPassesTests(unittest.TestCase):
         )
         self.assertIn("return 2", (self.ws / "a.js").read_text(encoding="utf-8"))
         self.assertFalse((self.ws / LEDGER_REL).exists())
+
+    def test_stale_ledger_does_not_take_over_unrelated_request(self) -> None:
+        """An open issue left by an older, cancelled request must not start a second pass."""
+        self.two_bugs()
+        stale = {
+            "task": "fix the bug in b",
+            "issues": [
+                {
+                    "id": "1",
+                    "file": "b.js",
+                    "symbol_or_lines": "b",
+                    "problem": "b returns 1",
+                    "fix": "return 2",
+                    "status": "open",
+                }
+            ],
+            "handoff": "",
+            "files": ["b.js"],
+            "finished": False,
+        }
+        (self.ws / LEDGER_REL).parent.mkdir(parents=True, exist_ok=True)
+        (self.ws / LEDGER_REL).write_text(json.dumps(stale), encoding="utf-8")
+        result = self.run_script(
+            "make a return 2",
+            [
+                _call("edit_file", "e1", path="a.js", old_string="return 1;", new_string="return 2;"),
+                make_chat_completion("Changed a.js to return 2."),
+            ],
+        )
+        self.assertTrue(result.finished, result.error)
+        self.assertFalse(
+            any(RESUME_TAG in str(x.get("content")) for m in self.sent for x in m),
+            "the old saved task was injected into an unrelated request",
+        )
+        self.assertIn("return 1", (self.ws / "b.js").read_text(encoding="utf-8"))
+        users = [m for m in self.session.messages if m.get("role") == "user"]
+        self.assertEqual(len(users), 1)
+        # The old task stays on disk for an explicit "continue".
+        self.assertEqual([i.id for i in load_ledger(self.ws).open_issues()], ["1"])
 
 
 if __name__ == "__main__":

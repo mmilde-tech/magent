@@ -54,7 +54,7 @@ def verify_figma_setup():
     print(f"✅ Node.js found at: {node_path}")
     
     # Check 5: Bridge script exists
-    bridge_script = Path(__file__).resolve().parents[2] / 'bridge' / 'figma_invoke.mjs'
+    bridge_script = Path(__file__).resolve().parents[2] / 'magent' / 'bridge' / 'figma_invoke.mjs'
     if not bridge_script.exists():
         print("❌ FAIL: Bridge script missing")
         return False

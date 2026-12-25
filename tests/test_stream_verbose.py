@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-import config
-from core.llm_chat import live_preview_text
+from magent import config
+from magent.core.llm_chat import live_preview_text
 
 
 class StreamVerboseTests(unittest.TestCase):

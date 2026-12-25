@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.text_sanitize import is_reasoning_only_reply, strip_think_blocks
+from magent.core.text_sanitize import is_reasoning_only_reply, strip_think_blocks
 
 
 class TextSanitizeTests(unittest.TestCase):

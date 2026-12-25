@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>mAgent terminal — thinking animations showcase</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#1e1e1e; --panel:#252526; --fg:#d4d4d4; --dim:#858585; --muted:#9d9d9d; --accent:#8b9dc3; --warn:#d4a574; --line:#3a3a3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#161616; color:var(--fg); font:14px/1.5 system-ui,sans-serif; padding:32px 20px 64px; }
+  .wrap { max-width:1000px; margin:0 auto; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  p.sub { color:var(--dim); margin:0 0 24px; }
+  .mono { font-family:"Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace; }
+  .term { background:var(--bg); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin-bottom:28px; }
+  .term .bar { background:var(--panel); padding:6px 12px; color:var(--dim); font-size:12px; border-bottom:1px solid var(--line); }
+  .term .body { padding:16px 18px; min-height:150px; font-size:14px; }
+  .user { color:var(--fg); } .user b { color:var(--accent); font-weight:normal; }
+  .log { color:var(--muted); }
+  .status { margin-top:14px; color:var(--accent); white-space:pre; }
+  .status .dim { color:var(--dim); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(300px,1fr)); gap:12px; }
+  .card { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:14px; cursor:pointer; transition:border-color .15s; }
+  .card:hover { border-color:#555; }
+  .card.sel { border-color:var(--accent); }
+  .card h3 { margin:0 0 2px; font-size:13px; font-weight:600; display:flex; justify-content:space-between; }
+  .card h3 span { color:var(--dim); font-weight:normal; font-size:11px; }
+  .card .desc { color:var(--dim); font-size:12px; margin-bottom:10px; }
+  .card .live { color:var(--accent); font-size:15px; height:24px; white-space:pre; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+  button { background:var(--panel); color:var(--fg); border:1px solid var(--line); border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  button:hover { border-color:#666; }
+  label { color:var(--dim); font-size:12px; }
+  pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:14px; overflow:auto; font-size:12px; color:var(--muted); }
+  h2 { font-size:15px; margin:28px 0 10px; font-weight:600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>mAgent — thinking / working animations</h1>
+  <p class="sub">Click a card to preview it in the terminal. All are plain Unicode frames (no images), so they work in Textual's <code>Static</code> via a timer. Colours use the existing palette (<code>ACCENT #8b9dc3</code>, <code>FG_DIM #858585</code>).</p>
+
+  <div class="term mono">
+    <div class="bar">mAgent — E:\work\project</div>
+    <div class="body">
+      <div class="user"><b>›</b> add a dark mode toggle to the settings page</div>
+      <div class="log">  read_file  settings.html</div>
+      <div class="log">  edit_file  settings.html</div>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+
+  <div class="row">
+    <label>Verbs <input type="checkbox" id="verbs" checked></label>
+    <label>Speed <input type="range" id="speed" min="0.5" max="2" step="0.1" value="1"></label>
+    <button id="rand">Random pick (what the agent would do)</button>
+    <button id="copy">Copy Python for selected</button>
+  </div>
+
+  <div class="grid mono" id="grid"></div>
+
+  <h2>Suggested integration</h2>
+<pre class="mono">
+# magent/interface/chat_palette.py (or a new thinking_spinner.py)
+THINKING_ANIMATIONS = { "braille": (80, [...]), "pulse": (110, [...]), ... }
+# Textual: self.set_interval(frame_ms / 1000, self._tick) while busy;
+# _tick -> set_activity_busy(True, f"[{ACCENT}]{frame}[/] [{FG_DIM}]{verb}… {elapsed}s · esc to interrupt[/]")
+# Pick via user setting (SETTING_REGISTRY) e.g. ui_spinner = braille | pulse | random
+</pre>
+</div>
+
+<script>
+const VERBS = ["Thinking","Reading","Planning","Editing","Checking","Verifying","Working"];
+const bounce = (w, ch="■", bg="·") => { const f=[]; for (let i=0;i<w;i++) f.push(i); for (let i=w-2;i>0;i--) f.push(i);
+  return f.map(p => "[" + Array.from({length:w},(_,i)=> i===p?ch:bg).join("") + "]"); };
+const wave = "▁▂▃▄▅▆▇█▇▆▅▄▃▂".split("");
+const barWave = Array.from({length:wave.length},(_,s)=>Array.from({length:8},(_,i)=>wave[(s+i)%wave.length]).join(""));
+const grow = Array.from({length:9},(_,i)=>"█".repeat(i)+"░".repeat(8-i)).concat(Array.from({length:8},(_,i)=>"░".repeat(i+1)+"█".repeat(7-i)));
+
+const ANIMS = [
+  { id:"braille", name:"Braille dots", ms:80, desc:"Classic CLI spinner. Smooth, tiny, safe on every font.", frames:"⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏".split("") },
+  { id:"pulse", name:"Pulse star", ms:120, desc:"Breathing star, similar feel to Claude Code.", frames:["·","✢","✳","✶","✻","✽","✻","✶","✳","✢"] },
+  { id:"scanner", name:"Scanner", ms:70, desc:"Block sweeping back and forth (Knight Rider).", frames:bounce(10) },
+  { id:"wave", name:"Equalizer wave", ms:90, desc:"Moving bar wave; reads as 'working' even when idle.", frames:barWave },
+  { id:"orbit", name:"Orbit", ms:130, desc:"Rotating half circle; minimal and calm.", frames:"◐◓◑◒".split("") },
+  { id:"dots", name:"Trailing dots", ms:350, desc:"Slow dots; lowest distraction.", frames:["   ",".  ",".. ","..."] },
+  { id:"fill", name:"Fill bar", ms:90, desc:"Bar fills then drains; indeterminate progress.", frames:grow },
+  { id:"shimmer", name:"Text shimmer", ms:70, desc:"A highlight sweeps across the verb itself (no glyph).", shimmer:true, frames:null },
+  { id:"binary", name:"Binary flicker", ms:110, desc:"Random 0/1 glitch, for a 'compute' vibe.", random:true, frames:null },
+];
+
+let sel = ANIMS[0], speed = 1, useVerbs = true, t0 = performance.now();
+const $ = id => document.getElementById(id);
+const verbAt = ms => useVerbs ? VERBS[Math.floor(ms/2500) % VERBS.length] : "Working";
+const esc = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+
+function glyph(a, n, label) {
+  if (a.shimmer) {
+    const pos = n % (label.length + 6) - 3;
+    return Array.from(label).map((c,i)=> Math.abs(i-pos)<=1 ? `<span style="color:#fff">${esc(c)}</span>` : esc(c)).join("");
+  }
+  if (a.random) return Array.from({length:6},()=>Math.random()<.5?"0":"1").join("");
+  return esc(a.frames[n % a.frames.length]);
+}
+function render(a, el, big) {
+  const n = Math.floor((performance.now()-t0) / (a.ms/speed));
+  const sec = Math.floor((performance.now()-t0)/1000);
+  const verb = verbAt(performance.now()-t0);
+  if (a.shimmer) { el.innerHTML = glyph(a,n,verb+"…") + (big?` <span class="dim">${sec}s · esc to interrupt</span>`:""); return; }
+  el.innerHTML = glyph(a,n,"") + (big?` ${esc(verb)}… <span class="dim">${sec}s · esc to interrupt</span>`:"");
+}
+
+const grid = $("grid");
+ANIMS.forEach(a => {
+  const c = document.createElement("div"); c.className="card"; c.dataset.id=a.id;
+  c.innerHTML = `<h3>${a.name}<span>${a.ms}ms</span></h3><div class="desc">${a.desc}</div><div class="live"></div>`;
+  c.onclick = () => { sel = a; t0 = performance.now(); mark(); };
+  grid.appendChild(c); a.el = c.querySelector(".live");
+});
+function mark(){ document.querySelectorAll(".card").forEach(c=>c.classList.toggle("sel", c.dataset.id===sel.id)); }
+mark();
+
+$("speed").oninput = e => speed = +e.target.value;
+$("verbs").onchange = e => useVerbs = e.target.checked;
+$("rand").onclick = () => { sel = ANIMS[Math.floor(Math.random()*ANIMS.length)]; t0=performance.now(); mark(); };
+$("copy").onclick = () => {
+  const a = sel; const fr = a.frames ? JSON.stringify(a.frames, null, 0) : (a.shimmer ? "# shimmer: computed per tick (highlight index moves across label)" : "# random: computed per tick");
+  const txt = `"${a.id}": (${a.ms}, ${fr}),`;
+  navigator.clipboard.writeText(txt).then(()=>{ $("copy").textContent="Copied ✓"; setTimeout(()=>$("copy").textContent="Copy Python for selected",1200); });
+};
+
+(function loop(){
+  render(sel, $("status"), true);
+  ANIMS.forEach(a => render(a, a.el, false));
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

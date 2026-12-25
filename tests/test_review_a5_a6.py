@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.verification import evaluate_syntax_gate
+from magent.tools.verification import evaluate_syntax_gate
 
 
 class SyntaxGateTouchedTests(unittest.TestCase):

@@ -5,23 +5,23 @@
 import unittest
 from unittest.mock import patch
 
-from core.shell_runtime import (
+from magent.core.shell_runtime import (
     _rewrite_powershell_and_outside_quotes,
     prepare_shell_command,
 )
-from tools.terminal import _shell_failure_hint
+from magent.tools.terminal import _shell_failure_hint
 
 
 class TestPrepareShellCommand(unittest.TestCase):
-    @patch("core.shell_runtime.platform.system", return_value="Windows")
-    @patch("core.shell_runtime.shutil.which", return_value=None)
+    @patch("magent.core.shell_runtime.platform.system", return_value="Windows")
+    @patch("magent.core.shell_runtime.shutil.which", return_value=None)
     def test_rewrites_and_on_powershell5(self, _which, _sys) -> None:
         cmd, notes = prepare_shell_command("cd foo && grep bar index.html")
         self.assertIn("; ", cmd)
         self.assertNotIn("&&", cmd)
         self.assertTrue(any("&&" in n for n in notes))
 
-    @patch("core.shell_runtime.platform.system", return_value="Linux")
+    @patch("magent.core.shell_runtime.platform.system", return_value="Linux")
     def test_leaves_bash_unchanged(self, _sys) -> None:
         raw = "cd foo && grep bar"
         self.assertEqual(prepare_shell_command(raw), (raw, []))

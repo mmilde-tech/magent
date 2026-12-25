@@ -10,17 +10,17 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.edit_line_budget import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core.edit_line_budget import (
     LineChangeEstimate,
     _line_delta,
     edit_line_budget_block_reason,
     estimate_tool_line_change,
     record_line_change,
 )
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
 
 
 class EditLineBudgetTests(unittest.TestCase):

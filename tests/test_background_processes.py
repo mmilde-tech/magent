@@ -9,13 +9,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import config
-from config import PermissionMode
-from core import background_processes as bg
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from security.autonomous import autonomous_tool_decision
-from security.confirm import tool_needs_confirmation
-from tools.runtime_assertions import _playwright_missing
+from magent import config
+from magent.config import PermissionMode
+from magent.core import background_processes as bg
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.security.autonomous import autonomous_tool_decision
+from magent.security.confirm import tool_needs_confirmation
+from magent.tools.runtime_assertions import _playwright_missing
 
 _SERVER = """
 import http.server, sys

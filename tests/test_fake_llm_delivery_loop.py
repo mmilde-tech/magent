@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from config import PermissionMode
-from core.execution_loop import AgentSession
+from magent import config
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -26,14 +26,14 @@ class FakeLlmDeliveryLoopTests(unittest.TestCase):
     @patch.object(config, "EDIT_PREVIEW_ENABLED", False)
     @patch.object(config, "ACT_REPORT_GATE_ENABLED", False)
     @patch.object(config, "RUNTIME_VERIFY_GATE_ENABLED", False)
-    @patch("core.execution_loop.complete_chat")
-    @patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
-    @patch("core.execution_loop.lmstudio.ensure_model_loaded")
+    @patch("magent.core.execution_loop.complete_chat")
+    @patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None)
+    @patch("magent.core.execution_loop.lmstudio.ensure_model_loaded")
     @patch(
-        "core.execution_loop.lmstudio.reconcile_model_choice",
+        "magent.core.execution_loop.lmstudio.reconcile_model_choice",
         return_value=("fake-model", None),
     )
-    @patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+    @patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
     def test_delivery_gate_retries_then_completes(
         self,
         _client,

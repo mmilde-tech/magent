@@ -1,4 +1,4 @@
-from tools.patch_apply import apply_unified_patch_to_text
+from magent.tools.patch_apply import apply_unified_patch_to_text
 
 
 def test_apply_simple_hunk():

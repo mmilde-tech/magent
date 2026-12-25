@@ -21,7 +21,7 @@ def _extract(name: str, text: str) -> str:
 class TextualModalCssTests(unittest.TestCase):
     def test_busy_prompt_css_parses(self) -> None:
         src = (
-            Path(__file__).resolve().parent.parent / "interface" / "textual_app.py"
+            Path(__file__).resolve().parent.parent / "magent" / "interface" / "textual_app.py"
         ).read_text(encoding="utf-8")
         btn = _extract("_MODAL_ACTION_BTN", src)
         css = f"""

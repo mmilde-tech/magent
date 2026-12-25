@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core import coder_model_catalog as cat
+from magent.core import coder_model_catalog as cat
 
 
 class CoderModelCatalogTests(unittest.TestCase):

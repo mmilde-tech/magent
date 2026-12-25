@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from core.context_manager import (
+from magent.core.context_manager import (
     estimate_message_chars,
     message_char_budget,
     repair_tool_arguments,

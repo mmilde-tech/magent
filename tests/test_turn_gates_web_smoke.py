@@ -10,10 +10,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from config import PermissionMode
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import WebSmokeGateCounters, run_web_smoke_gate
-from tools.project_verify import VerifyGateReport
+from magent.config import PermissionMode
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import WebSmokeGateCounters, run_web_smoke_gate
+from magent.tools.project_verify import VerifyGateReport
 
 
 class _StubUI:
@@ -28,7 +28,7 @@ class _StubUI:
 
 
 class WebSmokeGateTests(unittest.TestCase):
-    @patch("core.turn_gates.evaluate_builtin_web_smoke")
+    @patch("magent.core.turn_gates.evaluate_builtin_web_smoke")
     def test_passing_smoke_sets_trust(self, mock_eval) -> None:
         mock_eval.return_value = VerifyGateReport(
             config_path=None,

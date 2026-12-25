@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.intent_signals import user_scoped_edit_turn, user_web_repair_turn
+from magent.core.intent_signals import user_scoped_edit_turn, user_web_repair_turn
 
 
 class WebRepairIntentTests(unittest.TestCase):
@@ -34,8 +34,8 @@ class WebRepairIntentTests(unittest.TestCase):
             self.assertFalse(user_web_repair_turn("add a hero section", ws))
 
     def test_broken_generator_routes_web_repair_not_surgical_visual(self) -> None:
-        from core.intent_signals import user_contrast_edit_task
-        from core.turn_mode import build_turn_mode_report, compute_turn_mode_state
+        from magent.core.intent_signals import user_contrast_edit_task
+        from magent.core.turn_mode import build_turn_mode_report, compute_turn_mode_state
 
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
@@ -51,7 +51,7 @@ class WebRepairIntentTests(unittest.TestCase):
             )
             report = build_turn_mode_report(msg, state, ask_mode=False)
             self.assertEqual(report.primary_mode, "web_repair")
-            import config
+            from magent import config
 
             if config.HARNESS_SIMPLE_MODES:
                 self.assertEqual(
@@ -62,7 +62,7 @@ class WebRepairIntentTests(unittest.TestCase):
                 self.assertGreaterEqual(report.max_iterations, 28)
 
     def test_form_control_repair_not_layout_edit(self) -> None:
-        from core.intent_signals import user_layout_edit_turn
+        from magent.core.intent_signals import user_layout_edit_turn
 
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

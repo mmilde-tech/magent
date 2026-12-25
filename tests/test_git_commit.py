@@ -10,8 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from tools.git import _paths_from_porcelain_z, tool_git_commit
+from magent.config import PermissionMode
+from magent.tools.git import _paths_from_porcelain_z, tool_git_commit
 
 
 class GitCommitTests(unittest.TestCase):

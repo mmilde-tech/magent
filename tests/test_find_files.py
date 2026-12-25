@@ -5,8 +5,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from tools.filesystem import tool_find_files
+from magent.config import PermissionMode
+from magent.tools.filesystem import tool_find_files
 
 
 class FindFilesTests(unittest.TestCase):

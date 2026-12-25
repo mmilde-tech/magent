@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.execution_loop import (
+from magent.core.execution_loop import (
     empty_reply_should_auto_continue,
     identical_tool_call_should_stop,
     push_guidance,

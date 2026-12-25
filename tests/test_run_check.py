@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
 
 
 class RunCheckTests(unittest.TestCase):

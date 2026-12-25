@@ -5,8 +5,8 @@
 
 from __future__ import annotations
 
-from config import PermissionMode
-from security.confirm import tool_needs_confirmation
+from magent.config import PermissionMode
+from magent.security.confirm import tool_needs_confirmation
 
 
 def test_relax_skips_routine_shell_confirm() -> None:

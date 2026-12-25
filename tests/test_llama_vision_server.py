@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from core import llama_server
+from magent import config
+from magent.core import llama_server
 
 
 class LlamaVisionServerTests(unittest.TestCase):

@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.turn_completion import (
+from magent.config import PermissionMode
+from magent.core.turn_completion import (
     DeliveryGateReport,
     TurnTrustReport,
     assistant_disk_path_crosscheck,

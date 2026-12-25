@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "magent"
-version = "0.2.0"
+name = "magent-agent"
+dynamic = ["version"]
 description = "Local coding agent (llama-server + optional VLM; LM Studio fallback)"
 readme = "README.md"
 authors = [{ name = "M.Milde" }]
@@ -25,6 +25,7 @@ dependencies = [
     "textual>=8.0.0,<9",
     "pyyaml>=6.0,<7",
     "pillow>=10.4.0,<12",
+    "platformdirs>=4.2,<5",
 ]
 
 [project.optional-dependencies]
@@ -41,7 +42,7 @@ all = [
 ]
 
 [project.scripts]
-magent = "main:main"
+magent = "magent.cli:main"
 
 # Runtime pins also in requirements.txt for run.bat / CI.
 #   pip install -r requirements.txt
@@ -49,10 +50,23 @@ magent = "main:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["core*", "interface*", "memory*", "security*", "tools*", "evals*"]
+include = ["magent*"]
 
-[tool.setuptools]
-py-modules = ["main", "config"]
+[tool.setuptools.dynamic]
+version = { attr = "magent.__about__.__version__" }
+
+[tool.setuptools.package-data]
+magent = [
+    "starter-skills/**/*",
+    "grammars/*",
+    "bridge/*",
+    "security/*.json",
+    "evals/**/*",
+]
+
+[tool.setuptools.exclude-package-data]
+# Local eval scores never ship (AGENTS.md rule 3).
+magent = ["evals/edit_repair/baselines/*"]
 
 [tool.ruff]
 line-length = 100

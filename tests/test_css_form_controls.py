@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # See LICENSE and NOTICE.
 
-from tools.css_form_controls import lint_css_form_controls
+from magent.tools.css_form_controls import lint_css_form_controls
 
 
 def test_flags_padding_on_range() -> None:
@@ -30,7 +30,7 @@ def test_child_range_no_broad_warning() -> None:
 
 
 def test_user_form_control_intent() -> None:
-    from core.intent_signals import user_form_control_repair_turn
+    from magent.core.intent_signals import user_form_control_repair_turn
 
     assert user_form_control_repair_turn("opacity slider broken, fix styles.css")
     assert not user_form_control_repair_turn("add a hero section to index.html")

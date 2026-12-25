@@ -19,6 +19,10 @@ Desktop does **not** replace or modify the `magent` CLI. You can use both; avoid
 
 The Desktop installer bundles the **bridge** (FastAPI + WebSocket) and **UI**. The **agent loop, tools, gates, and llama recovery** live in this **magent** repo and are picked up on restart when `MAGENT_CORE_PATH` points here.
 
+Since core 0.3 the code lives in the `magent` package. The bridge still imports the old names (`core.*`, `config`);
+it calls `magent._legacy_imports.install()` on start, which maps them onto the same `magent.*` modules. Older
+bridges cannot load core 0.3+ — update Desktop together with core. The old names are removed in core 1.1.
+
 ## End users — install without commands
 
 1. Build or obtain **`mAgent-Desktop-Setup-<version>.exe`** from the [magent-desktop](https://github.com/mmilde-tech/magent-desktop) `release/` folder.

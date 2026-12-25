@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.context_manager import _collapse_stale_web_smoke_tools
-from core.intent_signals import user_requested_smoke_contrast_audit, user_smoke_fixup_turn
-from core.smoke_autofix import patch_css_for_smoke_hints
+from magent.core.context_manager import _collapse_stale_web_smoke_tools
+from magent.core.intent_signals import user_requested_smoke_contrast_audit, user_smoke_fixup_turn
+from magent.core.smoke_autofix import patch_css_for_smoke_hints
 
 
 class SmokeAutofixTests(unittest.TestCase):

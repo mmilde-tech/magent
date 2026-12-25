@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # See LICENSE and NOTICE.
 
-from security.shell_exfil import (
+from magent.security.shell_exfil import (
     shell_exfil_blocked,
     shell_exfil_confirm_reason,
     shell_exfil_never_allowlist,

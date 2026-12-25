@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # See LICENSE and NOTICE.
 
-from core.edit_no_progress import is_no_progress_edit, semantic_normalized
-from tools.verification import tool_validate_syntax
+from magent.core.edit_no_progress import is_no_progress_edit, semantic_normalized
+from magent.tools.verification import tool_validate_syntax
 from pathlib import Path
 
 

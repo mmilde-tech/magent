@@ -44,7 +44,7 @@ Text coders still get **HTML lint**, **DOM layout orphan** checks, and optional 
 
 ## Config profile: static site on 4 GB (recommended)
 
-Edit `config.py` in the mAgent repo (restart mAgent after changes):
+Edit `magent/config.py` in the mAgent repo (restart mAgent after changes):
 
 ```python
 # Trust gates — keep on
@@ -81,7 +81,7 @@ cd C:\tools\magent
 | Gate | What it checks |
 |------|----------------|
 | **Read-before-edit** | `read_file` on a path before `edit_file`/`write_file` (existing files) |
-| **Theme CSS lint** | Duplicate `body.dark-mode` blocks, light `--color-bg` tokens (`tools/web_coherence.py`) |
+| **Theme CSS lint** | Duplicate `body.dark-mode` blocks, light `--color-bg` tokens (`magent/tools/web_coherence.py`) |
 | **Syntax** | HTML/CSS/JS structure heuristics + validators |
 | **Delivery** | User-named files touched; `index.html` for markup tasks; file **hash** changed (no no-op “success”) |
 | **Web smoke** | HTML source lint, flex/grid orphan DOM, load/JS, theme toggle, contrast (gradient-safe; **NOTE** when not measurable) |

@@ -9,9 +9,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from core.execution_loop import reply_truncated_while_thinking
-from core.llm_chat import complete_chat
-from core.llm_stream_stats import StreamProgress
+from magent.core.execution_loop import reply_truncated_while_thinking
+from magent.core.llm_chat import complete_chat
+from magent.core.llm_stream_stats import StreamProgress
 
 
 def _response(finish_reason: str) -> SimpleNamespace:
@@ -42,7 +42,7 @@ class ReasoningTruncationTests(unittest.TestCase):
     def test_thinking_false_sets_chat_template_kwargs(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response("stop")
-        with patch("core.llm_chat.LLAMA_SERVER_ENABLED", True):
+        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True):
             complete_chat(
                 client,
                 model="m",
@@ -59,7 +59,7 @@ class ReasoningTruncationTests(unittest.TestCase):
     def test_thinking_default_sends_no_template_kwargs(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response("stop")
-        with patch("core.llm_chat.LLAMA_SERVER_ENABLED", True):
+        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True):
             complete_chat(
                 client,
                 model="m",

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.runtime_verify_bootstrap import (
+from magent.tools.runtime_verify_bootstrap import (
     build_suite_from_discovery,
     discover_web_behaviors,
     ensure_runtime_verify_yaml,

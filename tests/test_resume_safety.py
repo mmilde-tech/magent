@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import unittest
 
-from config import PermissionMode
-from core.resume_safety import FULL_RESUME_NOTICE, full_resume_notice
+from magent.config import PermissionMode
+from magent.core.resume_safety import FULL_RESUME_NOTICE, full_resume_notice
 
 
 class ResumeSafetyTests(unittest.TestCase):

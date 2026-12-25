@@ -12,24 +12,25 @@ Full architecture, modules, tools, gates, config, evals, and “where to edit”
 
 | Topic | Location |
 |--------|----------|
-| Agent loop & `AgentSession` | `core/execution_loop.py` |
-| Turn setup, modes, user suffixes | `core/turn_setup.py`, `core/turn_mode.py`, `core/agent_mode.py` |
-| Tool schemas & dispatch | `core/tool_registry.py` → `tools/*` |
-| Completion trust gates | `core/turn_end_gates.py`, `core/turn_gates.py` |
-| Harness EDIT/EXPLORE & step budget | `core/harness_mode.py`, `core/turn_budget.py`, `config.py` |
-| Intent routing (read vs edit vs web repair) | `core/intent_signals.py` |
-| System prompt | `core/conversation.py` |
-| Slash commands | `interface/commands.py` |
-| Textual UI | `interface/textual_app.py` |
-| CLI entry | `main.py`, `core/startup.py` |
-| Config & env | `config.py`, `core/user_settings.py` (`SETTING_REGISTRY`) |
+| Agent loop & `AgentSession` | `magent/core/execution_loop.py` |
+| Turn setup, modes, user suffixes | `magent/core/turn_setup.py`, `magent/core/turn_mode.py`, `magent/core/agent_mode.py` |
+| Tool schemas & dispatch | `magent/core/tool_registry.py` → `magent/tools/*` |
+| Completion trust gates | `magent/core/turn_end_gates.py`, `magent/core/turn_gates.py` |
+| Harness EDIT/EXPLORE & step budget | `magent/core/harness_mode.py`, `magent/core/turn_budget.py`, `magent/config.py` |
+| Intent routing (read vs edit vs web repair) | `magent/core/intent_signals.py` |
+| System prompt | `magent/core/conversation.py` |
+| Slash commands | `magent/interface/commands.py` |
+| Textual UI | `magent/interface/textual_app.py` |
+| CLI entry | `magent/main.py`, `magent/core/startup.py` |
+| Config & env | `magent/config.py`, `magent/core/user_settings.py` (`SETTING_REGISTRY`) |
+| Package layout, state dirs, legacy imports | `magent/__about__.py`, `magent/cli.py`, `magent/paths.py`, `magent/_legacy_imports.py` |
 | Tests | `tests/`, `python -m unittest discover -s tests` |
-| Edit-repair evals | `evals/edit_repair/`, `scripts/run_edit_evals.py` |
+| Edit-repair evals | `magent/evals/edit_repair/`, `scripts/run_edit_evals.py` |
 
 ## Workspace vs install directory
 
 - **This repo** (`magent/`) is the agent *product* source.
-- **User workspace** is whatever folder the user runs `magent` from (`-w` or `MAGENT_START_DIR`). Agent state for that run often lives under **install** `magent/.local-agent/` (sessions), while **project** data lives under `<workspace>/.local-agent/` (memory, skills, verify yaml).
+- **User workspace** is whatever folder the user runs `magent` from (`-w` or `MAGENT_START_DIR`). Agent state for that run (sessions, settings, MCP auth) lives in the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux; `<install>/.local-agent` in kit mode), while **project** data lives under `<workspace>/.local-agent/` (memory, skills, verify yaml).
 
 ## Related repos
 
@@ -39,5 +40,5 @@ Full architecture, modules, tools, gates, config, evals, and “where to edit”
 
 1. Prefer minimal diffs; match existing style in the file you touch.
 2. Trust gates and intent heuristics are security/UX critical — add or update tests in `tests/`.
-3. Do not commit `evals/edit_repair/baselines/` scores or local `.local-agent/` session noise.
+3. Do not commit `magent/evals/edit_repair/baselines/` scores or local `.local-agent/` session noise.
 4. Run targeted tests: `python -m unittest tests.test_<area> -v`. Dev deps: `pip install -r requirements.txt -r requirements-dev.txt`; check with `python scripts/check_test_env.py`.

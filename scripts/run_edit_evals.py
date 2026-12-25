@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evals.edit_repair.discover import resolve_edit_eval_scope
-from evals.edit_repair.runner import (
+from magent.evals.edit_repair.discover import resolve_edit_eval_scope
+from magent.evals.edit_repair.runner import (
     clear_live_checkpoint,
     list_fixtures,
     live_result_from_dict,
@@ -97,8 +97,8 @@ def main() -> int:
         include_bundled=not args.no_bundled,
     )
     if args.mid:
-        from evals.edit_repair.mid.materialize import MID_ROOT, base_available
-        from evals.edit_repair.runner import use_mid_baselines
+        from magent.evals.edit_repair.mid.materialize import MID_ROOT, base_available
+        from magent.evals.edit_repair.runner import use_mid_baselines
 
         if not base_available():
             print("The pinned commit is missing: run git fetch --unshallow", file=sys.stderr)

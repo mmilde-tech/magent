@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from memory.project_rules import load_project_rules
+from magent.memory.project_rules import load_project_rules
 
 
 def test_load_rules_from_local_agent(tmp_path: Path):

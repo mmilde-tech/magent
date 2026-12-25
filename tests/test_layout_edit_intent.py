@@ -8,14 +8,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.intent_signals import (
+from magent.core.intent_signals import (
     turn_layout_edit_suffix,
     user_layout_edit_turn,
     user_scoped_edit_turn,
     user_web_repair_turn,
 )
-import config
-from core.turn_mode import build_turn_mode_report, compute_turn_mode_state
+from magent import config
+from magent.core.turn_mode import build_turn_mode_report, compute_turn_mode_state
 
 
 class LayoutEditIntentTests(unittest.TestCase):

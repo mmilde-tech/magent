@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.harness_user_suffix import strip_harness_user_suffixes
-from core.skills import ensure_skills_dirs, select_skills, skills_turn_suffix
-from core.tool_registry import openai_tool_schemas
+from magent.config import PermissionMode
+from magent.core.harness_user_suffix import strip_harness_user_suffixes
+from magent.core.skills import ensure_skills_dirs, select_skills, skills_turn_suffix
+from magent.core.tool_registry import openai_tool_schemas
 
 _ROOT = Path(__file__).resolve().parent.parent
 
@@ -27,6 +27,7 @@ class SkillSelectionTests(unittest.TestCase):
         return [e.name for e in select_skills(self.ws, text)]
 
     def test_request_picks_fitting_skills(self) -> None:
+        (self.ws / "app.js").write_text("let a = 1;\n", encoding="utf-8")  # existing project
         self.assertEqual(
             set(self.names("when a bezier curve is resized it loses the overlay position")),
             {"canvas-svg-interaction", "debug-a-bug"},
@@ -36,6 +37,56 @@ class SkillSelectionTests(unittest.TestCase):
         self.assertIn("web-design-baseline", self.names("create a landing page for a bakery"))
         for text in ("hello", "rename the title to Home", "explain main.py", "make the fixed header blue"):
             self.assertEqual(self.names(text), [], text)
+
+    def test_build_from_scratch_in_empty_workspace_is_not_a_bug_hunt(self) -> None:
+        text = (
+            "Create a 3D arcade space shooter with Three.js. Do not stop after the visuals. "
+            "Test it in a browser and fix console errors and broken interactions."
+        )
+        self.assertNotIn("debug-a-bug", self.names(text))
+        self.assertNotIn("extend-existing-app", self.names("add a feature: a high-score table"))
+        # Named explicitly → still used.
+        self.assertIn("debug-a-bug", self.names("use debug-a-bug: the login shows an error"))
+        # Same words in a project that has files → debugging fits.
+        (self.ws / "src").mkdir()
+        (self.ws / "src" / "game.js").write_text("export {}\n", encoding="utf-8")
+        self.assertIn("debug-a-bug", self.names(text))
+
+    def test_task_families_get_their_skill(self) -> None:
+        (self.ws / "main.py").write_text("print(1)\n", encoding="utf-8")  # existing project
+        cases = {
+            "Create a 3D arcade space shooter with three.js and power-ups": {"browser-game", "threejs-3d"},
+            "make a small platformer game in the browser": {"browser-game"},
+            "turn sales.csv into an excel workbook with a chart per region": {"excel-spreadsheet"},
+            "write a word document with the meeting minutes": {"word-document"},
+            "merge these two pdf files": {"pdf-files"},
+            "build a slide deck about our roadmap": {"powerpoint-slides"},
+            "analyse the dataset and plot monthly revenue": {"data-analysis"},
+            "write a README for this project": {"write-documentation"},
+            "research the latest version of node and its support dates": {"web-research"},
+            "write a python script that renames photos by date": {"python-script"},
+            "add a REST API endpoint for orders with fastapi": {"rest-api-backend"},
+            "design the sqlite schema for a library": {"sql-database"},
+            "refactor the parser into smaller functions": {"refactor-safely"},
+            "please review my changes before I merge": {"code-review"},
+            "commit these files and fix the merge conflict": {"git-workflow"},
+            "write a powershell script that backs up my photos": {"shell-script"},
+        }
+        for text, want in cases.items():
+            self.assertLessEqual(want, set(self.names(text)), text)
+
+    def test_whole_word_triggers(self) -> None:
+        self.assertNotIn("excel-spreadsheet", self.names("excellent, now make the header blue"))
+        self.assertNotIn("data-analysis", self.names("spectacular 3D graphics and charting library choice"))
+        self.assertIn("excel-spreadsheet", self.names("export the table to Excel"))
+
+    def test_code_skills_skip_empty_workspace(self) -> None:
+        for text in ("refactor the parser", "review my code"):
+            self.assertEqual(self.names(text), [], text)
+
+    def test_instruction_do_not_is_not_a_bug_report(self) -> None:
+        (self.ws / "index.html").write_text("<html></html>\n", encoding="utf-8")
+        self.assertNotIn("debug-a-bug", self.names("rename the header; do not change the footer"))
 
     def test_package_skills_need_the_package(self) -> None:
         text = "the react component renders twice"
@@ -77,7 +128,10 @@ class OfferedToolTests(unittest.TestCase):
             "tool_args_required.py", "execution_loop.py",
         }  # fmt: skip
         bad = []
-        for path in [*(_ROOT / "core").glob("*.py"), *(_ROOT / "tools").glob("*.py")]:
+        pkg = _ROOT / "magent"
+        files = [*(pkg / "core").glob("*.py"), *(pkg / "tools").glob("*.py")]
+        self.assertGreater(len(files), 50)  # guard against an empty glob after a move
+        for path in files:
             if path.name in own:
                 continue
             tree = ast.parse(path.read_text(encoding="utf-8"))

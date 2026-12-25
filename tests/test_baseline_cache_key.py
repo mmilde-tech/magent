@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.test_baseline_cache_key import test_baseline_cache_key as workspace_baseline_cache_key
+from magent.core.test_baseline_cache_key import test_baseline_cache_key as workspace_baseline_cache_key
 
 
 def _git(args: list[str], cwd: Path) -> None:

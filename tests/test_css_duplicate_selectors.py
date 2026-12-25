@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.verification import (
+from magent.tools.verification import (
     lint_css,
     remove_css_duplicate_selectors,
     tool_fix_css_duplicate_selectors,

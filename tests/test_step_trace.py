@@ -11,8 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from core.step_trace import StepRecorder, on_guidance
+from magent import config
+from magent.core.step_trace import StepRecorder, on_guidance
 
 
 class StepTraceTests(unittest.TestCase):
@@ -31,7 +31,7 @@ class StepTraceTests(unittest.TestCase):
 
                 with StepRecorder("abc", on_timeline=on_tl):
                     on_guidance("Syntax verification blocked")
-                    rec = __import__("core.step_trace", fromlist=["active_recorder"]).active_recorder()
+                    rec = __import__("magent.core.step_trace", fromlist=["active_recorder"]).active_recorder()
                     self.assertIsNotNone(rec)
                     rec.step_started(1)
                     rec.tool_invocation("read_file", path="index.html", ok=True)

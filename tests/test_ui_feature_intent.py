@@ -8,9 +8,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.intent_signals import turn_ui_feature_suffix, user_ui_feature_turn
-import config
-from core.turn_mode import build_turn_mode_report, compute_turn_mode_state
+from magent.core.intent_signals import turn_ui_feature_suffix, user_ui_feature_turn
+from magent import config
+from magent.core.turn_mode import build_turn_mode_report, compute_turn_mode_state
 
 
 class UiFeatureIntentTests(unittest.TestCase):

@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import unittest
 
-import config
-from core.structured_tool_policy import (
+from magent import config
+from magent.core.structured_tool_policy import (
     StructuredToolTurnState,
     retry_failure_nudge,
     should_run_structured_retry,
 )
-from core.tool_grammar import grammar_available, grammar_byte_size, load_tool_grammar
+from magent.core.tool_grammar import grammar_available, grammar_byte_size, load_tool_grammar
 from openai.types.chat import ChatCompletionMessage
 from openai.types.chat.chat_completion_message_tool_call import (
     ChatCompletionMessageToolCall,
@@ -55,7 +55,7 @@ class StructuredToolPolicyTests(unittest.TestCase):
         self.assertIn("budget", text.lower())
 
     def test_grammar_file_loads(self) -> None:
-        import core.tool_grammar as tg
+        import magent.core.tool_grammar as tg
 
         tg._cached = None
         g = load_tool_grammar()

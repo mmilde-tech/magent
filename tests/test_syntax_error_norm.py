@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.syntax_error_norm import normalize_syntax_error_message
+from magent.core.syntax_error_norm import normalize_syntax_error_message
 
 
 class SyntaxErrorNormTests(unittest.TestCase):

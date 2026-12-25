@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.turn_integrity import (
+from magent.core.turn_integrity import (
     assistant_cites_backup_snapshot,
     delivery_gate_issues,
     html_paths_referenced_in_user_message,

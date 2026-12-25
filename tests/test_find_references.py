@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.find_references import tool_find_references
+from magent.tools.find_references import tool_find_references
 
 
 class FindReferencesTests(unittest.TestCase):

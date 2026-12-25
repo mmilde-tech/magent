@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from tools.filesystem import tool_read_file
+from magent.config import PermissionMode
+from magent.tools.filesystem import tool_read_file
 
 
 class ReadEnvBlockTests(unittest.TestCase):

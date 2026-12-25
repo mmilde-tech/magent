@@ -6,11 +6,11 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool
-from core.turn_gates import UndefinedNamesGateCounters, run_undefined_names_gate
-from security.backups import BackupStore
-from tools.undefined_names import undefined_names
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.core.turn_gates import UndefinedNamesGateCounters, run_undefined_names_gate
+from magent.security.backups import BackupStore
+from magent.tools.undefined_names import undefined_names
 
 
 class UndefinedNamesTests(unittest.TestCase):
@@ -107,7 +107,7 @@ class EditFeedbackTests(unittest.TestCase):
         self.tmp.cleanup()
 
     def edit(self, old: str, new: str) -> dict:
-        from tools.filesystem import tool_edit_file
+        from magent.tools.filesystem import tool_edit_file
 
         return tool_edit_file(self.ws, "a.js", old, new)
 

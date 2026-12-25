@@ -5,6 +5,45 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-26 — package restructure (Phase 1)
+
+### Changed
+- All code now lives in one `magent` package (`magent/core`, `magent/tools`, `magent/config.py`, …); history
+  kept with `git mv`. Start with `python -m magent` or the `magent` command; `run.bat`, `run.ps1` and the VS Code
+  tasks do this already. `python main.py` no longer works.
+- Distribution name is now `magent-agent` (the command and import package stay `magent`). The version lives in
+  `magent/__about__.py`; `magent --version` prints it.
+- mAgent's own state (sessions, settings, MCP sign-ins, model catalog, global memory) moved to a per-user folder:
+  `%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux. On first start the old
+  `<install>/.local-agent/` files are **copied** there once (originals stay). Portable kits (`magent-kit.json`)
+  keep using `<install>/.local-agent/`. `MAGENT_AGENT_STATE_DIR` overrides the folder.
+- Starter skills, the tool-call grammar and the Figma bridge script moved inside the package.
+
+### Fixed
+- Terminal UI: a large paste (Windows Terminal's "longer than 5 KiB" warning → Paste anyway) now lands in the
+  prompt. The warning took focus away, so the text arrived while no field was focused and was dropped.
+
+- Skills: `debug-a-bug` and `extend-existing-app` (new `needs: code` front-matter key) are no longer picked
+  in an empty workspace. A build-from-scratch request that says "fix console errors" got the bug-hunt skill.
+  `do not` is no longer a `debug-a-bug` trigger (it matched instructions such as "do not stop").
+- Self-edit detection (`HARNESS_PATH_PREFIXES`) and eval fixture lookup use the new `magent/` paths.
+
+### Added (skills)
+- 16 new starter skills: `browser-game`, `threejs-3d`, `excel-spreadsheet`, `word-document`, `pdf-files`,
+  `powerpoint-slides`, `data-analysis`, `write-documentation`, `web-research`, `python-script`,
+  `rest-api-backend`, `sql-database`, `refactor-safely`, `code-review`, `git-workflow`, `shell-script`.
+  Office skills use Python libraries in a project-local venv (shell permission needed).
+- Skill triggers ending in `$` match whole words only (`excel$` ≠ "excellent").
+
+### Deprecated
+- The old top-level import names (`core`, `tools`, `security`, `interface`, `memory`, `evals`, `config`) work
+  only through `magent._legacy_imports.install()` or `MAGENT_LEGACY_IMPORTS=1` (mAgent Desktop calls it). They
+  will be removed in 1.1.
+
+### Added
+- `platformdirs` dependency; CI job that builds the wheel, installs it in a clean venv and checks it ships only
+  the `magent` package.
+
 ## [0.2.0] — 2026-12-24 — public preview
 
 First public release.

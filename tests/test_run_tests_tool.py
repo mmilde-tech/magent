@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from tools.run_tests import tool_run_tests
+from magent.config import PermissionMode
+from magent.tools.run_tests import tool_run_tests
 
 
 class RunTestsToolTests(unittest.TestCase):

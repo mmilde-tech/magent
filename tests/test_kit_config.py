@@ -10,7 +10,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
-from core import kit_config
+from magent.core import kit_config
 
 
 class KitConfigTests(unittest.TestCase):

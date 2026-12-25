@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.read_before_edit import (
+from magent.core.read_before_edit import (
     auto_satisfy_read_before_edit,
     path_read_window,
     path_was_read,
@@ -83,7 +83,7 @@ class ReadBeforeEditTests(unittest.TestCase):
             read: set[str] = set()
             digests: dict[str, str] = {}
             record_path_read(read, "app.js")
-            from core.file_digest import record_path_read_digest
+            from magent.core.file_digest import record_path_read_digest
 
             record_path_read_digest(digests, ws, "app.js")
             path.write_text("v2\n", encoding="utf-8")

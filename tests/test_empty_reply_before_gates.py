@@ -12,9 +12,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.turn_end_gates import TurnEndGateOutcome
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.turn_end_gates import TurnEndGateOutcome
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -25,10 +25,10 @@ def _cut_off_while_thinking():
     return message, err, progress
 
 
-@patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
-@patch("core.execution_loop.lmstudio.ensure_model_loaded")
-@patch("core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
-@patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+@patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None)
+@patch("magent.core.execution_loop.lmstudio.ensure_model_loaded")
+@patch("magent.core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
+@patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
 class EmptyReplyBeforeGatesTests(unittest.TestCase):
     def test_truncated_reply_retries_without_running_gates(self, *_mocks) -> None:
         scripted = [
@@ -48,8 +48,8 @@ class EmptyReplyBeforeGatesTests(unittest.TestCase):
         def _next_chat(*_args, **_kwargs):
             return scripted.pop(0) if scripted else make_chat_completion("")
 
-        with patch("core.execution_loop.complete_chat", side_effect=_next_chat), \
-                patch("core.execution_loop.run_turn_end_gates", side_effect=_gates), \
+        with patch("magent.core.execution_loop.complete_chat", side_effect=_next_chat), \
+                patch("magent.core.execution_loop.run_turn_end_gates", side_effect=_gates), \
                 tempfile.TemporaryDirectory() as td:
             session = AgentSession(
                 workspace=Path(td),

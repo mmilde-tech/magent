@@ -8,7 +8,7 @@ logs/
 .ruff_cache/
 *.log
 # Generated eval scores and review notes stay on the machine that ran them.
-evals/edit_repair/baselines/
+magent/evals/edit_repair/baselines/
 MAGENT_REVIEW_*.md
 
 # Python

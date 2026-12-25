@@ -70,7 +70,7 @@ Suites in `runtime-verify.yaml`:
 - `when_touched` — optional glob (e.g. `*.js`); omit to run on any edit when gate runs
 - `steps` — same objects as the tool
 
-Config (mAgent `config.py` / env):
+Config (mAgent `magent/config.py` / env):
 
 | Setting | Default | Meaning |
 |---------|---------|---------|

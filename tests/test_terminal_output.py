@@ -15,9 +15,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool
-from tools.terminal import cap_output, shell_command_blocked, shell_name, tool_run_terminal
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.tools.terminal import cap_output, shell_command_blocked, shell_name, tool_run_terminal
 
 
 class CapOutputTests(unittest.TestCase):
@@ -55,7 +55,7 @@ class ForegroundCancelTests(unittest.TestCase):
     def test_registry_passes_cancel_to_foreground_command(self) -> None:
         cancel = lambda: False  # noqa: E731
         with tempfile.TemporaryDirectory() as td, \
-                patch("core.tool_registry.shell_tools.tool_run_terminal",
+                patch("magent.core.tool_registry.shell_tools.tool_run_terminal",
                       return_value={"success": True}) as run:
             ctx = ToolContext(workspace=Path(td), permission=PermissionMode.FULL)
             ctx.should_cancel = cancel

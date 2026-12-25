@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from security.backups import BackupStore
-from tools import filesystem as fs
+from magent.config import PermissionMode
+from magent.security.backups import BackupStore
+from magent.tools import filesystem as fs
 
 
 class FilesystemToolTests(unittest.TestCase):
@@ -64,7 +64,7 @@ class FilesystemToolTests(unittest.TestCase):
         self.assertIn("old", text)
 
     def test_edit_requires_exact_whitespace_match(self) -> None:
-        import config
+        from magent import config
 
         fs.tool_write_file(
             self.ws, "a.css", ".x { color: red; }  \n", PermissionMode.EDIT, self.backups

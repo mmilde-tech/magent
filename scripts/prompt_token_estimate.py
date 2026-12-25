@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-import config
-from core.tool_registry import openai_tool_schemas
-from core.tool_schema_compact import estimate_tool_schema_chars, estimate_tool_schema_tokens
+from magent import config
+from magent.core.tool_registry import openai_tool_schemas
+from magent.core.tool_schema_compact import estimate_tool_schema_chars, estimate_tool_schema_tokens
 
 
 def main() -> int:

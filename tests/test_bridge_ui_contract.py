@@ -10,7 +10,7 @@ from __future__ import annotations
 import inspect
 import unittest
 
-from interface.ui_protocol import AGENT_UI_METHODS, llm_wait_start_signature_ok
+from magent.interface.ui_protocol import AGENT_UI_METHODS, llm_wait_start_signature_ok
 from tests.harness.capture_ui import CaptureUI
 
 

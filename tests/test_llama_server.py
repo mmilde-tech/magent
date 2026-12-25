@@ -3,8 +3,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import config
-from core import coder_model_catalog, llama_server
+from magent import config
+from magent.core import coder_model_catalog, llama_server
 
 
 class LlamaPortParseTests(unittest.TestCase):

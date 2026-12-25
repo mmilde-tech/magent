@@ -10,10 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
-from config import PermissionMode
-from tools.web_coherence import (
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
+from magent.config import PermissionMode
+from magent.tools.web_coherence import (
     find_missing_local_assets,
     lint_web_coherence,
     local_asset_hrefs,

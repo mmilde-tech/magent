@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from security.backups import BackupStore
+from magent.security.backups import BackupStore
 
 
 class BackupStoreTests(unittest.TestCase):

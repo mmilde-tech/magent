@@ -10,22 +10,22 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.conversation import (
+from magent.config import PermissionMode
+from magent.core.conversation import (
     SNAPSHOT_COPY_USER_SUFFIX,
     augment_user_text_for_snapshot_copy,
     build_system_prompt,
 )
-from core.intent_signals import (
+from magent.core.intent_signals import (
     user_pure_snapshot_copy_turn,
     user_snapshot_copy_turn,
 )
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from core.turn_mode import compute_turn_mode_state, primary_mode_key
-from core.turn_setup import build_user_message_content
-from core.edit_file_scope import UserEditFileScope
-from security.backups import BackupStore
-from tools.filesystem import expand_copy_globs, tool_copy_file
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.core.turn_mode import compute_turn_mode_state, primary_mode_key
+from magent.core.turn_setup import build_user_message_content
+from magent.core.edit_file_scope import UserEditFileScope
+from magent.security.backups import BackupStore
+from magent.tools.filesystem import expand_copy_globs, tool_copy_file
 
 
 _BACKUP_MSG = (
@@ -149,7 +149,7 @@ class SnapshotCopyIntentTests(unittest.TestCase):
         self.assertFalse(user_pure_snapshot_copy_turn(msg))
 
     def test_turn_mode_snapshot(self) -> None:
-        import config
+        from magent import config
 
         prev = config.HARNESS_SIMPLE_MODES
         config.HARNESS_SIMPLE_MODES = False
@@ -174,7 +174,7 @@ class SnapshotCopyIntentTests(unittest.TestCase):
         self.assertEqual(augment_user_text_for_snapshot_copy(text), text)
 
     def test_user_message_gets_snapshot_suffix(self) -> None:
-        import config
+        from magent import config
 
         prev = config.HARNESS_SIMPLE_MODES
         config.HARNESS_SIMPLE_MODES = True
@@ -248,7 +248,7 @@ class SnapshotCopyExecuteTests(unittest.TestCase):
 
 class CopyFileSchemaTests(unittest.TestCase):
     def test_copy_file_in_act_tools(self) -> None:
-        from core import tool_registry as tr
+        from magent.core import tool_registry as tr
 
         tr._ALL_TOOL_SCHEMAS = None
         names = {s["function"]["name"] for s in openai_tool_schemas(ask_only=False)}

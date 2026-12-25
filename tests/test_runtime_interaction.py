@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.runtime_assertions import _playwright_missing, _script, normalize_step, tool_verify_runtime
+from magent.tools.runtime_assertions import _playwright_missing, _script, normalize_step, tool_verify_runtime
 
 _PAGE = """<!doctype html><html><head><title>T</title></head><body style="margin:0">
 <div id="b" style="position:absolute;left:20px;top:20px;width:40px;height:40px"></div>
@@ -73,7 +73,7 @@ class InteractionTests(unittest.TestCase):
         self.assertTrue(self.run_steps({"drag": {"selector": "#b"}})["step_format_error"])
 
     def generated_check(self, body: str) -> dict:
-        from tools.runtime_verify_bootstrap import build_suite_from_discovery, discover_web_behaviors
+        from magent.tools.runtime_verify_bootstrap import build_suite_from_discovery, discover_web_behaviors
 
         page = f"<!doctype html><html><head><title>T</title></head><body>{body}</body></html>"
         (self.ws / "index.html").write_text(page, encoding="utf-8")

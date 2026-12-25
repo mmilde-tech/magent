@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core import intent_signals
-from core.turn_integrity import (
+from magent.core import intent_signals
+from magent.core.turn_integrity import (
     delivery_gate_issues,
     user_expects_entry_html_edit,
     user_explore_read_intent,
@@ -58,7 +58,7 @@ class IntentSignalsI18nTests(unittest.TestCase):
         )
 
     def test_review_with_cleanup_is_edit_not_read_only(self) -> None:
-        from core.intent_signals import user_has_edit_intent, user_read_only_intent
+        from magent.core.intent_signals import user_has_edit_intent, user_read_only_intent
 
         msg = "Review the checkout flow and clean up the duplicated code"
         self.assertFalse(user_read_only_intent(msg))

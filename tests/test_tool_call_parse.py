@@ -9,12 +9,12 @@ import unittest
 
 from openai.types.chat import ChatCompletionMessage
 
-from core.tool_call_parse import (
+from magent.core.tool_call_parse import (
     enrich_message_tool_calls,
     extract_tool_calls_from_text,
     tool_calls_need_structured_retry,
 )
-from core.tool_args_required import missing_required_tool_args, required_args_error
+from magent.core.tool_args_required import missing_required_tool_args, required_args_error
 from openai.types.chat.chat_completion_message_tool_call import (
     ChatCompletionMessageToolCall,
     Function,

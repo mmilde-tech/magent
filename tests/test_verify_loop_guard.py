@@ -1,4 +1,4 @@
-from core.verify_loop_guard import (
+from magent.core.verify_loop_guard import (
     assistant_claims_done,
     should_finish_after_verify_tools,
     verify_batch_all_ok,
@@ -13,7 +13,7 @@ def test_assistant_claims_done():
 
 
 def test_stop_redundant_verify_loop():
-    from core.verify_loop_guard import should_stop_redundant_verify_loop
+    from magent.core.verify_loop_guard import should_stop_redundant_verify_loop
 
     names = ["verify_runtime"]
     results = [{"success": True, "passed": True, "skipped_redundant": True}]
@@ -25,7 +25,7 @@ def test_stop_redundant_verify_loop():
 
 def test_redundant_probe_before_any_edit_does_not_end_turn():
     """A repeated diagnostic probe before any edit is not verification of a fix."""
-    from core.verify_loop_guard import (
+    from magent.core.verify_loop_guard import (
         redundant_runtime_verify_result,
         should_stop_redundant_verify_loop,
     )
@@ -40,7 +40,7 @@ def test_redundant_probe_before_any_edit_does_not_end_turn():
 
 
 def test_redundant_verify_after_edit_keeps_passed_result():
-    from core.verify_loop_guard import redundant_runtime_verify_result
+    from magent.core.verify_loop_guard import redundant_runtime_verify_result
 
     result = redundant_runtime_verify_result(2)
     assert result["passed"] is True
@@ -135,7 +135,7 @@ def test_finish_when_runtime_verify_green():
 
 
 def test_runtime_verify_fail_not_ok():
-    from core.verify_loop_guard import verify_tool_result_ok
+    from magent.core.verify_loop_guard import verify_tool_result_ok
 
     assert not verify_tool_result_ok(
         "verify_runtime", {"success": True, "passed": False, "failures": ["x"]}

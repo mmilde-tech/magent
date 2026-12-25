@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import unittest
 
-from core.edit_completion_nudge import should_offer_completion_nudge
-from core.fix_plan import FixPlanState, FixIssue
+from magent.core.edit_completion_nudge import should_offer_completion_nudge
+from magent.core.fix_plan import FixPlanState, FixIssue
 
 
 class EditCompletionNudgeTests(unittest.TestCase):

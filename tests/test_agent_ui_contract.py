@@ -8,10 +8,10 @@ from __future__ import annotations
 import inspect
 import unittest
 
-from interface.overlay_command_ui import OverlayCollectUI
-from interface.terminal_ui import AgentUI
-from interface.textual_ui import TextualAgentUI
-from interface.ui_protocol import AGENT_UI_METHODS, llm_wait_start_signature_ok
+from magent.interface.overlay_command_ui import OverlayCollectUI
+from magent.interface.terminal_ui import AgentUI
+from magent.interface.textual_ui import TextualAgentUI
+from magent.interface.ui_protocol import AGENT_UI_METHODS, llm_wait_start_signature_ok
 from tests.harness.capture_ui import CaptureUI
 
 

@@ -126,7 +126,7 @@ Local servers work too: `/mcp add memory -- npx -y @modelcontextprotocol/server-
 
 - **`/undo`** — revert all file changes from the **last** turn (backups stack).
 - **`/rollback path`** — restore one file from mAgent's pre-edit backup (agent can also call **`restore_file`**).
-- **`/settings`** — toggle gates and smoke; saved in `magent/.local-agent/ui_settings.json` (includes **`stream_verbose`**).
+- **`/settings`** — toggle gates and smoke; saved in `ui_settings.json` in the mAgent state folder (`%LOCALAPPDATA%\mAgent`) (includes **`stream_verbose`**).
 - **`/verbose`** — toggles streaming detail (**on by default**); `/verbose off` for short previews only; persisted across restarts.
 - **`/doctor`** — coder **online/offline**, workspace, **model trust**, verify.yaml, Playwright, contrast policy note.
 - **`/model audit`** — local GGUF metadata + template scan; optional full SHA256 (`/model audit quick` = fast).

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.act_report_gate import act_report_nudge, missing_act_report_sections
+from magent.core.act_report_gate import act_report_nudge, missing_act_report_sections
 
 
 class ActReportGateTests(unittest.TestCase):

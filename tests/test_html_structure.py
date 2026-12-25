@@ -9,8 +9,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.builtin_web_smoke import evaluate_builtin_web_smoke
-from tools.verification import audit_html_sources, lint_html
+from magent.tools.builtin_web_smoke import evaluate_builtin_web_smoke
+from magent.tools.verification import audit_html_sources, lint_html
 
 
 class HtmlMalformedCloseTests(unittest.TestCase):

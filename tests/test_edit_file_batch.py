@@ -10,9 +10,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
 
 
 class EditFileBatchRollbackTests(unittest.TestCase):
@@ -120,7 +120,7 @@ class EditFileBatchAnchoredTests(unittest.TestCase):
 
 class EditFailureLadderAmbiguityTests(unittest.TestCase):
     def test_ambiguous_hint_names_edit_and_lines(self) -> None:
-        from core.edit_failure_ladder import ladder_nudge
+        from magent.core.edit_failure_ladder import ladder_nudge
 
         hint = ladder_nudge(
             path="app.js",

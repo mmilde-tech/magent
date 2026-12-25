@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from tools.edit_preview import build_edit_preview
+from magent.tools.edit_preview import build_edit_preview
 
 
 def test_preview_edit_file(tmp_path: Path):
@@ -27,7 +27,7 @@ def test_preview_write_new(tmp_path: Path):
 
 
 def test_eslint_config_detection(tmp_path: Path):
-    from tools.validator_capabilities import workspace_has_eslint_config
+    from magent.tools.validator_capabilities import workspace_has_eslint_config
 
     assert not workspace_has_eslint_config(tmp_path)
     (tmp_path / "eslint.config.js").write_text("export default [];", encoding="utf-8")

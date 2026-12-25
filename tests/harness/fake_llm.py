@@ -9,7 +9,7 @@ import json
 from types import SimpleNamespace
 from typing import Any
 
-from core.llm_stream_stats import StreamProgress
+from magent.core.llm_stream_stats import StreamProgress
 
 
 def make_tool_call(

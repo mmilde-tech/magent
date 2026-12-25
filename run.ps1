@@ -16,4 +16,4 @@ if (-not (Test-Path $py)) {
     & .\.venv\Scripts\pip install -r requirements.txt
 }
 
-& $py (Join-Path $PSScriptRoot "main.py") @args
+& $py -m magent @args

@@ -9,8 +9,8 @@ import time
 import unittest
 from unittest.mock import MagicMock
 
-import config
-from interface.textual_ui import TextualAgentUI
+from magent import config
+from magent.interface.textual_ui import TextualAgentUI
 
 
 class StreamPreviewLogTests(unittest.TestCase):

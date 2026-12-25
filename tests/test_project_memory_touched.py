@@ -10,13 +10,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from config import PermissionMode
-from core.execution_loop import AgentRunResult, AgentSession
-from memory.project_history import _history_path
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentRunResult, AgentSession
+from magent.memory.project_history import _history_path
 
 
 class ProjectMemoryTouchedTests(unittest.TestCase):
-    @patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+    @patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
     def test_history_uses_turn_touched_not_backup_tail(self, _c) -> None:
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)

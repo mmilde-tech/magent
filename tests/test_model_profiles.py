@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.model_profiles import profile_prompt_addon, resolve_model_profile
+from magent.core.model_profiles import profile_prompt_addon, resolve_model_profile
 
 
 class ModelProfileTests(unittest.TestCase):

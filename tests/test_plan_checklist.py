@@ -3,9 +3,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from core.plan_checklist import MAX_PLAN_STEPS, MAX_STEP_CHARS, parse_plan_checklist
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.core.plan_checklist import MAX_PLAN_STEPS, MAX_STEP_CHARS, parse_plan_checklist
 from tests.harness.capture_ui import CaptureUI
 from tests.harness.fake_llm import make_chat_completion, make_tool_call
 
@@ -55,10 +55,10 @@ class _PlanUI(CaptureUI):
         self.plans.append(steps)
 
 
-@patch("core.execution_loop.lmstudio.llm_detail", return_value=None)
-@patch("core.execution_loop.lmstudio.ensure_model_loaded")
-@patch("core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
-@patch("core.execution_loop.create_lm_studio_client", return_value=MagicMock())
+@patch("magent.core.execution_loop.lmstudio.llm_detail", return_value=None)
+@patch("magent.core.execution_loop.lmstudio.ensure_model_loaded")
+@patch("magent.core.execution_loop.lmstudio.reconcile_model_choice", return_value=("fake-model", None))
+@patch("magent.core.execution_loop.create_lm_studio_client", return_value=MagicMock())
 class PlanUpdateUiTests(unittest.TestCase):
     def test_update_plan_pushes_steps_to_ui(self, *_mocks) -> None:
         scripted = [
@@ -72,7 +72,7 @@ class PlanUpdateUiTests(unittest.TestCase):
         def _next_chat(*_args, **_kwargs):
             return scripted.pop(0) if scripted else make_chat_completion("")
 
-        with patch("core.execution_loop.complete_chat", side_effect=_next_chat), \
+        with patch("magent.core.execution_loop.complete_chat", side_effect=_next_chat), \
                 tempfile.TemporaryDirectory() as td:
             session = AgentSession(
                 workspace=Path(td),

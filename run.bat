@@ -16,5 +16,5 @@ if not exist ".venv\Scripts\python.exe" (
   call .venv\Scripts\python -m playwright install chromium
 )
 call .venv\Scripts\activate.bat
-python main.py %*
+python -m magent %*
 rem mAgent — Textual UI default; add --classic for Rich mode.

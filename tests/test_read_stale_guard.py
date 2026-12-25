@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from core.read_before_edit import read_before_edit_block_reason, read_stale_block_reason
+from magent.core.read_before_edit import read_before_edit_block_reason, read_stale_block_reason
 
 
 class ReadStaleGuardTests(unittest.TestCase):
@@ -14,7 +14,7 @@ class ReadStaleGuardTests(unittest.TestCase):
             f = ws / "a.py"
             f.write_text("v1\n", encoding="utf-8")
             digests: dict[str, str] = {}
-            from core.file_digest import record_path_read_digest
+            from magent.core.file_digest import record_path_read_digest
 
             record_path_read_digest(digests, ws, "a.py")
             f.write_text("v2\n", encoding="utf-8")
@@ -28,7 +28,7 @@ class ReadStaleGuardTests(unittest.TestCase):
             f = ws / "b.py"
             f.write_text("one\n", encoding="utf-8")
             digests: dict[str, str] = {}
-            from core.file_digest import record_path_read_digest
+            from magent.core.file_digest import record_path_read_digest
 
             record_path_read_digest(digests, ws, "b.py")
             f.write_text("two\n", encoding="utf-8")

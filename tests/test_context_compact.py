@@ -8,11 +8,11 @@ from __future__ import annotations
 import unittest
 from unittest.mock import MagicMock, patch
 
-import config
-from core.context_compact import partition_for_compact, try_llm_compact_context
-from core.turn_guidance import CONTEXT_COMPACT_MARKER as COMPACT_MARKER
-from core.turn_guidance import is_context_compact_summary
-from core.context_manager import estimate_message_chars, trim_context
+from magent import config
+from magent.core.context_compact import partition_for_compact, try_llm_compact_context
+from magent.core.turn_guidance import CONTEXT_COMPACT_MARKER as COMPACT_MARKER
+from magent.core.turn_guidance import is_context_compact_summary
+from magent.core.context_manager import estimate_message_chars, trim_context
 
 
 def _tooly_turn(turn_id: str, payload_size: int) -> list[dict]:
@@ -100,7 +100,7 @@ class ContextCompactLlmTests(unittest.TestCase):
         prev = config.LLM_CONTEXT_COMPACT_ENABLED
         config.LLM_CONTEXT_COMPACT_ENABLED = True
         try:
-            with patch("core.llm_chat.complete_chat", return_value=(fake_msg, None, MagicMock())):
+            with patch("magent.core.llm_chat.complete_chat", return_value=(fake_msg, None, MagicMock())):
                 out, ok = try_llm_compact_context(
                     MagicMock(),
                     "model",

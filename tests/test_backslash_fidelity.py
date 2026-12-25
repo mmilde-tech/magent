@@ -13,9 +13,9 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from config import PermissionMode
-from core.tool_call_heal import heal_message_tool_calls
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.config import PermissionMode
+from magent.core.tool_call_heal import heal_message_tool_calls
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
 
 QUOTED = 'console.log("say \\"hi\\"");\n'
 SAMPLES = (

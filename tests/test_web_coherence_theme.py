@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.web_coherence import lint_web_coherence
+from magent.tools.web_coherence import lint_web_coherence
 
 
 class WebCoherenceThemeTests(unittest.TestCase):

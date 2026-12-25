@@ -5,15 +5,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.edit_fuzzy_match import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core.edit_fuzzy_match import (
     edit_mismatch_feedback,
     find_closest_blocks,
     try_fuzzy_auto_replace,
 )
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
 
 
 class EditFuzzyMatchTests(unittest.TestCase):

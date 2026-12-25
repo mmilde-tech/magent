@@ -11,9 +11,9 @@ from argparse import Namespace
 from pathlib import Path
 from unittest.mock import patch
 
-from config import PermissionMode
-from core.startup import bootstrap
-from memory.session_memory import SessionRecord
+from magent.config import PermissionMode
+from magent.core.startup import bootstrap
+from magent.memory.session_memory import SessionRecord
 
 
 class StartupReadonlyResumeTests(unittest.TestCase):
@@ -30,8 +30,8 @@ class StartupReadonlyResumeTests(unittest.TestCase):
                 no_analyze=True,
                 analyze=False,
             )
-            with patch("core.startup.lmstudio.is_reachable", return_value=True):
-                with patch("core.startup.lmstudio.pick_model_id", return_value="test-model"):
+            with patch("magent.core.startup.lmstudio.is_reachable", return_value=True):
+                with patch("magent.core.startup.lmstudio.pick_model_id", return_value="test-model"):
                     session, *_rest, err = bootstrap(args)
             self.assertIsNone(err)
             assert session is not None

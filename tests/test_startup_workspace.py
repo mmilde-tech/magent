@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from core.startup import resolve_startup_workspace
+from magent.core.startup import resolve_startup_workspace
 
 
 def test_explicit_workspace(tmp_path: Path):

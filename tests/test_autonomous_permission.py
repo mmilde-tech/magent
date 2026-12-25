@@ -10,10 +10,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from security.autonomous import AutonomousUI, autonomous_tool_decision, wrap_ui_for_permission
-from security.package_install import PackageInstallRequest
-from security.permissions import can_run_shell, can_write, mode_label
+from magent.config import PermissionMode
+from magent.security.autonomous import AutonomousUI, autonomous_tool_decision, wrap_ui_for_permission
+from magent.security.package_install import PackageInstallRequest
+from magent.security.permissions import can_run_shell, can_write, mode_label
 
 
 def _shell(cmd: str, ws: Path, pkg=None):
@@ -150,7 +150,7 @@ class AutonomousPermissionTests(unittest.TestCase):
         self.assertIs(wrap_ui_for_permission(inner, PermissionMode.FULL), inner)
 
     def test_resume_never_restores_autonomous(self) -> None:
-        from core.resume_safety import full_resume_notice
+        from magent.core.resume_safety import full_resume_notice
 
         self.assertIsNotNone(full_resume_notice(resumed=True, permission=PermissionMode.AUTONOMOUS))
 

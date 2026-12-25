@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from core.edit_repair_hints import repair_pattern_hints
+from magent.core.edit_repair_hints import repair_pattern_hints
 
 
 def test_nullable_ts_field_hint() -> None:

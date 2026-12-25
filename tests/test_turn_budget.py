@@ -9,16 +9,16 @@ import os
 import unittest
 from unittest.mock import patch
 
-import config
-from core.fix_plan import FixIssue, FixPlanState
-from core.harness_mode import max_iterations_with_fix_plan
-from core.harness_progress import maybe_extend_step_budget
-from core.stability_guidance import usages_first_suffix
-from core.turn_budget import (
+from magent import config
+from magent.core.fix_plan import FixIssue, FixPlanState
+from magent.core.harness_mode import max_iterations_with_fix_plan
+from magent.core.harness_progress import maybe_extend_step_budget
+from magent.core.stability_guidance import usages_first_suffix
+from magent.core.turn_budget import (
     edit_turn_should_retry_without_tools,
     strategy_pivot_due,
 )
-from evals.edit_repair.runner import LiveResult, recorded_eval_model
+from magent.evals.edit_repair.runner import LiveResult, recorded_eval_model
 
 
 class _UI:

@@ -47,22 +47,22 @@ The [README](../README.md) gives the short version. This page lists everything i
 - **`/verbose`** — toggles fuller model streaming text in the activity log (**on by default**; saved in `/settings` → `stream_verbose`; `MAGENT_STREAM_VERBOSE=0` for compact)
 - **ESLint in syntax gate** — when the repo has eslint config, touched `.js`/`.ts` files are linted at gate time (`MAGENT_ESLINT_GATE=0` to disable)
 - **Edit preview** — optional `MAGENT_EDIT_PREVIEW=1`: unified diff + Apply/Reject before each write/edit/patch
-- **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`core/turn_integrity.py`)
+- **Trust gates** — blocks “done” when syntax still fails, when the model claims a fix without a tool write, or when named files are still invalid on disk (`magent/core/turn_integrity.py`)
 - **Context trim** — shrinks old tool output; **auto LLM compaction** when near limit (summarize old turns, keep recent steps); `/clear` for a hard reset; `MAGENT_LLM_CONTEXT_COMPACT=0` to disable
 - **Backups log** — file backups + `backups/…/changes.jsonl` so `/history` works after restart; **`/undo`** reverts the last turn
 - **Privacy** — coder/VLM default to **127.0.0.1**; no outbound prompt upload for normal use. Remote MCP servers are the exception you add yourself: they receive what their tools are called with
 - **Model trust** — GGUF metadata + chat-template heuristics + optional SHA256 catalog; **`/model audit`**, **`/doctor`** — [docs/TRUST_AND_VERIFICATION.md](TRUST_AND_VERIFICATION.md) (Model trust)
 - **FULL shell** — confirm each new command (allow once → skip repeats this session); **exfil guard** blocks/warns on curl+wget+secrets patterns; Windows uses **PowerShell** (`&&` rewritten on PS 5; **Allow** ≠ command success). See [docs/SHELL_SAFETY.md](SHELL_SAFETY.md)
-- **AUTONOMOUS** (`/permissions autonomous`, Desktop: *Autonomous* with a ⚠ badge) — for unattended runs: no Allow/Deny prompts. Workspace edits, deletes, shell, local installs and tests are auto-allowed; `.env`/`.git`/MCP config, paths outside the workspace, `git push`/`reset --hard`, `sudo`, global installs, exfil patterns and unapproved MCP tools are auto-refused (the model gets an error and continues). Never restored on resume; `/permissions` cycling skips it. Policy: `security/autonomous.py`
+- **AUTONOMOUS** (`/permissions autonomous`, Desktop: *Autonomous* with a ⚠ badge) — for unattended runs: no Allow/Deny prompts. Workspace edits, deletes, shell, local installs and tests are auto-allowed; `.env`/`.git`/MCP config, paths outside the workspace, `git push`/`reset --hard`, `sudo`, global installs, exfil patterns and unapproved MCP tools are auto-refused (the model gets an error and continues). Never restored on resume; `/permissions` cycling skips it. Policy: `magent/security/autonomous.py`
 - **Protected paths** — the file tools refuse to read `.env` files, inside or outside the workspace, and refuse to change `.env`, `.git`, or the project's MCP and verify files
 - **Mid-session llama recovery** — **`/server`** / **`/server restart`** when coder **:8080** dies; one automatic recover on connection errors; **`/new`** clears chat only — see [docs/LLAMA_SERVER.md](LLAMA_SERVER.md)
-- **Runtime data** — mAgent install state under **`magent/.local-agent/`** (sessions, backups, logs, llama logs); workspace still uses **`<project>/.local-agent/`** for project memory — `scripts/clean_dev_state.ps1` for legacy clutter at repo root
+- **Runtime data** — mAgent's own state in **`%LOCALAPPDATA%\mAgent`** on Windows / `~/.local/state/magent` on Linux (sessions, backups, logs, llama logs; portable kit: `<install>/.local-agent/`); workspace still uses **`<project>/.local-agent/`** for project memory — `scripts/clean_dev_state.ps1` for legacy clutter at repo root
 
 Sessions, backups, git tools — type `/help` in the app.
 
 ## Sessions, save, and restart
 
-Session files live in **`magent/.local-agent/sessions/<id>.json`** (mAgent install, not your project). Override with `MAGENT_STATE_DIR`. They store the **model conversation** (messages, tools), workspace path, model, and permission. File-edit backups and audit logs are under the same state dir (not your project tree).
+Session files live in **`sessions/<id>.json`** inside the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows; not your project). Override with `MAGENT_STATE_DIR`. They store the **model conversation** (messages, tools), workspace path, model, and permission. File-edit backups and audit logs are under the same state dir (not your project tree).
 
 **When it saves:** after each **finished** agent turn, and when you **`/exit`** or **`Ctrl+Q`**. There is no `/save` command — quit cleanly if you want the latest chat on disk.
 
@@ -85,6 +85,6 @@ Use **`/diff path`** after resume before more destructive edits. One active agen
 
 **Contributing to mAgent:** start with [AGENTS.md](../AGENTS.md) and the full architecture reference [docs/CLAUDE_CODE_DEVELOPER.md](CLAUDE_CODE_DEVELOPER.md).
 
-Open the **mAgent** repo as the workspace (so `main.py` and `.venv` resolve). **Terminal → Run Task…** and pick e.g. **mAgent: Classic UI (IDE terminal)** or **mAgent: Textual UI** — you’ll be prompted for the project path (`-w`); default is the opened folder.
+Open the **mAgent** repo as the workspace (so `magent/main.py` and `.venv` resolve). **Terminal → Run Task…** and pick e.g. **mAgent: Classic UI (IDE terminal)** or **mAgent: Textual UI** — you’ll be prompted for the project path (`-w`); default is the opened folder.
 
 Tasks live in [`.vscode/tasks.json`](../.vscode/tasks.json). With llama setup, mAgent starts the model; with LM Studio-only setup, start LM Studio first.

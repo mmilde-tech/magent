@@ -6,10 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import config
-from config import PermissionMode
-from core.fix_plan import FixIssue, FixPlanState
-from core.issue_ledger import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core.fix_plan import FixIssue, FixPlanState
+from magent.core.issue_ledger import (
     TaskLedger,
     close_issues,
     load_ledger,
@@ -18,14 +18,14 @@ from core.issue_ledger import (
     save_ledger,
     user_wants_resume,
 )
-from core.repo_map_turn import repo_map_turn_suffix
-from core.turn_economy import ReadLedger, ShellRepeatGuard
-from core.turn_history import collapse_finished_turns
-from memory.project_history import TurnMemoryRecord, append_turn_memory, recent_work_suffix
-from memory.project_memory import load_stable_project_memory
-from tools.file_outline import file_symbols, find_symbol
-from tools.filesystem import tool_read_file, tool_search_in_files
-from tools.outline import tool_outline_file
+from magent.core.repo_map_turn import repo_map_turn_suffix
+from magent.core.turn_economy import ReadLedger, ShellRepeatGuard
+from magent.core.turn_history import collapse_finished_turns
+from magent.memory.project_history import TurnMemoryRecord, append_turn_memory, recent_work_suffix
+from magent.memory.project_memory import load_stable_project_memory
+from magent.tools.file_outline import file_symbols, find_symbol
+from magent.tools.filesystem import tool_read_file, tool_search_in_files
+from magent.tools.outline import tool_outline_file
 
 _JS = """const App = {
   x: 1,

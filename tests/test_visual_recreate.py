@@ -10,14 +10,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.conversation import augment_user_text_for_visual_recreate
-from core.edit_file_scope import UserEditFileScope
-from core.harness_mode import derive_harness_mode, max_iterations_harness
-from core.intent_signals import user_has_edit_intent, user_vision_qa_intent, user_visual_recreate_intent
-from core.turn_integrity import user_explore_read_intent
-from core.turn_mode import compute_turn_mode_state, turn_activity_note
-from core.turn_setup import build_user_message_content
-from core.visual_recreate import (
+from magent.core.conversation import augment_user_text_for_visual_recreate
+from magent.core.edit_file_scope import UserEditFileScope
+from magent.core.harness_mode import derive_harness_mode, max_iterations_harness
+from magent.core.intent_signals import user_has_edit_intent, user_vision_qa_intent, user_visual_recreate_intent
+from magent.core.turn_integrity import user_explore_read_intent
+from magent.core.turn_mode import compute_turn_mode_state, turn_activity_note
+from magent.core.turn_setup import build_user_message_content
+from magent.core.visual_recreate import (
     CompareResult,
     guidance_for_deltas,
     merge_design_spec,
@@ -25,7 +25,7 @@ from core.visual_recreate import (
     parse_compare_reply,
     slice_recreate_crops,
 )
-from tools.builtin_web_smoke import capture_static_page_screenshot
+from magent.tools.builtin_web_smoke import capture_static_page_screenshot
 
 
 DASH = (
@@ -60,7 +60,7 @@ class VisualRecreateIntentTests(unittest.TestCase):
         self.assertFalse(user_vision_qa_intent(msg, vision_summary_in_message=True))
 
     def test_bridged_dashboard_is_edit_harness(self) -> None:
-        import config
+        from magent import config
 
         prev = config.HARNESS_SIMPLE_MODES
         config.HARNESS_SIMPLE_MODES = True
@@ -175,7 +175,7 @@ class VisualCompareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ref = Path(tmp) / "ref.png"
             ref.write_bytes(b"png")
-            with patch("core.visual_recreate.compare_built_page", return_value=fake):
+            with patch("magent.core.visual_recreate.compare_built_page", return_value=fake):
                 step = next_recreate_step(
                     enabled=True,
                     passes_done=0,
@@ -193,7 +193,7 @@ class VisualCompareTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             ref = Path(tmp) / "ref.png"
             ref.write_bytes(b"png")
-            with patch("core.visual_recreate.compare_built_page", return_value=fake):
+            with patch("magent.core.visual_recreate.compare_built_page", return_value=fake):
                 step = next_recreate_step(
                     enabled=True,
                     passes_done=0,
@@ -207,7 +207,7 @@ class VisualCompareTests(unittest.TestCase):
         self.assertEqual(step.guidance, "")
 
     def test_no_edits_does_not_compare(self) -> None:
-        with patch("core.visual_recreate.compare_built_page") as compare:
+        with patch("magent.core.visual_recreate.compare_built_page") as compare:
             step = next_recreate_step(
                 enabled=True,
                 passes_done=0,

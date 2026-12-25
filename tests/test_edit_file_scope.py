@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.edit_file_scope import (
+from magent.core.edit_file_scope import (
     parse_user_edit_file_scope,
     path_allowed_by_edit_scope,
     user_css_only_scope,

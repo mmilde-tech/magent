@@ -5,8 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from core.syntax_remediation import apply_syntax_autofixes, maybe_autofix_syntax_after_edit
-from tools.verification import evaluate_syntax_gate, tool_validate_syntax
+from magent.core.syntax_remediation import apply_syntax_autofixes, maybe_autofix_syntax_after_edit
+from magent.tools.verification import evaluate_syntax_gate, tool_validate_syntax
 
 
 class SyntaxAutofixTests(unittest.TestCase):

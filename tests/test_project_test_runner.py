@@ -13,10 +13,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from core.project_test_runner import build_edit_check_command, detect_test_runner
-from core.test_regression_gate import ProjectTestBaseline, find_regressed_test_ids
-from tools.run_tests import tool_run_tests
-from config import PermissionMode
+from magent.core.project_test_runner import build_edit_check_command, detect_test_runner
+from magent.core.test_regression_gate import ProjectTestBaseline, find_regressed_test_ids
+from magent.tools.run_tests import tool_run_tests
+from magent.config import PermissionMode
 
 
 class ProjectTestRunnerTests(unittest.TestCase):
@@ -68,7 +68,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
             (ws / "tests" / "helpers.mjs").write_text("", encoding="utf-8")
             (ws / "node_modules" / "x" / "tests").mkdir(parents=True)
             (ws / "node_modules" / "x" / "tests" / "dep.test.js").write_text("", encoding="utf-8")
-            with patch("core.project_test_runner.shutil.which", return_value="node"):
+            with patch("magent.core.project_test_runner.shutil.which", return_value="node"):
                 spec = detect_test_runner(ws)
             assert spec is not None
             self.assertEqual(spec.runner, "node")
@@ -84,13 +84,13 @@ class ProjectTestRunnerTests(unittest.TestCase):
             )
             (ws / "tests").mkdir()
             (ws / "tests" / "a.test.js").write_text("", encoding="utf-8")
-            with patch("core.project_test_runner.shutil.which", return_value="npm"):
+            with patch("magent.core.project_test_runner.shutil.which", return_value="npm"):
                 spec = detect_test_runner(ws)
             assert spec is not None
             self.assertEqual(spec.runner, "npm")
 
     def test_parse_node_tap_output(self) -> None:
-        from core.project_test_runner import _parse_node_tap_output
+        from magent.core.project_test_runner import _parse_node_tap_output
 
         out = (
             "# Subtest: tests\\\\math.test.mjs\n"
@@ -104,7 +104,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("node"), "node not installed")
     def test_run_node_tests_reports_failing_file(self) -> None:
-        from core.project_test_runner import run_detected_tests
+        from magent.core.project_test_runner import run_detected_tests
 
         with tempfile.TemporaryDirectory() as td:
             ws = Path(td)
@@ -143,7 +143,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
             self.assertTrue(r["success"])
 
     def test_pytest_collects_tests_helpers_module(self) -> None:
-        from core.project_test_runner import run_detected_tests
+        from magent.core.project_test_runner import run_detected_tests
         from tests.helpers.pytest_venv import ensure_pytest_venv
 
         with tempfile.TemporaryDirectory() as td:
@@ -194,7 +194,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
             passed_ids=frozenset({"tests/a.py::test_one", "tests/a.py::test_two"}),
             ran=True,
         )
-        from core.project_test_runner import TestRunOutcome
+        from magent.core.project_test_runner import TestRunOutcome
 
         after = TestRunOutcome(
             success=False,
@@ -215,14 +215,14 @@ class ProjectTestRunnerTests(unittest.TestCase):
             body += "".join(f"    def test_ok{i}(self): print('noise ' * 50)\n" for i in range(60))
             body += "".join(f"    def test_z{i}(self): self.assertEqual({i}, 'want{i}')\n" for i in range(5))
             (ws / "tests" / "test_many.py").write_text(body, encoding="utf-8")
-            from core.project_test_runner import TestRunnerSpec
+            from magent.core.project_test_runner import TestRunnerSpec
 
             spec = TestRunnerSpec(
                 runner="unittest",
                 argv=[sys.executable, "-m", "unittest", "discover", "-s", "tests", "-q"],
                 cwd=ws,
             )
-            with patch("core.project_test_runner.detect_test_runner", return_value=spec):
+            with patch("magent.core.project_test_runner.detect_test_runner", return_value=spec):
                 r = tool_run_tests(ws, permission=PermissionMode.EDIT)
             self.assertFalse(r["success"])
             self.assertIn("want0", r["output_tail"])
@@ -249,7 +249,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
             self.assertEqual(one["passed"], 1, one)
 
     def test_pytest_failure_sections(self) -> None:
-        from core.project_test_runner import focus_output
+        from magent.core.project_test_runner import focus_output
 
         raw = (
             "...F\n=========== FAILURES ===========\n______ test_bad ______\n"
@@ -264,7 +264,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
         self.assertNotIn("noise", out)
 
     def test_result_counts_passing_tests(self) -> None:
-        from core.project_test_runner import TestRunOutcome, outcome_to_tool_dict
+        from magent.core.project_test_runner import TestRunOutcome, outcome_to_tool_dict
 
         ids = [f"tests/test_a.py::test_{i}" for i in range(600)]
         r = outcome_to_tool_dict(
@@ -276,7 +276,7 @@ class ProjectTestRunnerTests(unittest.TestCase):
         self.assertLess(len(json.dumps(r)), 3000)
 
     def test_text_only_change_needs_no_project_check(self) -> None:
-        from core.turn_budget import only_text_changed
+        from magent.core.turn_budget import only_text_changed
 
         self.assertTrue(only_text_changed({"ANSWER.md", "docs/shot.png"}))
         self.assertFalse(only_text_changed({"ANSWER.md", "app.py"}))

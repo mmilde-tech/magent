@@ -5,10 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from config import PermissionMode
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
-from tools.block_resolve import resolve_block_span
+from magent.config import PermissionMode
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
+from magent.tools.block_resolve import resolve_block_span
 
 
 class BlockResolveTests(unittest.TestCase):

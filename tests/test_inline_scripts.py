@@ -6,14 +6,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import config
-from config import PermissionMode
-from core.fix_plan import FixIssue, FixPlanState
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from core.turn_completion import TurnTrustReport
-from core.turn_gates import WebSmokeGateCounters, run_web_smoke_gate
-from security.backups import BackupStore
-from tools.inline_scripts import file_url_turn_suffix, mask_js
+from magent import config
+from magent.config import PermissionMode
+from magent.core.fix_plan import FixIssue, FixPlanState
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.core.turn_completion import TurnTrustReport
+from magent.core.turn_gates import WebSmokeGateCounters, run_web_smoke_gate
+from magent.security.backups import BackupStore
+from magent.tools.inline_scripts import file_url_turn_suffix, mask_js
 
 PAGE = '<!DOCTYPE html>\n<html><head><title>t</title></head><body>\n{}\n</body></html>\n'
 ENTRY = PAGE.format('<script type="module" crossorigin src="./main.js"></script>')

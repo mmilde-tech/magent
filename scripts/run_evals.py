@@ -20,11 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evals.registry import DEFAULT_SUITE, SUITES
+from magent.evals.registry import DEFAULT_SUITE, SUITES
 
 
 def intent_fixture_report() -> tuple[int, int]:
-    from evals.intent_eval import load_intent_fixtures, run_intent_fixture
+    from magent.evals.intent_eval import load_intent_fixtures, run_intent_fixture
 
     fixtures = load_intent_fixtures()
     passed = sum(1 for fx in fixtures if not run_intent_fixture(fx))

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from memory.session_memory import session_display_title, session_has_transcript
+from magent.memory.session_memory import session_display_title, session_has_transcript
 
 
 class SessionListTitlesTests(unittest.TestCase):

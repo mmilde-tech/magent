@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from evals.intent_eval import FIXTURES_DIR, load_intent_fixtures, run_intent_fixture
+from magent.evals.intent_eval import FIXTURES_DIR, load_intent_fixtures, run_intent_fixture
 
 
 class IntentFixtureEvalTests(unittest.TestCase):

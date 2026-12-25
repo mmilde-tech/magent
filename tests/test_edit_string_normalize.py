@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import unittest
 
-from core.edit_string_normalize import (
+from magent.core.edit_string_normalize import (
     denormalize_llm_tool_string,
     patch_lines_equivalent,
     resolve_edit_quotes_for_match,
     strip_copied_read_file_line_numbers,
 )
-from tools.patch_apply import apply_unified_patch_to_text
+from magent.tools.patch_apply import apply_unified_patch_to_text
 
 
 class EditStringNormalizeTests(unittest.TestCase):

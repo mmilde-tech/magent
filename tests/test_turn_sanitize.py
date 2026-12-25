@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import unittest
 
-from core.turn_repair import sanitize_tool_history
+from magent.core.turn_repair import sanitize_tool_history
 
 
 class SanitizeToolHistoryTests(unittest.TestCase):

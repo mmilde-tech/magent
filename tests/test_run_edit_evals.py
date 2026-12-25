@@ -9,8 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from evals.edit_repair.runner import list_fixtures, run_plumbing, summarize_live
-from evals.edit_repair.runner import LiveResult
+from magent.evals.edit_repair.runner import list_fixtures, run_plumbing, summarize_live
+from magent.evals.edit_repair.runner import LiveResult
 
 ROOT = Path(__file__).resolve().parents[1]
 

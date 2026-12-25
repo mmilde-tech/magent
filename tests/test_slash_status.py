@@ -10,9 +10,9 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from config import PermissionMode
-from core.execution_loop import AgentSession
-from interface.commands import handle_slash_command
+from magent.config import PermissionMode
+from magent.core.execution_loop import AgentSession
+from magent.interface.commands import handle_slash_command
 
 
 class SlashStatusTests(unittest.TestCase):

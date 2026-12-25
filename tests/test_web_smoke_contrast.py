@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.web_smoke_styles import audit_page_contrast, contrast_ratio
+from magent.tools.web_smoke_styles import audit_page_contrast, contrast_ratio
 
 
 def _audit_html(html: str) -> list[str]:
@@ -17,7 +17,7 @@ def _audit_html(html: str) -> list[str]:
         from playwright.sync_api import sync_playwright
     except ImportError:
         raise unittest.SkipTest("playwright not installed")
-    from tools.web_smoke_styles import CONTRAST_AUDIT_JS  # noqa: F401 — smoke bundle
+    from magent.tools.web_smoke_styles import CONTRAST_AUDIT_JS  # noqa: F401 — smoke bundle
 
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / "index.html"

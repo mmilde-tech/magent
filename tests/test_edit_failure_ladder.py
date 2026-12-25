@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.edit_failure_ladder import ladder_nudge
+from magent.core.edit_failure_ladder import ladder_nudge
 
 
 class EditFailureLadderTests(unittest.TestCase):

@@ -7,11 +7,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import config
-from config import PermissionMode
-from core.read_before_edit import read_before_edit_block_reason
-from core.tool_registry import ToolContext, execute_tool
-from security.backups import BackupStore
+from magent import config
+from magent.config import PermissionMode
+from magent.core.read_before_edit import read_before_edit_block_reason
+from magent.core.tool_registry import ToolContext, execute_tool
+from magent.security.backups import BackupStore
 
 
 @unittest.skipUnless(shutil.which("node"), "node required for JS syntax check")
@@ -73,7 +73,7 @@ class StaleGuardConsecutiveEditTests(unittest.TestCase):
             f.write_text("one\n", encoding="utf-8")
             digests: dict[str, str] = {}
             paths = {"c.js"}
-            from core.file_digest import record_path_read_digest, refresh_path_digest_after_write
+            from magent.core.file_digest import record_path_read_digest, refresh_path_digest_after_write
 
             record_path_read_digest(digests, ws, "c.js")
             f.write_text("one\ntwo\n", encoding="utf-8")

@@ -12,11 +12,11 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 
-import config
-from config import PermissionMode
-from core import mcp_oauth
-from core.mcp_client import McpStdioClient, _launch_command
-from core.mcp_config import (
+from magent import config
+from magent.config import PermissionMode
+from magent.core import mcp_oauth
+from magent.core.mcp_client import McpStdioClient, _launch_command
+from magent.core.mcp_config import (
     McpConfigError,
     expand_vars,
     find_server,
@@ -28,7 +28,7 @@ from core.mcp_config import (
     set_tool_flag,
     user_config_path,
 )
-from core.mcp_hub import (
+from magent.core.mcp_hub import (
     _mcp_result_to_text,
     close_mcp_hubs,
     get_mcp_hub,
@@ -36,9 +36,9 @@ from core.mcp_hub import (
     mcp_tool_auto_approved,
     tool_mcp_status,
 )
-from core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
-from interface.commands import _slash_command_parts
-from interface.mcp_commands import handle_mcp_command, parse_add_args
+from magent.core.tool_registry import ToolContext, execute_tool, openai_tool_schemas
+from magent.interface.commands import _slash_command_parts
+from magent.interface.mcp_commands import handle_mcp_command, parse_add_args
 from tests.fixtures.mcp_http_server import FakeMcpServer
 
 STDIO = {
@@ -356,7 +356,7 @@ class ResultAndCommandTests(McpTestCase):
 
 class AgentProfileTests(unittest.TestCase):
     def test_profile_can_switch_mcp_off(self) -> None:
-        from core.agent_profile import apply_agent_profile
+        from magent.core.agent_profile import apply_agent_profile
 
         with tempfile.TemporaryDirectory() as td, mock.patch.object(
             config, "MCP_ENABLED", True

@@ -10,9 +10,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from core.llm_chat import complete_chat
-from core.thinking_policy import needs_thinking, step_thinking
-from core.turn_guidance import push_guidance
+from magent.core.llm_chat import complete_chat
+from magent.core.thinking_policy import needs_thinking, step_thinking
+from magent.core.turn_guidance import push_guidance
 
 QWEN4 = "qwen4-35b-a3b-ud-iq4_xs-00001-of-00002"
 QWEN3_CODER = "qwen3-coder-30b-a3b-instruct-q4_k_s"
@@ -107,11 +107,11 @@ class StepThinkingTests(unittest.TestCase):
         self.assertIsNone(step_thinking(QWEN3_CODER, msgs, iteration=3))
 
     def test_disabled_by_setting(self) -> None:
-        with patch("config.ADAPTIVE_THINKING_ENABLED", False):
+        with patch("magent.config.ADAPTIVE_THINKING_ENABLED", False):
             self.assertIsNone(step_thinking(QWEN4, _history(), iteration=1))
 
     def test_disabled_with_model_profiles(self) -> None:
-        with patch("config.MODEL_PROFILES_ENABLED", False):
+        with patch("magent.config.MODEL_PROFILES_ENABLED", False):
             self.assertIsNone(step_thinking(QWEN4, _history(), iteration=1))
 
 
@@ -124,10 +124,10 @@ def _response() -> SimpleNamespace:
 def _sent_kwargs(model: str, **call) -> dict:
     client = MagicMock()
     client.chat.completions.create.return_value = _response()
-    with patch("core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
-        "core.llm_chat.LLM_TOP_P", None
-    ), patch("core.llm_chat.LLM_TOP_K", None), patch(
-        "core.llm_chat.LLM_REPEAT_PENALTY", None
+    with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
+        "magent.core.llm_chat.LLM_TOP_P", None
+    ), patch("magent.core.llm_chat.LLM_TOP_K", None), patch(
+        "magent.core.llm_chat.LLM_REPEAT_PENALTY", None
     ):
         complete_chat(
             client,
@@ -167,9 +167,9 @@ class AdaptiveSamplingTests(unittest.TestCase):
     def test_top_k_and_repeat_penalty_go_through_extra_body(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response()
-        with patch("core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
-            "core.llm_chat.LLM_TOP_K", 40
-        ), patch("core.llm_chat.LLM_REPEAT_PENALTY", 1.1):
+        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
+            "magent.core.llm_chat.LLM_TOP_K", 40
+        ), patch("magent.core.llm_chat.LLM_REPEAT_PENALTY", 1.1):
             complete_chat(
                 client,
                 model="m",

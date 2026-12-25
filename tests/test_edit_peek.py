@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from core.edit_peek import _selector_line_window, resolve_peek_window
+from magent.core.edit_peek import _selector_line_window, resolve_peek_window
 
 
 class EditPeekTests(unittest.TestCase):

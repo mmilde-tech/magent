@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.verification import audit_html_sources
+from magent.tools.verification import audit_html_sources
 
 
 class HtmlScriptAuditTests(unittest.TestCase):

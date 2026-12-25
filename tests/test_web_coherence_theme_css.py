@@ -9,9 +9,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.builtin_web_smoke import builtin_web_smoke_nudge_message
-from tools.project_verify import VerifyGateReport
-from tools.web_coherence import (
+from magent.tools.builtin_web_smoke import builtin_web_smoke_nudge_message
+from magent.tools.project_verify import VerifyGateReport
+from magent.tools.web_coherence import (
     format_theme_background_unchanged_smoke_error,
     lint_css_theme_structure,
     lint_web_coherence,

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import unittest
 
-from tools.js_delegation_audit import delegation_data_attr_warnings
+from magent.tools.js_delegation_audit import delegation_data_attr_warnings
 
 
 class JsDelegationAuditTests(unittest.TestCase):
