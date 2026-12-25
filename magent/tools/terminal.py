@@ -38,6 +38,13 @@ BLOCKED_PATTERNS = [
     re.compile(r"\bremove-item\b[^;&|]*\s['\"]?[a-z]:[\\/]?\*?['\"]?(?:\s|$)", re.I),
     re.compile(r"\bmkfs\b", re.I),
     re.compile(r"\bdd\s+if=", re.I),
+    # POSIX / macOS equivalents
+    re.compile(r"\bdoas\s+", re.I),
+    re.compile(r"\bdiskutil\s+(?:erase\w*|partition\w*|zero\w*|secureerase|reformat|apfs\s+delete\w*)\b", re.I),
+    re.compile(r"\bcsrutil\b|\bspctl\s+--master-disable\b|\bnvram\b", re.I),
+    re.compile(r"(?:^|[;&|]\s*)(?:reboot|halt|poweroff)(?:\s|$)|\bshutdown\s+(?:-[hrpP]\b|now\b)", re.I),
+    re.compile(r"\bchmod\s+-R\s+0?777\s+['\"]?(?:/|~)/?['\"]?(?:\s|$)", re.I),
+    re.compile(r":\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;\s*:"),  # fork bomb
 ]
 
 MAX_OUTPUT = 24_000

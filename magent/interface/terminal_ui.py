@@ -487,7 +487,7 @@ class AgentUI:
 | `/verbose` | Toggle fuller model text in the activity log while steps run (`/verbose on` / `off`) |
 | `/exit` | Quit |
 
-Natural language tasks use the agent (tools: files, git, verify, PowerShell in full mode)."""
+Natural language tasks use the agent (tools: files, git, verify, shell commands in full mode)."""
         console.print(Panel(Markdown(body), title="Help", border_style="dim", box=panel_box()))
 
 

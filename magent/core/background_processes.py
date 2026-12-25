@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import atexit
 import itertools
-import platform
 import re
 import subprocess
 import threading
@@ -26,6 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from magent.platform.process import new_group_kwargs
 from magent.core.shell_runtime import _kill_process_tree, sanitized_shell_env, shell_argv
 
 MAX_RUNNING = 4
@@ -178,11 +178,7 @@ def _spawn(workspace: Path, command: str, keep: bool) -> BackgroundProcess:
 
     env = sanitized_shell_env()
     env.update(BROWSER="none", NO_COLOR="1", FORCE_COLOR="0", PYTHONUNBUFFERED="1")
-    kw: dict[str, Any] = {}
-    if platform.system() == "Windows":
-        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
-    else:
-        kw["start_new_session"] = True
+    kw: dict[str, Any] = new_group_kwargs(hidden=True)
     proc = subprocess.Popen(
         shell_argv(command),
         cwd=str(workspace.resolve()),

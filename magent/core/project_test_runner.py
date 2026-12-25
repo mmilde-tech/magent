@@ -12,9 +12,11 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from magent.platform import is_windows
+from magent.platform.binaries import tool_candidates, venv_python
 
 OUTPUT_MAX = 4000
 _MAX_FAILED_IDS = 30
@@ -52,14 +54,13 @@ def resolve_project_python(workspace: Path) -> list[str]:
         base = ws / rel
         if not base.is_dir():
             continue
-        for sub in ("Scripts/python.exe", "Scripts/python", "bin/python3", "bin/python"):
-            exe = base / sub
-            if exe.is_file():
-                return [str(exe)]
-    if shutil.which("python"):
-        return ["python"]
-    if shutil.which("python3"):
-        return ["python3"]
+        exe = venv_python(base)
+        if exe is not None:
+            return [str(exe)]
+    # POSIX: plain `python` may be missing or Python 2 — prefer python3 there.
+    for name in (("python", "python3") if is_windows() else ("python3", "python")):
+        if shutil.which(name):
+            return [name]
     return ["python"]
 
 
@@ -423,13 +424,10 @@ def test_baseline_cache_key(workspace: Path) -> str:
 
 def _local_bin(workspace: Path, name: str) -> Path | None:
     base = workspace / "node_modules" / ".bin"
-    if sys.platform == "win32":
-        for candidate in (base / f"{name}.cmd", base / f"{name}.exe", base / name):
-            if candidate.is_file():
-                return candidate
-        return None
-    path = base / name
-    return path if path.is_file() else None
+    for candidate in tool_candidates(base, name):
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def build_tsc_command(workspace: Path) -> list[str] | None:

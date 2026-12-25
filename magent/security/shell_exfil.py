@@ -15,17 +15,33 @@ from magent import config
 _NETWORK_RE = re.compile(
     r"(?:^|[^a-z0-9_])("
     r"curl|wget|invoke-webrequest|invoke-restmethod|iwr|irm|"
-    r"scp|pscp|sftp|ftp|ncat|nc\.exe|nc\s+"
+    r"scp|pscp|sftp|ftp|ncat|nc\.exe|nc\s+|rsync|socat|/dev/tcp/"
     r")(?:[^a-z0-9_]|$)",
     re.I,
+)
+
+# Credential stores on Windows, macOS and Linux (paths and tools).
+_CREDENTIAL_PATHS = (
+    r"id_rsa|id_ed25519|id_ecdsa|"
+    r"\.ssh/|"
+    r"\.aws/credentials|"
+    r"\.config/gcloud|"
+    r"\.azure/|"
+    r"\.kube/config|"
+    r"\.docker/config\.json|"
+    r"\.git-credentials|"
+    r"\.gnupg|"
+    r"\.npmrc|\.pypirc|"
+    r"library/keychains|"
+    r"security\s+(?:find-(?:generic|internet)-password|dump-keychain)"
 )
 
 _SECRET_MARKERS_RE = re.compile(
     r"(?:"
     r"\.env(?:\.[a-z0-9]+)?\b|"
-    r"id_rsa|id_ed25519|"
+    + _CREDENTIAL_PATHS
+    + r"|"
     r"credentials\.json|"
-    r"\.aws/credentials|"
     r"\.netrc\b|"
     r"\.pem\b|"
     r"api[_-]?key|"
@@ -38,14 +54,31 @@ _SECRET_MARKERS_RE = re.compile(
     re.I,
 )
 
+_SENDERS = r"(?:\b(?:curl|wget|invoke-webrequest|iwr|irm|scp|rsync|nc|ncat|socat)\b|/dev/tcp/)"
+
 _READ_THEN_SEND_RE = re.compile(
-    r"(?:get-content|type\s+|cat\s+|more\s+|get\s+content).{0,120}(?:curl|wget|invoke-webrequest|iwr|irm|scp)",
+    r"(?:get-content|type\s+|cat\s+|more\s+|get\s+content|base64\s+|tar\s+|zip\s+).{0,120}" + _SENDERS,
     re.I | re.DOTALL,
 )
 
 # File upload flags pointing at sensitive paths, e.g. curl -d @.env
 _UPLOAD_AT_SECRET_RE = re.compile(
-    r"(?:@|--data(?:-binary|-raw)?|-F\s*|--form\s*)\s*['\"]?[^'\"|;\s]*(?:\.env|id_rsa|credentials|\.pem)",
+    r"(?:@|--data(?:-binary|-raw)?|-F\s*|--form\s*|-T\s*|--upload-file\s*)\s*['\"]?[^'\"|;\s]*"
+    r"(?:\.env|id_rsa|id_ed25519|id_ecdsa|credentials|\.pem|\.netrc|\.ssh/|\.git-credentials|\.npmrc|\.pypirc|"
+    r"\.kube/config)",
+    re.I,
+)
+
+# Private keys / cloud credentials / keychain dumps go to a network tool: never run.
+_CREDENTIAL_TO_NETWORK_RE = re.compile(
+    r"(?:"
+    + _CREDENTIAL_PATHS
+    + r")[^\n]{0,200}"
+    + _SENDERS
+    + r"|"
+    + _SENDERS
+    + r"[^\n]{0,200}(?:id_rsa|id_ed25519|id_ecdsa|\.ssh/|\.aws/credentials|\.git-credentials|"
+    r"\.config/gcloud|\.kube/config|library/keychains)",
     re.I,
 )
 
@@ -54,7 +87,8 @@ _BLOCKED_COMBO_RE = re.compile(
     r"curl[^\n|;]{0,200}\.env|"
     r"wget[^\n|;]{0,200}\.env|"
     r"iwr[^\n|;]{0,200}\.env|"
-    r"get-content[^\n|;]{0,80}\.env[^\n|;]{0,120}(?:curl|wget|iwr|invoke-webrequest|scp)"
+    r"get-content[^\n|;]{0,80}\.env[^\n|;]{0,120}(?:curl|wget|iwr|invoke-webrequest|scp)|"
+    r"cat\s[^\n|;]{0,80}\.env[^\n;]{0,120}" + _SENDERS +
     r")",
     re.I,
 )
@@ -75,6 +109,11 @@ def shell_exfil_blocked(command: str) -> str | None:
     if _UPLOAD_AT_SECRET_RE.search(cmd):
         return (
             "Command blocked: HTTP upload flag references a secrets path (.env, key file, or credentials)."
+        )
+    if _CREDENTIAL_TO_NETWORK_RE.search(cmd):
+        return (
+            "Command blocked: it combines a private key, cloud credential or keychain with a network tool. "
+            "mAgent never sends credentials off the machine."
         )
     return None
 

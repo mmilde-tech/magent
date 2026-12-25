@@ -12,7 +12,7 @@
 
 **An AI coding assistant that runs on your own computer.**
 
-**Public preview 0.3.0** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
+**Public preview 0.3.1** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
 
 You describe what you want ("fix the menu on my website", "add a dark mode", "why does this crash?"),
 and mAgent reads your project, makes the changes, and **checks its own work** before it tells you it is done.

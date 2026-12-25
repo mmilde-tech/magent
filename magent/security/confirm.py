@@ -125,8 +125,20 @@ def tool_needs_confirmation(
             r"(?:^|[;&|]\s*)format(?:\s|$)",
             r"git\s+push",
             r"git\s+reset\s+--hard",
-            r"curl\s+.+\|\s*(sh|bash)",
-            r"wget\s+.+\|\s*(sh|bash)",
+            r"curl\s+.+\|\s*(sh|bash|zsh)",
+            r"wget\s+.+\|\s*(sh|bash|zsh)",
+            # POSIX / macOS: permissions, persistence, keychain, system settings
+            r"\bchmod\s+(?:-[rR]\s+)?0?777\b",
+            r"\bchmod\s+[ugoa]*\+s\b",
+            r"\bchown\s+-[rR]\b",
+            r"(?:^|[;&|]\s*)su(?:\s|$)",
+            r"\blaunchctl\s+(?:load|bootstrap|submit|enable)\b",
+            r"\bcrontab\s+(?!-l\b)",
+            r"\bsystemctl\s+(?:--user\s+)?(?:enable|disable|start|stop|restart|mask)\b",
+            r"\bsecurity\s+(?:find-(?:generic|internet)-password|dump-keychain|export)\b",
+            r"\bdefaults\s+write\b",
+            r">>?\s*['\"]?(?:~|\$home)?/?[^\s'\"]*\.(?:bashrc|zshrc|bash_profile|zprofile|profile)\b",
+            r"(?:>|\btee\s+(?:-a\s+)?)\s*/etc/",
         ]
         for pat in risky:
             if re.search(pat, lower):

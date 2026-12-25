@@ -21,7 +21,6 @@ A refusal goes back to the model as a tool error so the run continues instead of
 from __future__ import annotations
 
 import json
-import os
 import re
 from collections.abc import Collection
 from dataclasses import dataclass
@@ -29,6 +28,7 @@ from pathlib import Path
 from typing import Any
 
 from magent.config import PermissionMode
+from magent.platform import is_posix
 
 DENY_HINT = (
     "Do not retry it. Continue with another approach that stays inside the workspace, "
@@ -55,6 +55,19 @@ _HARD_DENY_SHELL: tuple[tuple[str, str], ...] = (
     (r"\b(iex|invoke-expression)\b.*\b(iwr|irm|invoke-webrequest|invoke-restmethod|downloadstring|curl|wget)\b", "running downloaded code"),
     (r"\b(reg|set-itemproperty|new-itemproperty)\b.*\bhk(lm|cu|ey_)", "registry change"),
     (r"\bsetx\b|\[environment\]::setenvironmentvariable", "permanent environment change"),
+    # POSIX / macOS
+    (r"\bdoas\b|(?:^|[;&|]\s*)su(?:\s|$)", "switching user (doas/su)"),
+    (r"(?:^|[;&|]\s*)(?:reboot|halt|poweroff)(?:\s|$)", "shutdown/restart"),
+    (r"\bdiskutil\s+(?:erase\w*|partition\w*|zero\w*|secureerase|reformat|apfs\s+delete\w*)\b", "disk format"),
+    (r"\bcsrutil\b|\bspctl\s+--master-disable\b|\bnvram\b", "system security setting"),
+    (r"\blaunchctl\s+(?:load|bootstrap|submit|enable)\b", "launchd persistence"),
+    (r"\bcrontab\s+(?!-l\b)", "cron persistence"),
+    (r"\bsystemctl\s+(?:--user\s+)?(?:enable|disable|start|stop|restart|mask)\b", "service change"),
+    (r"\bsecurity\s+(?:find-(?:generic|internet)-password|dump-keychain|export)\b", "keychain access"),
+    (r"\bdefaults\s+write\b", "system settings change"),
+    (r"\bchmod\s+(?:-r\s+)?0?777\b|\bchmod\s+[ugoa]*\+s\b", "unsafe permission change"),
+    (r">>?\s*['\"]?(?:~|\$home)?/?[^\s'\"]*\.(?:bashrc|zshrc|bash_profile|zprofile|profile)\b", "shell profile change"),
+    (r"(?:>|\btee\s+(?:-a\s+)?)\s*/etc/", "writing to /etc"),
 )
 
 # Recursive / forced deletes: allowed only when every target stays inside the workspace.
@@ -124,7 +137,7 @@ def _delete_reaches_outside(cmd: str, workspace: Path | None) -> bool:
             if is_find:
                 continue
             return True
-        if os.name != "nt" and re.match(r"(?:[a-z]:[\\/]|\\\\)", low):
+        if is_posix() and re.match(r"(?:[a-z]:[\\/]|\\\\)", low):
             return True  # C:\Users or \\server\share: never inside a POSIX workspace
         try:
             p = Path(tok)

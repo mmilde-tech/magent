@@ -6,8 +6,6 @@
 from __future__ import annotations
 
 import os
-import subprocess
-import sys
 import threading
 import time
 from pathlib import Path
@@ -55,31 +53,10 @@ from magent.security.permissions import mode_label
 
 
 def _set_system_clipboard(text: str) -> None:
-    """Best-effort OS clipboard (Windows clip / OSC 52 is separate)."""
-    if sys.platform == "win32":
-        try:
-            subprocess.run(
-                ["powershell", "-NoProfile", "-Command", "Set-Clipboard -Value $input"],
-                input=text,
-                text=True,
-                timeout=8,
-                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                check=False,
-            )
-            return
-        except OSError:
-            pass
-    try:
-        subprocess.run(
-            ["clip"],
-            input=text,
-            text=True,
-            timeout=5,
-            shell=True,
-            check=False,
-        )
-    except OSError:
-        pass
+    """Best-effort OS clipboard (PowerShell / pbcopy / wl-copy / xclip); OSC 52 is separate."""
+    from magent.platform.desktop import copy_text
+
+    copy_text(text)
 
 
 class ActivityStatus(Static):
@@ -923,10 +900,10 @@ class MAgentApp(App[None]):
 
     def action_attach_clipboard(self) -> None:
         """Grab Windows clipboard image (after Win+Shift+S) — not plain Ctrl+V into the prompt."""
-        from magent.core.vision import save_clipboard_image_windows
+        from magent.core.vision import save_clipboard_image
 
         before = len(self.session.pending_images)
-        path, err = save_clipboard_image_windows(self.session.workspace)
+        path, err = save_clipboard_image(self.session.workspace)
         if path and not err:
             self.session.pending_images.append(path)
             name = path.name

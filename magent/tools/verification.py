@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 import tempfile
 import tomllib
 from dataclasses import dataclass
@@ -17,6 +16,7 @@ from pathlib import Path
 import py_compile
 import subprocess
 
+from magent.platform.process import no_window_kwargs
 from magent.security.workspace_guard import resolve_in_workspace
 from magent.tools.validator_capabilities import (
     find_tsconfig,
@@ -652,9 +652,8 @@ def _run_cmd(argv: list[str], *, cwd: Path | None = None, timeout: int = 120) ->
         "text": True,
         "timeout": timeout,
         "cwd": str(cwd) if cwd else None,
+        **no_window_kwargs(),
     }
-    if sys.platform == "win32":
-        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     return subprocess.run(argv, **kw)
 
 

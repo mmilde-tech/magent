@@ -8,10 +8,12 @@ from __future__ import annotations
 import base64
 import mimetypes
 import subprocess
-import sys
 import uuid
 from pathlib import Path
 from typing import Any
+
+from magent.platform import is_macos, is_windows
+from magent.platform.process import no_window_kwargs
 
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 _ALLOWED_SUFFIX = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -162,7 +164,7 @@ def _run_ps_clipboard(script: str, dest: Path) -> tuple[bool, str | None]:
             capture_output=True,
             text=True,
             timeout=30,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            **no_window_kwargs(),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
@@ -191,27 +193,54 @@ def _clipboard_via_pillow(dest: Path) -> tuple[bool, str | None]:
         return False, str(exc)
 
 
-def save_clipboard_image_windows(workspace: Path) -> tuple[Path | None, str | None]:
-    """Save current Windows clipboard image to workspace attachments (no extra deps)."""
-    if sys.platform != "win32":
-        return None, "Clipboard images are supported on Windows only."
+def _clipboard_via_desktop_tools(dest: Path) -> tuple[bool, str | None]:
+    """Linux without Pillow clipboard support: wl-paste / xclip."""
+    from magent.platform.desktop import clipboard_image_to_file
+
+    got = clipboard_image_to_file(dest.parent)
+    if got is None:
+        return False, "no_image"
+    got.replace(dest)
+    return True, None
+
+
+def _no_image_hint() -> str:
+    if is_windows():
+        return (
+            "Clipboard has no image. Use Win+Shift+S, click Copy/✓, then try /attach or Ctrl+Shift+V "
+            "(text from Ctrl+C is not an image)."
+        )
+    if is_macos():
+        return (
+            "Clipboard has no image. Press Cmd+Ctrl+Shift+4 to copy a screenshot region, then try /attach "
+            "or Ctrl+Shift+V."
+        )
+    return (
+        "Clipboard has no image. Copy a screenshot to the clipboard (needs wl-paste or xclip installed), "
+        "then try /attach or Ctrl+Shift+V."
+    )
+
+
+def save_clipboard_image(workspace: Path) -> tuple[Path | None, str | None]:
+    """Save the clipboard image to workspace attachments (Windows, macOS, Linux)."""
     dest = attachments_dir(workspace) / f"clipboard_{uuid.uuid4().hex[:10]}.png"
 
-    ok, err = _run_ps_clipboard(_CLIPBOARD_PS, dest)
-    if not ok and err == "no_image":
-        ok, err = _run_ps_clipboard(_CLIPBOARD_PS_DATAOBJECT, dest)
-    if not ok and err == "no_image":
-        ok, err = _run_ps_clipboard(_CLIPBOARD_PS_WPF, dest)
-    if not ok and err in ("no_image", "save_failed"):
+    if is_windows():
+        ok, err = _run_ps_clipboard(_CLIPBOARD_PS, dest)
+        if not ok and err == "no_image":
+            ok, err = _run_ps_clipboard(_CLIPBOARD_PS_DATAOBJECT, dest)
+        if not ok and err == "no_image":
+            ok, err = _run_ps_clipboard(_CLIPBOARD_PS_WPF, dest)
+        if not ok and err in ("no_image", "save_failed"):
+            ok, err = _clipboard_via_pillow(dest)
+    else:
         ok, err = _clipboard_via_pillow(dest)
+        if not ok:
+            ok, err = _clipboard_via_desktop_tools(dest)
 
     if not ok:
-        if err == "no_image":
-            return (
-                None,
-                "Clipboard has no image. Use Win+Shift+S, click Copy/✓, then try /attach or Ctrl+Shift+V "
-                "(text from Ctrl+C is not an image).",
-            )
+        if err in ("no_image", "no_pillow"):
+            return None, _no_image_hint()
         if err == "save_failed":
             return None, "Clipboard save failed."
         return None, f"Could not read clipboard image: {err}"
@@ -220,6 +249,10 @@ def save_clipboard_image_windows(workspace: Path) -> tuple[Path | None, str | No
         dest.unlink(missing_ok=True)
         return None, "Clipboard image too large."
     return dest, None
+
+
+# Pre-0.3.1 name (Windows-only then); kept for callers outside this package.
+save_clipboard_image_windows = save_clipboard_image
 
 
 def _data_url(image_path: Path) -> str:

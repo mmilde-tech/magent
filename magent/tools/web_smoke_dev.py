@@ -11,7 +11,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -19,6 +18,7 @@ from pathlib import Path
 
 from magent import config
 from magent.config import PermissionMode
+from magent.platform.process import kill_popen_tree, new_group_kwargs
 from magent.core.project_profile import ProjectKind, _read_package_json, get_project_profile
 from magent.security.permissions import can_run_shell
 from magent.tools.builtin_web_smoke import GATE_TITLE, WEB_TOUCH_SUFFIXES, _touched_web_files
@@ -147,10 +147,6 @@ def execute_dev_server_smoke(
     env = os.environ.copy()
     env["BROWSER"] = "none"
     env["CI"] = "1"
-    creationflags = 0
-    if sys.platform == "win32":
-        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-
     proc = subprocess.Popen(
         [npm, "run", script],
         cwd=str(ws),
@@ -159,7 +155,7 @@ def execute_dev_server_smoke(
         stderr=subprocess.STDOUT,
         text=True,
         bufsize=1,
-        creationflags=creationflags,
+        **new_group_kwargs(hidden=True),
     )
     url: str | None = None
     try:
@@ -193,9 +189,5 @@ def execute_dev_server_smoke(
         report.passed = False
         return report
     finally:
-        if proc.poll() is None:
-            proc.terminate()
-            try:
-                proc.wait(timeout=8)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        # npm starts the real dev server as a child: stop the whole tree.
+        kill_popen_tree(proc)

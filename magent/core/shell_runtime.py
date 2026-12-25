@@ -6,15 +6,15 @@
 from __future__ import annotations
 
 import os
-import platform
 import re
-import shutil
-import signal
 import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from magent.platform import process as _proc_util
+from magent.platform import shell as _shell
 
 SHELL_ENV_BLOCKLIST = frozenset(
     {
@@ -43,19 +43,7 @@ _SENSITIVE_NAME = re.compile(
 
 
 def shell_name() -> str:
-    if platform.system() == "Windows":
-        if shutil.which("pwsh"):
-            return "PowerShell 7"
-        return "PowerShell"
-    return "bash"
-
-
-def _windows_shell_exe() -> list[str]:
-    pwsh = shutil.which("pwsh")
-    if pwsh:
-        return [pwsh]
-    ps = shutil.which("powershell") or "powershell"
-    return [ps]
+    return _shell.shell_name()
 
 
 def _rewrite_powershell_and_outside_quotes(cmd: str) -> str:
@@ -94,11 +82,9 @@ def prepare_shell_command(command: str) -> tuple[str, list[str]]:
     """Normalize model-generated one-liners; return (command, notes for tool result)."""
     cmd = command.strip()
     notes: list[str] = []
-    if platform.system() != "Windows":
+    if not _shell.is_powershell5():
         return cmd, notes
-    if shutil.which("pwsh"):
-        return cmd, notes
-  # Windows PowerShell 5.x — no &&, limited Unix tools.
+    # Windows PowerShell 5.x — no &&, limited Unix tools.
     rewritten = _rewrite_powershell_and_outside_quotes(cmd)
     if rewritten != cmd:
         cmd = rewritten
@@ -112,11 +98,7 @@ def prepare_shell_command(command: str) -> tuple[str, list[str]]:
 
 def shell_argv(command: str) -> list[str]:
     cmd, _ = prepare_shell_command(command)
-    if platform.system() == "Windows":
-        exe = _windows_shell_exe()
-        return [*exe, "-NoProfile", "-NonInteractive", "-Command", cmd]
-    shell = shutil.which("bash") or shutil.which("sh") or "/bin/sh"
-    return [shell, "-lc", cmd]
+    return _shell.command_argv(cmd)
 
 
 def sanitized_shell_env() -> dict[str, str]:
@@ -129,26 +111,7 @@ def sanitized_shell_env() -> dict[str, str]:
 
 
 def _kill_process_tree(proc: subprocess.Popen[str]) -> None:
-    if proc.poll() is not None:
-        return
-    pid = proc.pid
-    try:
-        if platform.system() == "Windows":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(pid)],
-                capture_output=True,
-                timeout=15,
-            )
-        else:
-            try:
-                os.killpg(os.getpgid(pid), signal.SIGKILL)
-            except (ProcessLookupError, PermissionError, OSError):
-                proc.kill()
-    except OSError:
-        try:
-            proc.kill()
-        except OSError:
-            pass
+    _proc_util.kill_popen_tree(proc)
 
 
 @dataclass
@@ -179,10 +142,7 @@ def run_shell_command(
         "errors": "replace",
         "env": sanitized_shell_env(),
     }
-    if platform.system() == "Windows":
-        popen_kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        popen_kw["start_new_session"] = True
+    popen_kw.update(_proc_util.new_group_kwargs())
 
     proc = subprocess.Popen(shell_argv(command), **popen_kw)
     deadline = time.monotonic() + max(1, timeout_sec)

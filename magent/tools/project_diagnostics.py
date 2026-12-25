@@ -8,10 +8,10 @@
 from __future__ import annotations
 
 import subprocess
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from magent.platform.process import no_window_kwargs
 from magent.tools.validator_capabilities import (
     find_tsconfig,
     resolve_project_eslint,
@@ -23,9 +23,7 @@ _ESLINT_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"})
 
 
 def _run_tsc(argv: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    kw: dict = {"capture_output": True, "text": True, "timeout": 180}
-    if sys.platform == "win32":
-        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    kw: dict = {"capture_output": True, "text": True, "timeout": 180, **no_window_kwargs()}
     return subprocess.run(argv, cwd=cwd, **kw)
 
 

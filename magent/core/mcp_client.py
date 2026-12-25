@@ -14,9 +14,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import signal
 import subprocess
-import sys
 import threading
 import time
 from collections import deque
@@ -27,6 +25,8 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
+from magent.platform.binaries import cmd_exe, is_batch_file
+from magent.platform.process import kill_tree, new_group_kwargs
 from magent.core.mcp_config import McpServerConfig, expand_vars
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -255,9 +255,9 @@ def _launch_command(command: str, args: list[str], env: dict[str, str]) -> list[
     resolved = shutil.which(command, path=path)
     if not resolved:
         raise McpError(f"Command not found: {command} — is it installed and on PATH?")
-    if sys.platform == "win32" and resolved.lower().endswith((".cmd", ".bat")):
+    if is_batch_file(resolved):
         words = " ".join('"' + w.replace('"', '""') + '"' for w in [resolved, *args])
-        return f'"{os.environ.get("COMSPEC", "cmd.exe")}" /d /s /c "{words}"'
+        return f'"{cmd_exe()}" /d /s /c "{words}"'
     return [resolved, *args]
 
 
@@ -275,11 +275,7 @@ class McpStdioClient(McpClient):
         super().__init__(workspace=workspace, timeout_sec=timeout_sec)
         merged = {k: v for k, v in os.environ.items() if k not in _PRIVATE_ENV}
         merged.update(env or {})
-        extra: dict[str, Any] = (
-            {"creationflags": subprocess.CREATE_NO_WINDOW}
-            if sys.platform == "win32"
-            else {"start_new_session": True}
-        )
+        extra: dict[str, Any] = new_group_kwargs(hidden=True)
         self._write_lock = threading.Lock()
         self._stderr: deque[str] = deque(maxlen=_STDERR_LINES)
         try:
@@ -362,15 +358,7 @@ class McpStdioClient(McpClient):
             pass
         # npx/uvx start the real server as a child: stop the whole tree.
         try:
-            if sys.platform == "win32":
-                subprocess.run(
-                    ["taskkill", "/T", "/F", "/PID", str(proc.pid)],
-                    capture_output=True,
-                    timeout=10,
-                    creationflags=subprocess.CREATE_NO_WINDOW,
-                )
-            else:
-                os.killpg(proc.pid, signal.SIGKILL)
+            kill_tree(proc.pid, timeout=10)
             proc.wait(timeout=3)
         except (OSError, subprocess.TimeoutExpired):
             proc.kill()

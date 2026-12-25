@@ -178,6 +178,11 @@ migrated; Desktop runs unchanged with the shim.
 
 ## Phase 2 — Platform layer (M) → 0.3.x
 
+> **Status (2026-12-26): done, merged as 0.3.1.** `magent/platform/` (`process`, `shell`, `env`, `binaries`,
+> `desktop`) + guard test (no allow-list entries needed); POSIX security parity with tests; CI matrix has
+> `macos-latest`. Manual Windows check: port-listener detection + tree kill against a real process, Desktop e2e
+> (chat + confirm + MCP), full suite 908 green. Pending: first Linux/macOS CI run (next push).
+
 **Goal:** zero behaviour change on Windows; POSIX code paths exist and are tested in CI, so macOS later is
 packaging work.
 

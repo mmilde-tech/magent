@@ -8,17 +8,16 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
-import sys
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from magent.platform import is_windows
+from magent.platform.process import no_window_kwargs
+
 
 def _subprocess_kwargs() -> dict:
-    kw: dict = {"capture_output": True, "text": True, "timeout": 20}
-    if sys.platform == "win32":
-        kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    return kw
+    return {"capture_output": True, "text": True, "timeout": 20, **no_window_kwargs()}
 
 
 def _probe(argv: list[str]) -> bool:
@@ -85,9 +84,8 @@ def resolve_project_tsc(workspace: Path) -> list[str] | None:
     caps = get_toolchain_capabilities()
     if not caps.node:
         return None
-    win = sys.platform == "win32"
     for root in (workspace.resolve(),):
-        local = root / "node_modules" / ".bin" / ("tsc.cmd" if win else "tsc")
+        local = root / "node_modules" / ".bin" / ("tsc.cmd" if is_windows() else "tsc")
         if local.is_file():
             return [str(local)]
     if caps.tsc:
@@ -139,8 +137,7 @@ def resolve_project_eslint(workspace: Path) -> list[str] | None:
     caps = get_toolchain_capabilities()
     if not caps.node:
         return None
-    win = sys.platform == "win32"
-    local = workspace.resolve() / "node_modules" / ".bin" / ("eslint.cmd" if win else "eslint")
+    local = workspace.resolve() / "node_modules" / ".bin" / ("eslint.cmd" if is_windows() else "eslint")
     if local.is_file():
         return [str(local)]
     if caps.eslint:

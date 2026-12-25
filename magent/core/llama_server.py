@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import atexit
 import os
-import shlex
 import subprocess
 import threading
 import time
@@ -21,6 +20,8 @@ from typing import Any, Callable, Iterator
 from urllib.parse import urlparse
 
 from magent import config
+from magent.platform import process as _proc_util
+from magent.platform.shell import split_args
 
 LOG_PATH = config.AGENT_STATE_DIR / "llama-server.log"
 VISION_LOG_PATH = config.AGENT_STATE_DIR / "llama-vision-server.log"
@@ -98,76 +99,8 @@ def _kill_with_parent(proc: subprocess.Popen, *, vision: bool = False) -> None:
 
 
 def job_that_ends_with_agent(proc: subprocess.Popen) -> Any:
-    """Windows: put the process in a job object so it dies even if the terminal is closed.
-
-    The caller keeps the returned handle; closing it ends the process and its children.
-    """
-    if os.name != "nt":
-        return None
-    try:
-        import ctypes
-        from ctypes import wintypes
-
-        class BasicLimits(ctypes.Structure):
-            _fields_ = [
-                ("PerProcessUserTimeLimit", ctypes.c_int64),
-                ("PerJobUserTimeLimit", ctypes.c_int64),
-                ("LimitFlags", wintypes.DWORD),
-                ("MinimumWorkingSetSize", ctypes.c_size_t),
-                ("MaximumWorkingSetSize", ctypes.c_size_t),
-                ("ActiveProcessLimit", wintypes.DWORD),
-                ("Affinity", ctypes.c_size_t),
-                ("PriorityClass", wintypes.DWORD),
-                ("SchedulingClass", wintypes.DWORD),
-            ]
-
-        class IoCounters(ctypes.Structure):
-            _fields_ = [
-                (name, ctypes.c_uint64)
-                for name in (
-                    "ReadOperationCount",
-                    "WriteOperationCount",
-                    "OtherOperationCount",
-                    "ReadTransferCount",
-                    "WriteTransferCount",
-                    "OtherTransferCount",
-                )
-            ]
-
-        class ExtendedLimits(ctypes.Structure):
-            _fields_ = [
-                ("BasicLimitInformation", BasicLimits),
-                ("IoInfo", IoCounters),
-                ("ProcessMemoryLimit", ctypes.c_size_t),
-                ("JobMemoryLimit", ctypes.c_size_t),
-                ("PeakProcessMemoryUsed", ctypes.c_size_t),
-                ("PeakJobMemoryUsed", ctypes.c_size_t),
-            ]
-
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.CreateJobObjectW.restype = wintypes.HANDLE
-        kernel32.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
-        kernel32.SetInformationJobObject.argtypes = (
-            wintypes.HANDLE,
-            ctypes.c_int,
-            ctypes.c_void_p,
-            wintypes.DWORD,
-        )
-        kernel32.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
-
-        job = kernel32.CreateJobObjectW(None, None)
-        if not job:
-            return None
-        info = ExtendedLimits()
-        info.BasicLimitInformation.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
-        job_object_extended_limit_information = 9
-        kernel32.SetInformationJobObject(
-            job, job_object_extended_limit_information, ctypes.byref(info), ctypes.sizeof(info)
-        )
-        kernel32.AssignProcessToJobObject(job, int(proc._handle))  # type: ignore[attr-defined]
-        return job
-    except Exception:
-        return None
+    """Windows job object so the server dies with mAgent (see :mod:`magent.platform.process`)."""
+    return _proc_util.job_that_ends_with_agent(proc)
 
 
 def _terminate(proc: subprocess.Popen | None) -> None:
@@ -211,62 +144,20 @@ def _port_from_host(host: str | None) -> int | None:
     return 80
 
 
-def _win_pids_listening_tcp(local_port: int) -> list[int]:
-    if os.name != "nt" or local_port <= 0:
-        return []
-    pids: set[int] = set()
-    try:
-        out = subprocess.check_output(
-            ["netstat", "-ano"],
-            text=True,
-            errors="replace",
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except Exception:
-        return []
-    token = f":{local_port}"
-    for line in out.splitlines():
-        if "LISTENING" not in line.upper() or token not in line:
-            continue
-        parts = line.split()
-        if not parts:
-            continue
-        try:
-            pids.add(int(parts[-1]))
-        except ValueError:
-            continue
-    return sorted(pids)
+def _pids_listening_tcp(local_port: int) -> list[int]:
+    return _proc_util.pids_listening_on(local_port)
 
 
-def _win_process_basename(pid: int) -> str:
-    if os.name != "nt" or pid <= 0:
-        return ""
-    try:
-        out = subprocess.check_output(
-            ["tasklist", "/FI", f"PID eq {pid}", "/NH"],
-            text=True,
-            errors="replace",
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        ).strip()
-    except Exception:
-        return ""
-    if not out or out.lower().startswith("info:"):
-        return ""
-    return out.split()[0].lower()
+def _process_basename(pid: int) -> str:
+    return _proc_util.process_basename(pid)
 
 
-def _taskkill_tree(pid: int) -> None:
-    if pid <= 0:
-        return
-    subprocess.run(
-        ["taskkill", "/F", "/T", "/PID", str(pid)],
-        capture_output=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+def _kill_tree(pid: int) -> None:
+    _proc_util.kill_tree(pid)
 
 
 def _stop_llama_listeners_on_configured_hosts() -> None:
-    """Stop llama-server.exe bound to mAgent coder/vision ports (quit / desktop exit)."""
+    """Stop llama-server bound to mAgent coder/vision ports (quit / desktop exit)."""
     if not config.LLAMA_SERVER_ENABLED or not config.LLAMA_STOP_ON_QUIT:
         return
     hosts: list[str] = [config.LM_STUDIO_HOST]
@@ -279,14 +170,14 @@ def _stop_llama_listeners_on_configured_hosts() -> None:
         port = _port_from_host(host)
         if not port:
             continue
-        for pid in _win_pids_listening_tcp(port):
+        for pid in _pids_listening_tcp(port):
             if pid in seen:
                 continue
-            base = _win_process_basename(pid)
+            base = _process_basename(pid)
             if base and "llama-server" not in base:
                 continue
             seen.add(pid)
-            _taskkill_tree(pid)
+            _kill_tree(pid)
 
 
 def shutdown_on_agent_exit() -> None:
@@ -316,7 +207,8 @@ def _spawn_server(cmd: list[str], log_path: Path, *, vision: bool) -> subprocess
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
             cwd=str(Path(cmd[0]).parent),
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            **_proc_util.no_window_kwargs(),
+            **_proc_util.end_with_parent_kwargs(),
         )
     _kill_with_parent(proc, vision=vision)
     if vision:
@@ -365,7 +257,7 @@ def ensure_running(
                 "--alias",
                 model.stem.lower(),
                 *_host_port_args(config.LM_STUDIO_HOST, 8080),
-                *shlex.split(config.LLAMA_SERVER_ARGS, posix=os.name != "nt"),
+                *split_args(config.LLAMA_SERVER_ARGS),
             ],
             LOG_PATH,
             vision=False,
@@ -459,7 +351,7 @@ def _start_vision(say: Callable[[str], None]) -> str | None:
                 "--alias",
                 config.VISION_MODEL_ID or model.stem.lower(),
                 *_host_port_args(config.VISION_LM_HOST, 8081),
-                *shlex.split(config.VISION_LLAMA_ARGS, posix=os.name != "nt"),
+                *split_args(config.VISION_LLAMA_ARGS),
             ],
             VISION_LOG_PATH,
             vision=True,

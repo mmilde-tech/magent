@@ -26,7 +26,7 @@ class CoderModelEntry:
 
 
 def _split_paths(raw: str) -> list[str]:
-    sep = ";" if os.name == "nt" else ":"
+    sep = os.pathsep
     parts = [p.strip().strip('"') for p in raw.replace("\n", sep).split(sep)]
     return [p for p in parts if p]
 

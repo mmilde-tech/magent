@@ -37,6 +37,7 @@ mAgent is a **fully local coding agent**:
     interface/              # UI: Textual, terminal, slash commands, bridge contract
     memory/                 # Sessions, project memory, global memory
     security/               # Permissions, backups, protected paths, shell confirm
+    platform/               # The ONLY place with OS checks: processes, ports, shells, user env, clipboard
     evals/                  # Intent JSON fixtures, edit-repair fixtures, registry
     starter-skills/         # Bundled skill markdown (copied to workspace on use)
     grammars/, bridge/      # Package data: tool-call grammar, Figma bridge script
@@ -46,7 +47,13 @@ mAgent is a **fully local coding agent**:
   integrations/figma/     # Optional Figma Desktop setup helpers
 ```
 
-**Not in git:** per-machine state in the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux; `<install>/.local-agent` in kit mode) and `<workspace>/.local-agent/` (mostly gitignored).
+**OS-specific code** goes in `magent/platform/` only (`process.py` kill trees / port listeners / job objects,
+`shell.py` PowerShell vs zsh/bash + arg splitting, `env.py` Windows user env, `binaries.py` `.exe`/`.cmd` names,
+`desktop.py` clipboard / open). Elsewhere call `magent.platform.is_windows()` etc.; `tests/test_platform_guard.py`
+fails on `sys.platform`, `os.name`, `taskkill`, `winreg`, `CREATE_NO_WINDOW` … outside that package. Tests patch
+one point: `magent.platform.system` (`"windows"` / `"macos"` / `"linux"`).
+
+**Not in git:** per-machine state in the mAgent state folder (`%LOCALAPPDATA%\mAgent` on Windows, `~/.local/state/magent` on Linux, `~/Library/Application Support/mAgent` on macOS; `<install>/.local-agent` in kit mode) and `<workspace>/.local-agent/` (mostly gitignored).
 
 ---
 

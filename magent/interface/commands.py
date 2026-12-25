@@ -15,12 +15,14 @@ from magent.config import PermissionMode
 from magent.core import lmstudio
 from magent.core.agent_mode import mode_status_line, set_agent_mode
 from magent.core.conversation import build_system_prompt
-from magent.core.vision import import_image_file, save_clipboard_image_windows
+from magent.core.vision import import_image_file, save_clipboard_image
 from magent.core.execution_loop import AgentSession
 from magent.interface.terminal_ui import AgentUI
 from magent.memory.global_memory import GLOBAL_FILE, ensure_global_memory, load_global_memory
 from magent.memory.project_memory import ensure_project_memory, list_memory_files, load_project_memory_summary
 from magent.memory.session_memory import SessionRecord, list_sessions
+from magent.platform.desktop import example_image_path, screenshot_shortcut
+from magent.platform.shell import split_args
 from magent.security.backups import BackupStore
 
 
@@ -82,7 +84,7 @@ def _slash_command_parts(line: str) -> tuple[str, list[str]]:
     if not text.startswith("/"):
         return "", []
     try:
-        parts = shlex.split(text, posix=(os.name != "nt"))
+        parts = split_args(text)
     except ValueError:
         parts = text.split()
     if not parts:
@@ -665,17 +667,18 @@ def handle_slash_command(
                 for p in session.pending_images:
                     ui.status(f"Pending attach: {p.name}")
                 return CommandResult(True)
-            path, err = save_clipboard_image_windows(session.workspace)
+            path, err = save_clipboard_image(session.workspace)
             if path and not err:
                 session.pending_images.append(path)
                 ui.status(
-                    f"Attached {path.name} from clipboard — Win+Shift+S first, then /attach or Ctrl+Shift+V."
+                    f"Attached {path.name} from clipboard — {screenshot_shortcut()} first, "
+                    "then /attach or Ctrl+Shift+V."
                 )
                 return CommandResult(True)
             ui.status(
-                "Images cannot be Ctrl+V pasted in PowerShell. Copy a screenshot (Win+Shift+S), "
+                f"Images cannot be Ctrl+V pasted into a terminal. Copy a screenshot ({screenshot_shortcut()}), "
                 "then /attach clipboard, /attach alone, or Ctrl+Shift+V. "
-                "Or: /attach C:\\path\\file.png — or paste a quoted path in your task text."
+                f"Or: /attach {example_image_path()} — or paste a quoted path in your task text."
             )
             if err:
                 ui.error(err)
@@ -686,7 +689,7 @@ def handle_slash_command(
             ui.status("Cleared pending images.")
             return CommandResult(True)
         if sub == "clipboard":
-            path, err = save_clipboard_image_windows(session.workspace)
+            path, err = save_clipboard_image(session.workspace)
         else:
             path, err = import_image_file(session.workspace, Path(shlex.join(args)))
         if err:

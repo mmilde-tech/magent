@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import os
 import shutil
-import sys
 from pathlib import Path
+
+from magent import platform as _plat
 
 MIGRATION_MARKER = ".migrated-from-install"
 
@@ -43,7 +44,7 @@ MIGRATE_FILES = (
 
 
 def _app_name() -> str:
-    return "magent" if sys.platform.startswith("linux") else "mAgent"
+    return "magent" if _plat.is_linux() else "mAgent"
 
 
 def user_state_dir() -> Path:
@@ -57,7 +58,7 @@ def user_config_dir() -> Path:
     """Per-user config folder (``config.toml`` from Phase 3; not created)."""
     import platformdirs
 
-    if sys.platform == "win32":
+    if _plat.is_windows():
         return user_state_dir()
     return Path(platformdirs.user_config_dir(_app_name(), appauthor=False))
 

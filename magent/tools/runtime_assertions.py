@@ -27,10 +27,10 @@ class RuntimeAssertionError(Exception):
 
 
 def _playwright_install_hint() -> str:
-    return (
-        "From your mAgent folder run once: "
-        ".venv\\Scripts\\python -m playwright install chromium"
-    )
+    import sys
+
+    # The interpreter running mAgent is the one that needs the browser (venv, pipx or kit).
+    return f'Run once: "{sys.executable}" -m playwright install chromium'
 
 
 def _playwright_missing() -> str | None:

@@ -5,6 +5,32 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-26 — platform layer (Phase 2)
+
+### Changed
+- All OS-specific code moved into one package, `magent/platform/` (processes, ports, shells, user environment,
+  clipboard, executable names). No behaviour change on Windows. A test fails if OS checks appear anywhere else.
+- macOS / Linux: shell commands run in your login shell when it is zsh or bash (macOS default: zsh) as a login
+  shell, so Homebrew / nvm / pyenv paths work. Projects without a venv use `python3` before `python`.
+- macOS / Linux: stopping llama-server on quit finds it by port with `lsof` / `ss` (was Windows-only); on Linux
+  llama-server also stops if mAgent crashes.
+- Dev-server smoke (`npm run dev`) now stops the whole process tree (the real server is a child of npm).
+- Clipboard image attach (`/attach`, Ctrl+Shift+V) and copy work on macOS (`pbcopy`, Pillow) and Linux
+  (`wl-copy` / `xclip`); hints show the right screenshot keys for each OS.
+- Playwright install hint names the Python that runs mAgent (works for venv, pipx and kits).
+
+### Security
+- Shell safety covers macOS / Linux: always blocked — `doas`, `diskutil erase…`, `csrutil`, `nvram`, `reboot`,
+  `shutdown -h`, `chmod -R 777 /`, fork bombs; asks first — `chmod 777` / setuid, `chown -R`, `su`,
+  `launchctl load`, `crontab`, `systemctl enable|start…`, Keychain reads, `defaults write`, shell-profile and
+  `/etc/` writes; AUTONOMOUS mode refuses all of these.
+- Exfil guard blocks any command that combines a credential store (`~/.ssh/`, private keys, `~/.aws/credentials`,
+  `~/.config/gcloud`, `~/.kube/config`, `~/.git-credentials`, Keychain) with a network tool (`curl`, `wget`,
+  `scp`, `rsync`, `nc`, `socat`, `/dev/tcp`).
+
+### Added
+- CI runs the test suite on macOS too (Windows, Linux, macOS).
+
 ## [0.3.0] — 2026-12-26 — package restructure (Phase 1)
 
 ### Changed

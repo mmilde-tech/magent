@@ -17,6 +17,7 @@ from enum import Enum
 from pathlib import Path
 
 from magent import paths as _paths
+from magent.platform.env import user_env as _user_env
 from magent.__about__ import __version__  # noqa: F401 — Desktop reports it as core_version
 
 # Bundled data (starter skills, grammars, bridge scripts, fingerprints).
@@ -159,18 +160,8 @@ VISION_LM_BASE_URL = LM_STUDIO_BASE_URL
 
 
 def _windows_user_env(name: str) -> str:
-    """User-level vars from setx may be missing until a new shell — read HKCU\\Environment."""
-    value = os.environ.get(name, "").strip()
-    if value or os.name != "nt":
-        return value
-    try:
-        import winreg
-
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Environment") as key:
-            raw, _ = winreg.QueryValueEx(key, name)
-            return str(raw).strip().strip('"')
-    except OSError:
-        return ""
+    """Process env, else the Windows user profile (setx values a running process has not seen yet)."""
+    return _user_env(name)
 
 
 def refresh_llama_server_settings() -> None:

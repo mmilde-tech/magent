@@ -16,12 +16,12 @@ import json
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from magent.config import PermissionMode
+from magent.platform.process import no_window_kwargs
 from magent.security.backups import BackupStore
 from magent.security.permissions import can_write
 from magent.security.protected_paths import protected_path_reason_resolved
@@ -333,7 +333,7 @@ def _check_syntax(js: str) -> None:
     with tempfile.TemporaryDirectory(prefix="magent_inline_") as td:
         target = Path(td) / "page.mjs"
         target.write_text(js, encoding="utf-8")
-        flags = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+        flags = no_window_kwargs()
         try:
             done = subprocess.run(
                 [node, "--check", str(target)],
