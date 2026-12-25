@@ -227,7 +227,9 @@ layer placement; context-size fallback remains open.
 > **Status (2026-12-26):** part 1 done (0.3.4) — `magent/providers` (Provider, registry, presets),
 > env-only implicit provider, `openai-compatible` / `ollama` (via its `/v1` endpoint; `num_ctx` documented,
 > native `/api/chat` still open) / `lmstudio` / `llama-server`, `magent provider` CLI, keyring keys, consent +
-> cloud lock, doctor, llama extras only for llama-server, live config reads. **Open:** `anthropic` adapter,
+> cloud lock, doctor, llama extras only for llama-server, live config reads. Part 2 done (0.3.5): `anthropic`
+> adapter (`magent/providers/anthropic_adapter.py`; default model now `claude-opus-5-6`; thinking blocks not
+> replayed until Phase 5 append-only context). **Open:** Bedrock/Vertex presets, Models-API context sizes,
 > roles, usage/cost, `mcp_auth.json` → keyring, `/provider` slash command, Desktop providers page + badge +
 > consent dialog, `__api_version__` bump.
 

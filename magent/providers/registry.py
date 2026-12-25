@@ -63,6 +63,8 @@ def _from_entry(name: str, entry: dict[str, Any]) -> Provider:
         return implicit_provider(name)
     if kind == "ollama" and not preset:
         preset = PRESETS["ollama"]
+    if kind == "anthropic" and not preset:
+        preset = PRESETS["claude"]
     base_url = str(entry.get("base_url") or preset.get("base_url") or "").rstrip("/")
     if kind != "anthropic" and not base_url:
         raise ProviderError(f"Provider '{name}': base_url is missing")
@@ -232,11 +234,17 @@ def check_usable(provider: Provider) -> str | None:
 def create_client(provider: Provider | None = None):
     """OpenAI-SDK client for ``provider`` (default: active). No SDK retries — see core/llm_retry."""
     provider = provider or active_provider()
+    cfg = _config()
     if provider.kind == "anthropic":
-        raise ProviderError("Claude (anthropic) provider is not available in this version yet.")
+        from magent.providers.anthropic_adapter import AnthropicChatClient
+
+        client = AnthropicChatClient(
+            api_key=api_key(provider), base_url=provider.base_url, timeout=cfg.LLM_TIMEOUT_SEC
+        )
+        client._magent_provider = provider
+        return client
     from openai import OpenAI
 
-    cfg = _config()
     base_url = cfg.LM_STUDIO_BASE_URL if provider.implicit else provider.base_url
     client = OpenAI(
         base_url=base_url,

@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.5] — 2026-12-26 — Claude provider
+
+### Added
+- **Claude** as a provider (`kind = "anthropic"`, [docs/PROVIDERS.md](docs/PROVIDERS.md#claude)): native Messages
+  API through the official `anthropic` SDK (new dependency) — streaming, tool use with eager input streaming,
+  adaptive thinking with summaries, effort per step (`MAGENT_CLAUDE_EFFORT`), prompt caching, images,
+  server-side refusal fallbacks (`MAGENT_CLAUDE_FALLBACKS=0` turns them off). Default model `claude-opus-5-6`.
+  Sign-in via `ant auth login`, `ANTHROPIC_API_KEY` or the OS keychain. Same trust gates as local models.
+- No tool of a turn runs when the model was cut off (`max_tokens`), declined (`refusal`) or produced a tool call
+  that failed the schema.
+
 ## [0.3.4] — 2026-12-26 — provider layer (part 1)
 
 ### Added

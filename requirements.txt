@@ -10,3 +10,4 @@ playwright>=1.49.0,<2
 pillow>=10.4.0,<12
 platformdirs>=4.2,<5
 keyring>=25,<26
+anthropic>=2.25,<3

@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 # llama-server / lmstudio: today's local servers. openai-compatible: any /v1/chat/completions endpoint
 # (OpenAI, OpenRouter, Groq, DeepSeek, Mistral, Together, vLLM, LiteLLM ...). ollama: Ollama's /v1 endpoint.
-# anthropic: Claude Messages API (adapter in a later step).
+# anthropic: Claude Messages API (magent/providers/anthropic_adapter.py).
 KINDS = ("llama-server", "lmstudio", "openai-compatible", "ollama", "anthropic")
 
 # Known OpenAI-compatible services: base URL and the environment variable that holds the key.
@@ -27,6 +27,8 @@ PRESETS: dict[str, dict[str, str]] = {
     "ollama": {"base_url": "http://127.0.0.1:11434/v1", "api_key_env": ""},
     "vllm": {"base_url": "http://127.0.0.1:8000/v1", "api_key_env": ""},
     "litellm": {"base_url": "http://127.0.0.1:4000/v1", "api_key_env": "LITELLM_API_KEY"},
+    # Claude: credentials from ANTHROPIC_API_KEY, else the `ant auth login` profile, else the OS keychain.
+    "claude": {"base_url": "", "api_key_env": "ANTHROPIC_API_KEY"},
 }
 
 _LOCAL_KINDS = ("llama-server", "lmstudio", "ollama")

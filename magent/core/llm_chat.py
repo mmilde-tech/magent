@@ -159,6 +159,12 @@ def complete_chat(
         temp_override = profile_temperature(model)
         if temp_override is not None:
             kwargs["temperature"] = temp_override
+    from magent.providers import provider_of
+
+    native_claude = provider_of(client).kind == "anthropic"
+    if native_claude:
+        # Adapter reads these (effort per step); never sent to the API as-is.
+        kwargs["extra_body"] = {"magent_thinking": thinking}
     llama_extras = _llama_extras(client)
     if llama_extras:
         extra: dict[str, Any] = {}
@@ -197,10 +203,13 @@ def complete_chat(
     def _create_once():
         return client.chat.completions.create(**kwargs)
 
+    # The Anthropic SDK retries by itself; a second retry layer would multiply waits.
+    retrying = (lambda fn: fn()) if native_claude else call_with_llm_retries
+
     if not stream:
         started = time.monotonic()
         try:
-            response = call_with_llm_retries(_create_once)
+            response = retrying(_create_once)
         except Exception as e:
             return None, str(e), progress
         if should_cancel and should_cancel():
@@ -228,13 +237,13 @@ def complete_chat(
             "cache_prompt": True,
         }
     try:
-        stream_resp = call_with_llm_retries(_create_once)
+        stream_resp = retrying(_create_once)
     except Exception as e:
         err = str(e)
         if LLM_STREAM_INCLUDE_USAGE and "stream_options" in err.lower():
             kwargs.pop("stream_options", None)
             try:
-                stream_resp = call_with_llm_retries(_create_once)
+                stream_resp = retrying(_create_once)
             except Exception as e2:
                 return None, str(e2), progress
         elif is_transient_llm_error(e):
@@ -384,6 +393,8 @@ def complete_chat(
 
     if cancelled:
         return None, "Cancelled", progress
+    if getattr(stream_resp, "dropped_tools", False):
+        tool_acc = {}  # provider says this turn was cut off / declined: run none of its tools
 
     progress.elapsed_sec = time.monotonic() - stream_started
     if progress.completion_tokens is None and (progress.output_chars or progress.reasoning_chars):
