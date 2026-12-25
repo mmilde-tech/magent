@@ -111,7 +111,7 @@ class StreamChatSpeedTests(unittest.TestCase):
         chunks = [chunk(reasoning="x" * 400), chunk(args="y" * 400)]
         client = SimpleNamespace(chat=SimpleNamespace(
             completions=SimpleNamespace(create=lambda **kw: iter(chunks))))
-        with mock.patch.object(llm_chat, "LLAMA_SERVER_ENABLED", False), \
+        with mock.patch.object(llm_chat, "_llama_extras", return_value=False), \
                 mock.patch.object(llm_chat, "LLM_STREAM_INCLUDE_USAGE", False):
             _msg, _err, progress = llm_chat.complete_chat(
                 client, model="m", messages=[], tools=None, stream=True

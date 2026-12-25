@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from magent.config import MODEL_SERVER_NAME
+from magent import config as _config
 from magent.core.vision import model_supports_vision
 
 
@@ -32,7 +32,7 @@ def doctor_model_lines(model_id: str) -> list[str]:
             )
         elif "instruct" in low and "coder" not in low:
             lines.append(
-                f"Instruct model — verify tool calling on {MODEL_SERVER_NAME}. "
+                f"Instruct model — verify tool calling on {_config.MODEL_SERVER_NAME}. "
                 "Coder-tuned models work better with mAgent."
             )
     if model_supports_vision(model_id):

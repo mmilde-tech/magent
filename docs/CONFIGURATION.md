@@ -32,8 +32,8 @@ MAGENT_MAX_AGENT_ITERATIONS = "50"
 ```
 
 The file never holds secrets: keys whose names contain `KEY`, `TOKEN`, `SECRET` or `PASSWORD` are ignored in
-`[env]`. Other providers (Ollama, OpenAI-compatible, Claude) come with Phase 3 of the
-[launch plan](dev/V1_LAUNCH_PLAN.md) under `[providers.*]`.
+`[env]`. Other providers (Ollama, vLLM, OpenAI-compatible services) go under `[providers.*]` — see
+[PROVIDERS.md](PROVIDERS.md); `MAGENT_PROVIDER` picks one for a single run.
 
 ## Defaults in `magent/config.py`
 

@@ -8,7 +8,7 @@
 Precedence for every value: process environment → Windows user environment (``setx``) → portable kit →
 ``config.toml`` → built-in default. The file never holds secrets (API keys go to the OS keychain, Phase 3).
 
-Shape (the ``[providers.*]`` layout is the Phase 3 design; only ``llama-server`` is read today)::
+Shape (other provider kinds are read by ``magent/providers``; see docs/PROVIDERS.md)::
 
     [default]
     provider = "local"
@@ -64,7 +64,7 @@ def env_from_config(data: dict[str, Any]) -> dict[str, str]:
     out: dict[str, str] = {}
     default = data.get("default") if isinstance(data.get("default"), dict) else {}
     providers = data.get("providers") if isinstance(data.get("providers"), dict) else {}
-    name = str(default.get("provider") or "local")
+    name = os.environ.get("MAGENT_PROVIDER", "").strip() or str(default.get("provider") or "local")
     prov = providers.get(name) if isinstance(providers.get(name), dict) else {}
     if prov and str(prov.get("kind", "llama-server")) == "llama-server":
         for key, env_name in _LLAMA_KEYS:
@@ -106,25 +106,91 @@ def _toml_str(value: str) -> str:
     return f'"{escaped}"'
 
 
-def render(llama: dict[str, str], env: dict[str, str] | None = None, *, comment: str = "") -> str:
-    lines = []
-    if comment:
-        lines += [f"# {ln}" for ln in comment.splitlines()] + [""]
-    lines += ["[default]", 'provider = "local"', "", "[providers.local]", 'kind = "llama-server"']
-    for key, _env in _LLAMA_KEYS:
-        if llama.get(key):
-            lines.append(f"{key} = {_toml_str(str(llama[key]))}")
-    if env:
-        lines += ["", "[env]"]
-        for k, v in sorted(env.items()):
-            lines.append(f"{k} = {_toml_str(str(v))}")
-    return "\n".join(lines) + "\n"
+def _toml_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    if isinstance(value, dict):
+        return "{ " + ", ".join(f"{_toml_key(k)} = {_toml_value(v)}" for k, v in value.items()) + " }"
+    if isinstance(value, (list, tuple)):
+        return "[" + ", ".join(_toml_value(v) for v in value) + "]"
+    return _toml_str(str(value))
 
 
-def save(path: Path, llama: dict[str, str], env: dict[str, str] | None = None, *, comment: str = "") -> Path:
-    """Write ``config.toml``; the previous file is kept as ``config.toml.bak``."""
+def _toml_key(key: Any) -> str:
+    k = str(key)
+    return k if k and all(c.isalnum() or c in "-_" for c in k) else _toml_str(k)
+
+
+def dumps(data: dict[str, Any], *, comment: str = "") -> str:
+    """TOML for config.toml: scalars, then one table per dict (``[providers.local]``); deeper dicts inline."""
+    lines: list[str] = [f"# {ln}" for ln in comment.splitlines()] + ([""] if comment else [])
+
+    def table(prefix: str, body: dict[str, Any]) -> None:
+        scalars = {k: v for k, v in body.items() if not isinstance(v, dict)}
+        subs = {k: v for k, v in body.items() if isinstance(v, dict)}
+        nested_tables = prefix.count(".") == 0 and prefix in ("providers", "roles")
+        if scalars or not subs or not nested_tables:
+            if prefix:
+                lines.append(f"[{prefix}]")
+            for k, v in scalars.items():
+                lines.append(f"{_toml_key(k)} = {_toml_value(v)}")
+            if not nested_tables:
+                for k, v in subs.items():
+                    lines.append(f"{_toml_key(k)} = {_toml_value(v)}")
+                lines.append("")
+                return
+            lines.append("")
+        for k, v in subs.items():
+            table(f"{prefix}.{_toml_key(k)}", v)
+
+    top = {k: v for k, v in data.items() if not isinstance(v, dict)}
+    for k, v in top.items():
+        lines.append(f"{_toml_key(k)} = {_toml_value(v)}")
+    if top:
+        lines.append("")
+    for k, v in data.items():
+        if isinstance(v, dict):
+            table(_toml_key(k), v)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def save_data(path: Path, data: dict[str, Any], *, comment: str = "") -> Path:
+    """Write ``config.toml`` from a dict; the previous file is kept as ``config.toml.bak``."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file():
         path.replace(path.with_suffix(path.suffix + ".bak"))
-    path.write_text(render(llama, env, comment=comment), encoding="utf-8")
+    path.write_text(dumps(data, comment=comment), encoding="utf-8")
     return path
+
+
+def render(llama: dict[str, str], env: dict[str, str] | None = None, *, comment: str = "") -> str:
+    data: dict[str, Any] = {"default": {"provider": "local"}, "providers": {"local": _llama_entry(llama)}}
+    if env:
+        data["env"] = dict(sorted(env.items()))
+    return dumps(data, comment=comment)
+
+
+def _llama_entry(llama: dict[str, str]) -> dict[str, Any]:
+    entry: dict[str, Any] = {"kind": "llama-server"}
+    for key, _env in _LLAMA_KEYS:
+        if llama.get(key):
+            entry[key] = str(llama[key])
+    return entry
+
+
+def save(path: Path, llama: dict[str, str], env: dict[str, str] | None = None, *, comment: str = "") -> Path:
+    """Write the local llama-server provider into ``config.toml``, keeping other providers and settings."""
+    data: dict[str, Any] = {}
+    if path.is_file():
+        try:
+            data = load(path)
+        except (OSError, tomllib.TOMLDecodeError):
+            data = {}
+    default = data.setdefault("default", {})
+    default.setdefault("provider", "local")
+    data.setdefault("providers", {})["local"] = _llama_entry(llama)
+    if env:
+        data.setdefault("env", {}).update(env)
+    return save_data(path, data, comment=comment)

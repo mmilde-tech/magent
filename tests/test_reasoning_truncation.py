@@ -42,7 +42,7 @@ class ReasoningTruncationTests(unittest.TestCase):
     def test_thinking_false_sets_chat_template_kwargs(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response("stop")
-        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True):
+        with patch("magent.core.llm_chat._llama_extras", return_value=True):
             complete_chat(
                 client,
                 model="m",
@@ -59,7 +59,7 @@ class ReasoningTruncationTests(unittest.TestCase):
     def test_thinking_default_sends_no_template_kwargs(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response("stop")
-        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True):
+        with patch("magent.core.llm_chat._llama_extras", return_value=True):
             complete_chat(
                 client,
                 model="m",

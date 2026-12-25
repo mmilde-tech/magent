@@ -124,7 +124,7 @@ def _response() -> SimpleNamespace:
 def _sent_kwargs(model: str, **call) -> dict:
     client = MagicMock()
     client.chat.completions.create.return_value = _response()
-    with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
+    with patch("magent.core.llm_chat._llama_extras", return_value=True), patch(
         "magent.core.llm_chat.LLM_TOP_P", None
     ), patch("magent.core.llm_chat.LLM_TOP_K", None), patch(
         "magent.core.llm_chat.LLM_REPEAT_PENALTY", None
@@ -167,7 +167,7 @@ class AdaptiveSamplingTests(unittest.TestCase):
     def test_top_k_and_repeat_penalty_go_through_extra_body(self) -> None:
         client = MagicMock()
         client.chat.completions.create.return_value = _response()
-        with patch("magent.core.llm_chat.LLAMA_SERVER_ENABLED", True), patch(
+        with patch("magent.core.llm_chat._llama_extras", return_value=True), patch(
             "magent.core.llm_chat.LLM_TOP_K", 40
         ), patch("magent.core.llm_chat.LLM_REPEAT_PENALTY", 1.1):
             complete_chat(

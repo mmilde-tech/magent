@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
 
         print(f"mAgent {__version__}")
         return 0
-    if args[:1] in (["setup"], ["doctor"]):
+    if args[:1] in (["setup"], ["doctor"], ["provider"]):
         for stream in (sys.stdout, sys.stderr):
             try:
                 stream.reconfigure(errors="replace")  # legacy Windows consoles (cp1252)
@@ -27,6 +27,10 @@ def main(argv: list[str] | None = None) -> int:
         from magent.core.setup_wizard import run as setup_run
 
         return setup_run(args[1:])
+    if args[:1] == ["provider"]:
+        from magent.core.provider_cli import run as provider_run
+
+        return provider_run(args[1:])
     if args[:1] == ["doctor"]:
         from magent.core.doctor import run as doctor_run
 

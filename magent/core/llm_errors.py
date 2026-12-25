@@ -5,7 +5,8 @@
 
 from __future__ import annotations
 
-from magent.config import LLM_TIMEOUT_SEC, LLAMA_SERVER_ENABLED, MODEL_SERVER_NAME
+from magent import config
+from magent.config import LLM_TIMEOUT_SEC
 
 
 def is_context_size_llm_error(err: str | None) -> bool:
@@ -26,7 +27,7 @@ def friendly_llm_error(err: str | None) -> str | None:
     low = err.lower()
     if "timed out" in low or "timeout" in low:
         return (
-            f"{MODEL_SERVER_NAME} request timed out (limit ~{LLM_TIMEOUT_SEC}s). "
+            f"{config.MODEL_SERVER_NAME} request timed out (limit ~{LLM_TIMEOUT_SEC}s). "
             "Heavy models or large tool output in context slow the first token — "
             "try /clear, read_file with start_line/end_line, a smaller quant, "
             "or set MAGENT_LLM_TIMEOUT_SEC higher."
@@ -37,7 +38,7 @@ def friendly_llm_error(err: str | None) -> str | None:
             "turn; use /clear between unrelated tasks, or raise n_ctx in llama-server args."
         )
     if "connection" in low:
-        if LLAMA_SERVER_ENABLED:
+        if config.LLAMA_SERVER_ENABLED:
             return (
                 "Connection error talking to llama-server. "
                 "The coder process may have crashed mid-session (/new does not restart it). "
@@ -45,7 +46,7 @@ def friendly_llm_error(err: str | None) -> str | None:
                 "/serverlog for OOM; /clear only shrinks context."
             )
         return (
-            f"Connection error talking to {MODEL_SERVER_NAME}. "
+            f"Connection error talking to {config.MODEL_SERVER_NAME}. "
             "Check that LM Studio local server is running on MAGENT_LM_STUDIO_HOST."
         )
     return err
