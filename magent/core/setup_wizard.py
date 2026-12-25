@@ -216,6 +216,12 @@ def run(
         "Run `magent setup` again to change the model, or edit this file.",
     )
     ask.say(f"  Wrote {cfg}")
+    try:
+        default_name = str((user_config.load(cfg).get("default") or {}).get("provider") or "local")
+    except Exception:
+        default_name = "local"
+    if default_name != "local":
+        ask.say(f"  Note: your default provider is '{default_name}'. Switch with:  magent provider use local")
     keys = {"MAGENT_LLAMA_SERVER": "server", "MAGENT_LLAMA_MODEL": "model", "MAGENT_LLAMA_ARGS": "args"}
     overrides = [name for name, key in keys.items() if user_env(name) and user_env(name) != llama[key]]
     if overrides:

@@ -19,7 +19,6 @@ from openai.types.chat.chat_completion_message_tool_call import (
 )
 
 from magent.config import (
-    LLAMA_SERVER_ENABLED,
     LLM_REPEAT_PENALTY,
     LLM_STREAM_INCLUDE_USAGE,
     LLM_TEMPERATURE,
@@ -43,6 +42,13 @@ from magent.core.llm_stream_stats import (
 from magent.core.text_sanitize import inside_think_block, strip_think_blocks
 
 LiveHook = Callable[[str, StreamProgress], None] | None
+
+
+def _llama_extras(client: Any) -> bool:
+    """llama.cpp-only request fields (top_k, cache_prompt, chat_template_kwargs ...) — other servers reject them."""
+    from magent.providers import provider_of
+
+    return provider_of(client).llama_extras
 
 
 def _looks_like_tool_schema_spam(text: str) -> bool:
@@ -153,7 +159,8 @@ def complete_chat(
         temp_override = profile_temperature(model)
         if temp_override is not None:
             kwargs["temperature"] = temp_override
-    if LLAMA_SERVER_ENABLED:
+    llama_extras = _llama_extras(client)
+    if llama_extras:
         extra: dict[str, Any] = {}
         adaptive = adaptive_thinking_profile(model)
         top_p: float | None = None
@@ -213,7 +220,7 @@ def complete_chat(
     kwargs["stream"] = True
     if LLM_STREAM_INCLUDE_USAGE:
         kwargs["stream_options"] = {"include_usage": True}
-    if LLAMA_SERVER_ENABLED:
+    if llama_extras:
         # cache_prompt: reuse the KV cache for the unchanged prompt prefix between steps.
         kwargs["extra_body"] = {
             **(kwargs.get("extra_body") or {}),

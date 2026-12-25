@@ -13,7 +13,8 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 
-from magent.config import LM_STUDIO_HOST, LLM_TIMEOUT_SEC
+from magent import config as _config
+from magent.config import LLM_TIMEOUT_SEC
 
 LLM_TIMEOUT = LLM_TIMEOUT_SEC
 
@@ -57,7 +58,7 @@ def _llama_catalog_llms() -> list[LlmInfo] | None:
         return None
     loaded_id: str | None = None
     try:
-        data = _get(f"{LM_STUDIO_HOST}/v1/models", timeout=3).get("data") or []
+        data = _get(f"{_config.LM_STUDIO_HOST}/v1/models", timeout=3).get("data") or []
         if data:
             loaded_id = str(data[0].get("id", ""))
     except Exception:
@@ -79,7 +80,7 @@ def list_llms() -> list[LlmInfo]:
     if catalog is not None:
         return catalog
     try:
-        data = _get(f"{LM_STUDIO_HOST}/api/v0/models", timeout=3)["data"]
+        data = _get(f"{_config.LM_STUDIO_HOST}/api/v0/models", timeout=3)["data"]
         return [
             LlmInfo(
                 id=m["id"],
@@ -92,7 +93,7 @@ def list_llms() -> list[LlmInfo]:
         ]
     except Exception:
         # OpenAI-compatible servers (llama-server, vLLM) only list models they serve.
-        data = _get(f"{LM_STUDIO_HOST}/v1/models", timeout=3)["data"]
+        data = _get(f"{_config.LM_STUDIO_HOST}/v1/models", timeout=3)["data"]
         return [
             LlmInfo(id=m["id"], loaded=True, kind="llm", capabilities=())
             for m in data
@@ -111,7 +112,7 @@ def llm_detail(model_id: str) -> LlmInfo | None:
 def model_context_tokens(model_id: str) -> int | None:
     """Loaded/active model context length from LM Studio v0 API when available."""
     try:
-        data = _get(f"{LM_STUDIO_HOST}/api/v0/models", timeout=3).get("data") or []
+        data = _get(f"{_config.LM_STUDIO_HOST}/api/v0/models", timeout=3).get("data") or []
     except Exception:
         return _llama_server_context_tokens()
     for m in data:
@@ -136,7 +137,7 @@ def model_context_tokens(model_id: str) -> int | None:
 
 def _llama_server_context_tokens() -> int | None:
     try:
-        props = _get(f"{LM_STUDIO_HOST}/props", timeout=3)
+        props = _get(f"{_config.LM_STUDIO_HOST}/props", timeout=3)
         return int(props["default_generation_settings"]["n_ctx"])
     except Exception:
         return None
@@ -191,16 +192,30 @@ def load_model(model_id: str, *, timeout: int = 600) -> None:
     errors: list[str] = []
     for path in ("/api/v1/models/load", "/api/v0/models/load"):
         try:
-            _post(f"{LM_STUDIO_HOST}{path}", {"model": model_id}, timeout=timeout)
+            _post(f"{_config.LM_STUDIO_HOST}{path}", {"model": model_id}, timeout=timeout)
             return
         except Exception as exc:
             errors.append(f"{path}: {exc}")
     raise RuntimeError("; ".join(errors))
 
 
+def _managed_server() -> bool:
+    """True for llama-server / LM Studio set up via MAGENT_* (model listing and loading apply). A configured
+    provider (Ollama, vLLM, cloud ...) manages its own models."""
+    try:
+        from magent.providers import active_provider
+
+        return active_provider().implicit
+    except Exception:
+        return True
+
+
 def ensure_model_loaded(model_id: str) -> None:
     """Load the model if LM Studio does not already have it in memory."""
     from magent import config
+
+    if not _managed_server():
+        return
 
     if config.LLAMA_SERVER_ENABLED:
         from magent.core.coder_model_catalog import entry_for_id
@@ -240,6 +255,8 @@ def reconcile_model_choice(session_model_id: str) -> tuple[str, str | None]:
     """
     from magent import config
 
+    if not _managed_server():
+        return session_model_id, None
     server = config.MODEL_SERVER_NAME
     try:
         llms = list_llms()

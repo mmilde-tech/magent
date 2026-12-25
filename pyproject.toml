@@ -27,6 +27,7 @@ dependencies = [
     "pyyaml>=6.0,<7",
     "pillow>=10.4.0,<12",
     "platformdirs>=4.2,<5",
+    "keyring>=25,<26",
 ]
 
 [project.optional-dependencies]

@@ -224,6 +224,13 @@ layer placement; context-size fallback remains open.
 
 ## Phase 3 — Provider layer (L) → 0.4.0
 
+> **Status (2026-12-26):** part 1 done (0.3.4) — `magent/providers` (Provider, registry, presets),
+> env-only implicit provider, `openai-compatible` / `ollama` (via its `/v1` endpoint; `num_ctx` documented,
+> native `/api/chat` still open) / `lmstudio` / `llama-server`, `magent provider` CLI, keyring keys, consent +
+> cloud lock, doctor, llama extras only for llama-server, live config reads. **Open:** `anthropic` adapter,
+> roles, usage/cost, `mcp_auth.json` → keyring, `/provider` slash command, Desktop providers page + badge +
+> consent dialog, `__api_version__` bump.
+
 **Goal:** the same task runs on managed llama-server, LM Studio, Ollama, any OpenAI-compatible endpoint
 (vLLM, OpenRouter, OpenAI, Groq, DeepSeek, Mistral, LiteLLM …) and Claude — with identical gates.
 

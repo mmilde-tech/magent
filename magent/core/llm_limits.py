@@ -5,11 +5,11 @@
 
 from __future__ import annotations
 
+from magent import config as _config
 from magent.config import (
     CONTEXT_LIMIT_CHARS,
     CONTEXT_LIMIT_TOKENS,
     CONTEXT_RESERVE_TOKENS,
-    LLAMA_SERVER_ENABLED,
     LLM_MAX_TOKENS,
     LLM_MAX_TOKENS_UNKNOWN_CTX,
     PROMPT_BUDGET_TOKENS,
@@ -50,7 +50,7 @@ def effective_llm_max_tokens(model_id: str | None) -> int:
 
 def _usable_prompt_tokens(model_id: str | None, ctx: int) -> int:
     max_out = effective_llm_max_tokens(model_id)
-    headroom = 1024 if LLAMA_SERVER_ENABLED else 512
+    headroom = 1024 if _config.LLAMA_SERVER_ENABLED else 512
     return max(512, ctx - CONTEXT_RESERVE_TOKENS - max_out - headroom)
 
 

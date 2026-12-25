@@ -20,7 +20,7 @@ class LlmLimitsTests(unittest.TestCase):
     def test_char_limit_uses_loaded_ctx(self, _mock: object) -> None:
         self.assertLess(effective_context_char_limit("qwen/test"), 120_000)
 
-    @patch("magent.core.llm_limits.LLAMA_SERVER_ENABLED", True)
+    @patch("magent.config.LLAMA_SERVER_ENABLED", True)
     @patch("magent.core.llm_limits.loaded_context_tokens", return_value=24576)
     def test_large_llama_ctx_gets_wide_prompt_budget(self, _mock: object) -> None:
         limit_chars = effective_context_char_limit("qwen/test")

@@ -5,6 +5,28 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.3.4] — 2026-12-26 — provider layer (part 1)
+
+### Added
+- **Providers** (`magent/providers`, [docs/PROVIDERS.md](docs/PROVIDERS.md)): besides the managed llama-server,
+  use LM Studio, Ollama, or any OpenAI-compatible server (vLLM, LiteLLM) or service (OpenAI, OpenRouter, Groq,
+  DeepSeek, Mistral, Together — presets) from `[providers.*]` in `config.toml`. Same trust gates for all.
+- `magent provider list | use | test | key`. API keys come from an env variable or the OS keychain
+  (`keyring`, new dependency) — never from config files.
+- Cloud privacy: first use of a non-local provider shows what is sent and asks once (per provider and URL);
+  `[privacy] allow_cloud_providers = false` or `MAGENT_ALLOW_CLOUD=0` locks cloud providers off.
+- `magent doctor` shows the active provider and whether it may be used.
+
+### Changed
+- llama.cpp-only request fields (`top_k`, `repeat_penalty`, `cache_prompt`, `chat_template_kwargs`) are sent
+  only to llama-server, never to other servers.
+- Server address, model and llama settings are read when used (not copied at import), so a setup done inside a
+  running mAgent Desktop takes effect without a restart.
+- `magent setup` keeps other providers and settings in `config.toml` when it writes the local model.
+
+### Unchanged
+- Setups with only `MAGENT_LLAMA_*` / `MAGENT_LM_STUDIO_HOST` (or `magent setup`) behave exactly as before.
+
 ## [0.3.3] — 2026-12-26 — setup for mAgent Desktop
 
 ### Added

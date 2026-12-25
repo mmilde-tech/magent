@@ -14,8 +14,6 @@ from magent import config
 from magent.config import (
     AUTO_ANALYZE_ON_START,
     AppConfig,
-    LM_STUDIO_HOST,
-    MODEL_SERVER_NAME,
     PermissionMode,
     ensure_dirs,
 )
@@ -70,6 +68,23 @@ def resolve_startup_workspace(explicit: Path | None) -> Path:
     return Path.cwd().resolve()
 
 
+def _provider_model(provider, preferred: str | None) -> tuple[bool, str | None]:
+    """(reachable, model id) for a configured (non-implicit) provider."""
+    from magent.providers import create_client
+
+    want = (preferred or provider.model or "").strip()
+    try:
+        client = create_client(provider)
+        ids = [m.id for m in client.models.list()]
+    except Exception:
+        # Some endpoints have no model list; a configured model is enough to try.
+        return (bool(want), want or None)
+    if want:
+        return True, want
+    # A local server (Ollama, vLLM) usually serves one model; a cloud catalogue needs an explicit choice.
+    return True, (ids[0] if ids and provider.is_local else None)
+
+
 def bootstrap(
     args: argparse.Namespace,
     status_cb=None,
@@ -90,15 +105,30 @@ def bootstrap(
 
     cli_read_only = bool(args.read_only)
     permission = PermissionMode.READ_ONLY if cli_read_only else PermissionMode.EDIT
-    server_err = llama_server.ensure_all_running(status_cb)
-    if server_err:
-        return None, None, None, None, False, server_err
-    online = lmstudio.is_reachable()
-    model_id = lmstudio.pick_model_id(args.model)
+    from magent import providers
+    from magent.providers.registry import ProviderError, check_usable
+
+    try:
+        provider = providers.active_provider()
+    except ProviderError as exc:
+        return None, None, None, None, False, str(exc)
+    blocked = check_usable(provider)
+    if blocked:
+        return None, None, None, None, False, blocked
+    if provider.implicit:
+        server_err = llama_server.ensure_all_running(status_cb)
+        if server_err:
+            return None, None, None, None, False, server_err
+        online = lmstudio.is_reachable()
+        model_id = lmstudio.pick_model_id(args.model)
+        server_name, server_at = config.MODEL_SERVER_NAME, config.LM_STUDIO_HOST
+    else:
+        online, model_id = _provider_model(provider, args.model)
+        server_name, server_at = f"provider '{provider.name}'", provider.base_url or provider.kind
     if online and not model_id:
-        return None, None, None, None, online, f"{MODEL_SERVER_NAME} is up but no chat models were found."
+        return None, None, None, None, online, f"{server_name} is up but no chat models were found."
     if not online:
-        return None, None, None, None, False, f"Cannot reach {MODEL_SERVER_NAME} at {LM_STUDIO_HOST}."
+        return None, None, None, None, False, f"Cannot reach {server_name} at {server_at}."
 
     resumed_cli = bool(args.resume)
     session_record: SessionRecord | None = None

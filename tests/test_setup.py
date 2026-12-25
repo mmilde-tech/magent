@@ -90,6 +90,18 @@ class UserConfigTests(unittest.TestCase):
             self.assertNotIn("MAGENT_LLAMA_MODEL", res.applied)
             os.environ.pop("MAGENT_LLAMA_ARGS", None)
 
+    def test_setup_save_keeps_other_providers(self) -> None:
+        user_config.save(self.path, {"server": "s", "model": "m"})
+        data = user_config.load(self.path)
+        data["default"]["provider"] = "router"
+        data["providers"]["router"] = {"kind": "openai-compatible", "preset": "openrouter"}
+        user_config.save_data(self.path, data)
+        user_config.save(self.path, {"server": "s2", "model": "m2"})  # `magent setup` again
+        after = user_config.load(self.path)
+        self.assertEqual(after["providers"]["router"]["preset"], "openrouter")
+        self.assertEqual(after["providers"]["local"]["model"], "m2")
+        self.assertEqual(after["default"]["provider"], "router")
+
     def test_secret_like_keys_ignored(self) -> None:
         data = {"env": {"MAGENT_LM_STUDIO_API_KEY": "s", "OTHER": "x", "MAGENT_OK": True}}
         self.assertEqual(user_config.env_from_config(data), {"MAGENT_OK": "true"})

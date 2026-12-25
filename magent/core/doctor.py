@@ -57,6 +57,30 @@ def collect() -> dict[str, Any]:
     else:
         check("config.toml", WARN, f"not found ({cfg})", "Run `magent setup`")
 
+    from magent import providers
+    from magent.providers.registry import ProviderError, check_usable
+
+    try:
+        prov = providers.active_provider()
+        problem = check_usable(prov)
+        check(
+            "Provider",
+            FAIL if problem else OK,
+            f"{prov.name} ({prov.kind}, {prov.label})" + (f" model={prov.model}" if prov.model else ""),
+            problem or "",
+        )
+    except ProviderError as exc:
+        prov = None
+        check("Provider", FAIL, str(exc), "Fix config.toml or MAGENT_PROVIDER")
+    for name, other in providers.configured_providers().items():
+        if prov is not None and name == prov.name:
+            continue
+        check(f"Provider {name}", OK, f"{other.kind}, {other.label} (not active)")
+    if prov is not None and not prov.implicit:
+        state = _health(prov.base_url.removesuffix("/v1")) if prov.is_local and prov.base_url else "not checked"
+        check("Server status", OK if state in ("ready", "not checked") else WARN, f"{prov.base_url}: {state}")
+        return _finish(checks, hw, cfg)
+
     exe = Path(config.LLAMA_SERVER_EXE) if config.LLAMA_SERVER_EXE else None
     model = Path(config.LLAMA_MODEL_PATH) if config.LLAMA_MODEL_PATH else None
     if config.LLAMA_SERVER_ENABLED:
@@ -88,6 +112,17 @@ def collect() -> dict[str, Any]:
         f"{config.LM_STUDIO_HOST}: {state}",
         "" if state == "ready" else "Starts automatically with `magent`" if config.LLAMA_SERVER_ENABLED else "",
     )
+
+    return _finish(checks, hw, cfg)
+
+
+def _finish(checks: list[dict[str, str]], hw: Any, cfg: Path) -> dict[str, Any]:
+    from magent import config, paths
+    from magent.__about__ import __version__
+    from magent.platform import os_description
+
+    def check(name: str, status: str, detail: str, fix: str = "") -> None:
+        checks.append({"name": name, "status": status, "detail": detail, "fix": fix})
 
     try:
         import playwright  # noqa: F401

@@ -7,11 +7,9 @@ from __future__ import annotations
 
 from magent.core import lmstudio
 from magent.core.llm_chat import _looks_like_tool_schema_spam
+from magent import config as _config
 from magent.config import (
     DOCTOR_TOOL_CALLING_TIMEOUT_SEC,
-    LLAMA_SERVER_ENABLED,
-    LM_STUDIO_HOST,
-    MODEL_SERVER_NAME,
 )
 
 _LIST_DIR_TOOL = [
@@ -33,7 +31,7 @@ _LIST_DIR_TOOL = [
 def doctor_tool_calling_lines(model_id: str) -> list[str]:
     """One-shot OpenAI-style tool probe for /doctor."""
     if not lmstudio.is_reachable():
-        return [f"Tool API smoke: skip ({MODEL_SERVER_NAME} offline)."]
+        return [f"Tool API smoke: skip ({_config.MODEL_SERVER_NAME} offline)."]
     body = {
         "model": model_id,
         "messages": [
@@ -53,14 +51,14 @@ def doctor_tool_calling_lines(model_id: str) -> list[str]:
     }
     try:
         data = lmstudio._post(
-            f"{LM_STUDIO_HOST}/v1/chat/completions",
+            f"{_config.LM_STUDIO_HOST}/v1/chat/completions",
             body,
             timeout=DOCTOR_TOOL_CALLING_TIMEOUT_SEC,
         )
     except Exception as exc:
         hint = (
             "Check llama-server finished loading (/serverlog) and nothing else is on :8080."
-            if LLAMA_SERVER_ENABLED
+            if _config.LLAMA_SERVER_ENABLED
             else "Check that the model is loaded and Local Server is running in LM Studio."
         )
         return [
