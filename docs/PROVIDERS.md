@@ -17,7 +17,7 @@ shell confirmation) are the same for every provider.
 | `lmstudio` | LM Studio's local server | yes |
 | `ollama` | Ollama (`http://127.0.0.1:11434`) | yes |
 | `openai-compatible` | any `/v1/chat/completions` endpoint: vLLM, LiteLLM, OpenAI, OpenRouter, Groq, DeepSeek, Mistral, Together … | depends on the URL |
-| `anthropic` | Claude (Messages API) | no — *coming in the next release* |
+| `anthropic` | Claude (native Messages API, official `anthropic` SDK) | no |
 
 ## Examples
 
@@ -43,6 +43,10 @@ model = "Qwen/Qwen2.5-Coder-32B-Instruct"
 kind = "openai-compatible"
 preset = "openrouter"         # fills base_url and api_key_env
 model = "qwen/qwen3-coder"
+
+[providers.claude]
+kind = "anthropic"
+# model = "claude-opus-5-6"   # default; see "Claude" below
 ```
 
 Presets: `openai`, `openrouter`, `groq`, `deepseek`, `mistral`, `together`, `ollama`, `vllm`, `litellm`.
@@ -51,6 +55,25 @@ Without a preset give `base_url` (and `api_key_env` if the service needs a key).
 **Ollama note:** Ollama's default context window is small for an agent (long prompts are cut silently).
 Give the model a bigger context in Ollama, e.g. `OLLAMA_CONTEXT_LENGTH=32768` before `ollama serve`, or a
 Modelfile with `PARAMETER num_ctx 32768`.
+
+## Claude
+
+Sign in once with Anthropic's CLI — `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+(a Claude Console account; usage is billed to that Console organization, not to a claude.ai plan). mAgent also
+accepts a key stored with `magent provider key claude`. Then `magent provider use claude`.
+
+- **Model:** default `claude-opus-5-6`. It needs 30-day data retention on your Console organization; with zero
+  data retention set `model = "claude-opus-5-5"`. Any model from `magent provider test claude` works.
+- **Thinking and effort:** adaptive thinking with summaries shown while it works. Effort is set per step —
+  `high` for planning and fixing, `medium` for routine edit steps. Override with `MAGENT_CLAUDE_EFFORT`
+  (`low`, `medium`, `high`, `xhigh`, `max`).
+- **Refusals:** if Claude declines a request, the API retries it on a fallback model by itself (server-side
+  fallbacks). Turn this off with `MAGENT_CLAUDE_FALLBACKS=0`. A refusal that remains is shown, and no tool of
+  that turn runs.
+- **Output size:** `MAGENT_CLAUDE_MAX_TOKENS` (default 64000 per step).
+- Prompt caching is on. Earlier thinking is not replayed yet, because mAgent shortens old history to fit
+  local models (planned: append-only history for cloud models).
+- Amazon Bedrock / Google Vertex AI / Microsoft Foundry are not supported yet.
 
 ## Choosing and testing
 

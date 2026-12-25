@@ -73,6 +73,10 @@ def _provider_model(provider, preferred: str | None) -> tuple[bool, str | None]:
     from magent.providers import create_client
 
     want = (preferred or provider.model or "").strip()
+    if not want and provider.kind == "anthropic":
+        from magent.providers.anthropic_adapter import DEFAULT_MODEL
+
+        want = DEFAULT_MODEL
     try:
         client = create_client(provider)
         ids = [m.id for m in client.models.list()]

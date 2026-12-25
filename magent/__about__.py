@@ -5,7 +5,7 @@
 
 """Single source of the mAgent version (pyproject reads it; Desktop reports it as core_version)."""
 
-__version__ = "0.3.4"
+__version__ = "0.3.5"
 
 # Bumped when the Python API that mAgent Desktop's bridge uses changes incompatibly.
 __api_version__ = 1
