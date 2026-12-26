@@ -370,7 +370,12 @@ private switch yet.
 - Controls: `/internet off|ask|on|status|log` slash command; `magent internet …` CLI; status bar and Desktop
   header show 🔒 off / ❓ ask / 🌐 on at all times; change applies immediately, mid-session.
 - `magent setup` asks once in plain words (default ask). `magent doctor` shows the state and search backend.
-- `MAGENT_WEB_SEARCH_ASK` kept as a legacy alias (1 → at least ask for web tools) for one release, documented.
+- ~~`MAGENT_WEB_SEARCH_ASK` kept as a legacy alias~~ — dropped: with the default "ask" the old opt-in has no
+  meaning left (CHANGELOG 0.4.1).
+
+**Status (0.4.1, 2026-12-26): done** — core 0.4.1 + Desktop 0.3.64. Not done, kept for later: Brave key in
+the keychain (env only today); taint for file writes outside the workspace (those already confirm); an OS
+network sandbox.
 
 ### 3N.2 Web tools in ACT mode
 - `web_search` / `web_fetch` offered in ASK and ACT when the switch is not off (`tool_registry`:

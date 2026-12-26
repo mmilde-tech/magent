@@ -168,6 +168,26 @@ def choose_model(args: argparse.Namespace, hw: Hardware, ask: _Asker) -> tuple[P
     return path, chosen
 
 
+def _ask_internet(ask: _Asker) -> None:
+    """Internet switch, asked once (kept when already chosen; ``--yes`` keeps the default: ask)."""
+    from magent.security import internet
+
+    if internet.source() == "config.toml" or ask.assume_yes:
+        ask.say(f"  {internet.status_line()}")
+        return
+    ask.say(
+        "\n  May mAgent use the internet (web search, git push/pull, downloads)?\n"
+        "    off - private: nothing goes online, cloud models are not used\n"
+        "    ask - asks you before each online action (recommended)\n"
+        "    on  - searches and git fetch/pull freely; push and installs still ask"
+    )
+    choice = ask.text("  Internet [off/ask/on, default ask]:", internet.DEFAULT).lower()
+    if choice not in internet.MODES:
+        choice = internet.DEFAULT
+    internet.set_mode(choice)
+    ask.say(f"  {internet.status_line()}  (change any time: /internet)")
+
+
 def run(
     argv: list[str] | None = None,
     *,
@@ -216,6 +236,7 @@ def run(
         "Run `magent setup` again to change the model, or edit this file.",
     )
     ask.say(f"  Wrote {cfg}")
+    _ask_internet(ask)
     try:
         default_name = str((user_config.load(cfg).get("default") or {}).get("provider") or "local")
     except Exception:

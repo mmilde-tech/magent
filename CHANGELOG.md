@@ -5,6 +5,37 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-26 — internet switch
+
+### Added
+- **Internet switch** — off (private) · ask (default) · on, in Ask **and** Agent mode
+  ([docs/PRIVACY.md](docs/PRIVACY.md)). `/internet off|ask|on [--once]|status|log`, `magent internet …`,
+  `[privacy] internet` in config.toml, `MAGENT_INTERNET`. Shown in the terminal sidebar; `magent setup` asks
+  once; `magent doctor` shows it with the search backend.
+  - **ask** shows the exact search words, URL, git remote + commits or command before each online action.
+    An approval covers that exact action for the rest of the session (pushes always ask).
+  - **on** searches, reads pages and fetches/pulls without asking; pushes, publishing, installs and other
+    network commands still ask.
+  - **off** blocks web tools, git network, installs and network commands, remote MCP servers and **cloud
+    model providers** (requests to them are never sent). Network `verify.yaml` hooks are skipped.
+- **Web search in Agent mode** (was Ask-only and off by default).
+- **Git network tools** `git_fetch`, `git_pull` (fast-forward only), `git_clone`, `git_push` (offered when the
+  request is about git). Push always confirms with the remote, the branch and the commit list. mAgent never
+  force-pushes, never pushes tags and never deletes remote branches.
+- **Prompt-injection defences:** after a turn has read web content, every later network action of that turn asks
+  (even when on); `web_fetch` asks for URLs that came neither from this turn's search results nor from your
+  message; page text is wrapped as untrusted data.
+- Network command classifier for the terminal (`curl`, `wget`, `Invoke-WebRequest`, `ssh`, git network
+  sub-commands, pip/npm/cargo/brew/winget … installs, publishing, cloud CLIs; also inside `bash -c` /
+  PowerShell wrappers). It is not a firewall; limits are listed in PRIVACY.md.
+- In-session **activity log** of online actions (`/internet log`), without page content or secrets.
+
+### Changed
+- The `web_search_ask` setting and `MAGENT_WEB_SEARCH_ASK` are gone; the internet switch replaces them
+  (default ask: each search waits for your approval).
+- AUTONOMOUS permission cannot ask, so it refuses online actions unless the switch is on. Even then it never
+  pushes or publishes, and never acts after reading web content.
+
 ## [0.4.0] — 2026-12-26 — provider layer complete
 
 ### Added

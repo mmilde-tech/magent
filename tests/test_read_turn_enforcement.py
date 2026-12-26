@@ -70,7 +70,9 @@ class ReadTurnEnforcementTests(unittest.TestCase):
             s["function"]["name"]
             for s in openai_tool_schemas(ask_only=True, include_web_smoke=False)
         }
-        self.assertEqual(names, EXPLORE_READ_TOOL_NAMES)
+        from magent.core.tool_registry import WEB_SEARCH_TOOL_NAMES
+
+        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES, EXPLORE_READ_TOOL_NAMES)
         self.assertNotIn("run_web_smoke", names)
 
     def test_minimal_css_remove(self) -> None:

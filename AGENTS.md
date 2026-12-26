@@ -27,6 +27,7 @@ Full architecture, modules, tools, gates, config, evals, and “where to edit”
 | Model providers (llama-server, LM Studio, Ollama, OpenAI-compatible, Claude incl. Bedrock/Vertex; consent, keys, roles, context sizes) | `magent/providers/`, `magent/core/provider_cli.py`, `magent/core/provider_switch.py`, [docs/PROVIDERS.md](docs/PROVIDERS.md) |
 | Usage, estimated cost, session budget (`/usage`) | `magent/core/usage.py` |
 | OS keychain (provider keys, MCP tokens) | `magent/security/secret_store.py`, `magent/core/mcp_oauth.py` |
+| Internet switch (off/ask/on), network command classifier, git network tools | `magent/security/internet.py`, `magent/security/network_policy.py`, `magent/core/internet_gate.py`, `magent/tools/git_remote.py`, [docs/PRIVACY.md](docs/PRIVACY.md) — security critical: tests in `tests/test_internet.py` |
 | OS-specific code (only here) | `magent/platform/` — guarded by `tests/test_platform_guard.py` |
 | Package layout, state dirs, legacy imports | `magent/__about__.py`, `magent/cli.py`, `magent/paths.py`, `magent/_legacy_imports.py` |
 | Tests | `tests/`, `python -m unittest discover -s tests` |

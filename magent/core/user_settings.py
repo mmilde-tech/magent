@@ -115,15 +115,7 @@ SETTING_REGISTRY: list[SettingSpec] = [
         "Trust gates",
         int_choices=(0, 1, 2, 3, 4, 5),
     ),
-    # Web smoke
-    SettingSpec(
-        "web_search_ask",
-        "WEB_SEARCH_ASK_ENABLED",
-        "bool",
-        "Web search in Ask mode",
-        "Ask mode",
-        hint="Ask mode may search the web and read pages; queries leave this machine. Agent mode never searches.",
-    ),
+    # Web smoke (web search is the internet switch: /internet, security/internet.py)
     SettingSpec("web_smoke", "BUILTIN_WEB_SMOKE_ENABLED", "bool", "Enabled", "Web smoke"),
     SettingSpec(
         "smoke_skip_missing",

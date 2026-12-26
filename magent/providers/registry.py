@@ -233,6 +233,13 @@ def check_usable(provider: Provider) -> str | None:
         return None
     if not cloud_allowed():
         return f"Cloud providers are turned off on this computer (provider '{provider.name}')."
+    from magent.security import internet
+
+    if not internet.allows_cloud_models():
+        return (
+            f"Internet is off (private mode): cloud provider '{provider.name}' is not used. "
+            "Switch to a local provider, or turn internet on with /internet ask."
+        )
     if not has_consent(provider):
         return (
             f"Provider '{provider.name}' sends your code to {provider.where}. "

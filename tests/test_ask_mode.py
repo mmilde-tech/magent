@@ -13,7 +13,13 @@ from magent.config import PermissionMode
 from magent.core.agent_mode import activate_act, current_mode_key, mode_status_line, set_agent_mode, toggle_ask
 from magent.core.conversation import ASK_MODE_ADDON, build_system_prompt_for_turn
 from magent.core.execution_loop import AgentSession
-from magent.core.tool_registry import ASK_MODE_TOOL_NAMES, ToolContext, execute_tool, openai_tool_schemas
+from magent.core.tool_registry import (
+    ASK_MODE_TOOL_NAMES,
+    WEB_SEARCH_TOOL_NAMES,
+    ToolContext,
+    execute_tool,
+    openai_tool_schemas,
+)
 
 
 class AskModeTests(unittest.TestCase):
@@ -23,7 +29,8 @@ class AskModeTests(unittest.TestCase):
         self.assertIn("run_web_smoke", names)
         self.assertNotIn("edit_file", names)
         self.assertNotIn("run_terminal", names)
-        self.assertEqual(names, ASK_MODE_TOOL_NAMES)
+        # Web tools (read-only) follow the internet switch; see tests/test_internet.py.
+        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES, ASK_MODE_TOOL_NAMES)
 
     def test_execute_tool_blocks_edit_in_ask_context(self) -> None:
         ctx = ToolContext(

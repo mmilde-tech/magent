@@ -174,6 +174,12 @@ class McpHub:
         status, error, challenge = CONNECTED, "", ""
         tools: list[McpToolBinding] = []
         try:
+            if st.cfg.is_remote:
+                from magent.providers.base import _is_local_url
+                from magent.security import internet
+
+                if internet.mode() == "off" and not _is_local_url(expand_vars(st.cfg.url, self.workspace)):
+                    raise RuntimeError("Internet is off (private mode): remote server not connected")
             tokens = self._tokens_for(st.cfg)
             client = connect(
                 st.cfg, self.workspace, tokens=tokens, startup_timeout=_CONNECT_TIMEOUT_SEC

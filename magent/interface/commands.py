@@ -48,6 +48,7 @@ _PASSIVE_SLASH: frozenset[str] = frozenset(
         "/memory",
         "/status",
         "/usage",
+        "/internet",  # switching off must work mid-turn; it applies to the next online action
         "/verbose",
         "/settings",
         "/diff",
@@ -597,6 +598,36 @@ def handle_slash_command(
 
         for line in SESSION.lines():
             ui.status(line)
+        return CommandResult(True)
+
+    if cmd == "/internet":
+        from magent.security import internet
+
+        sub = args[0].lower() if args else "status"
+        if sub in internet.MODES:
+            internet.set_mode(sub, persist="--once" not in [a.lower() for a in args[1:]])
+            approved = getattr(session, "internet_approved", None)
+            if sub == "off" and approved is not None:
+                approved.clear()
+            ui.status(internet.status_line())
+            return CommandResult(True)
+        if sub == "log":
+            if len(args) > 1 and args[1].lower() == "clear":
+                internet.clear_log()
+                ui.status("Internet activity log cleared.")
+                return CommandResult(True)
+            for line in internet.log_lines():
+                ui.status(line)
+            return CommandResult(True)
+        if sub == "status":
+            from magent.tools.web_search import search_backend
+
+            ui.status(internet.status_line())
+            approved = getattr(session, "internet_approved", set())
+            ui.status(f"Search: {search_backend()} · approved this session: {len(approved)}")
+            ui.status("Use: /internet off | ask | on [--once]  ·  /internet log [clear]")
+            return CommandResult(True)
+        ui.error("Use: /internet off | ask | on [--once] | status | log [clear]")
         return CommandResult(True)
 
     if cmd == "/provider":

@@ -213,8 +213,23 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Filesystem** | `create_directory`, `rename_file`, `move_file`, `copy_file`, `delete_file` |
 | **Project checks** | `run_tests`, `run_check`, `validate_syntax`, `verify_file` |
 | **Web** | `run_web_smoke`, `ensure_runtime_verify`, `verify_runtime`, `fix_css_duplicate_selectors`, `inline_scripts` (make a page work from `file://`) |
-| **Web search (Ask mode only)** | `web_search`, `web_fetch` — `magent/tools/web_search.py`; offered only when `agent_ask_mode` and `config.WEB_SEARCH_ASK_ENABLED` (`magent/core/tool_registry.py` `web_search_active`), refused at execution otherwise, capped per turn. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
+| **Web search** | `web_search`, `web_fetch` — `magent/tools/web_search.py`; offered in Ask and Agent mode unless the internet switch is off (`tool_registry.web_search_active`), capped per turn. Results set `ToolContext.web_tainted` and `web_urls`; page text is wrapped in an untrusted-data marker. Results carry `sources` [{url, title}] that Desktop shows as site icons. |
 | **Shell / git** | `run_terminal` (`background=true` for servers/watchers), `background_process`, `git_status`, `git_diff`, `git_log`, `git_commit` |
+| **Git network** | `git_fetch`, `git_pull` (ff-only), `git_clone`, `git_push` — `magent/tools/git_remote.py`; offered only in ACT when the request is about git (`intent_signals.user_git_remote_turn`, `include_git_remote`). No force, tags, refspecs or remote deletes. |
+
+### Internet switch (Phase 3N)
+
+| Piece | Location |
+|-------|----------|
+| Mode off / ask / on, precedence, `decide()`, activity log, `magent internet` CLI | `magent/security/internet.py` |
+| Network shell-command classifier (downloads, git network, installs, publish, wrappers) | `magent/security/network_policy.py` |
+| Tool call → online action (query, URL origin, git describe, remote MCP) | `magent/core/internet_gate.py` |
+| Gate in the loop (block / confirm / session approvals `AgentSession.internet_approved`, autonomous refusal) | `magent/core/execution_loop.py` after `tool_needs_confirmation` |
+| Cloud model block when off | `providers/registry.check_usable`, `core/llm_chat.complete_chat` |
+| Remote MCP not connected when off | `core/mcp_hub._connect` |
+| verify.yaml network hooks skipped when off | `tools/project_verify.evaluate_verify_gate` |
+| `/internet`, sidebar line | `interface/commands.py`, `core/agent_mode.internet_markup` |
+| Tests | `tests/test_internet.py` (matrix, classifier golden list, taint, injection fixture, bare-repo push, loop) |
 | **Planning** | `report_issues`, `update_plan` |
 | **Skills** | `list_skills`, `load_skill` |
 | **Safety** | `list_file_backups`, `restore_file` |
