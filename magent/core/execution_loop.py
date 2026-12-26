@@ -1379,6 +1379,25 @@ class AgentSession:
                     )
                     push_guidance(self.messages, STRATEGY_PIVOT_GUIDANCE)
                     self.trim_messages(ui)
+                from magent.core.usage import SESSION as _usage
+
+                over_budget = _usage.over_budget()
+                if over_budget is not None:
+                    spent, budget = over_budget
+                    if ui.confirm_action(
+                        f"Estimated cloud cost this session: ~${spent:.2f} (budget ${budget:.2f}). "
+                        "Continue and allow another budget's worth?"
+                    ):
+                        _usage.allow_more()
+                    else:
+                        self.messages = sanitize_tool_history(self.messages)
+                        self.messages = repair_orphan_tool_calls(self.messages)
+                        return AgentRunResult(
+                            False,
+                            assistant_text=final_text,
+                            iterations=iteration,
+                            error=f"Stopped: session budget of ${budget:.2f} reached (/usage).",
+                        )
                 ctx_est = chars_to_token_estimate(estimate_message_chars(self.messages))
                 self._last_prompt_token_est = ctx_est
                 ui.llm_wait_start(iteration, self.model_id, context_tokens_est=ctx_est)

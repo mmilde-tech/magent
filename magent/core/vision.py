@@ -102,6 +102,7 @@ def model_supports_vision(model_id: str, *, kind: str | None = None, capabilitie
             "qwen2.5-vl",
             "qwen3-vl",
             "qwen-vl",
+            "claude-",  # every current Claude model reads images (also anthropic.claude-* on Bedrock)
         )
     )
 

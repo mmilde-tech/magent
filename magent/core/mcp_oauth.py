@@ -7,7 +7,8 @@
 
 Discovery (RFC 9728 / RFC 8414) → dynamic client registration (RFC 7591) unless a client id
 is configured → browser authorization with PKCE and a loopback redirect → token refresh.
-Tokens are stored in ``<magent>/.local-agent/mcp_auth.json`` (gitignored).
+Tokens are stored in the OS keychain; ``mcp_auth.json`` in the mAgent state folder keeps the rest (and the
+tokens too when no keychain is available).
 """
 
 from __future__ import annotations
@@ -54,18 +55,60 @@ def _load_store() -> dict[str, Any]:
         return {}
 
 
+# Secrets go to the OS keychain (service "mAgent-mcp", account "<url>#<field>"); the JSON file keeps only
+# metadata and lists which fields live in the keychain. Without a usable keychain they stay in the private
+# file as before. Entries written by older versions are moved on first use.
+_SECRET_FIELDS = ("access_token", "refresh_token", "client_secret")
+_KEYRING_SERVICE = "mAgent-mcp"
+
+
+def _kr_account(url: str, field: str) -> str:
+    return f"{url}#{field}"
+
+
 def _entry(url: str) -> dict[str, Any]:
+    from magent.security import secret_store
+
     entry = _load_store().get(url)
-    return entry if isinstance(entry, dict) else {}
+    if not isinstance(entry, dict):
+        return {}
+    entry = dict(entry)
+    for field in entry.pop("keyring", None) or []:
+        if field in _SECRET_FIELDS:
+            val = secret_store.get(_kr_account(url, field), _KEYRING_SERVICE)
+            if val:
+                entry[field] = val
+    if any(entry.get(f) for f in _SECRET_FIELDS) and secret_store.available():
+        stored = _load_store().get(url) or {}
+        if any(stored.get(f) for f in _SECRET_FIELDS):  # old plain-file entry: move it
+            _save_entry(url, entry)
+    return entry
 
 
 def _save_entry(url: str, entry: dict[str, Any] | None) -> None:
+    from magent.security import secret_store
+
     with _LOCK:
         data = _load_store()
+        old = data.get(url) if isinstance(data.get(url), dict) else {}
         if entry is None:
             data.pop(url, None)
+            for field in old.get("keyring") or []:
+                secret_store.delete(_kr_account(url, field), _KEYRING_SERVICE)
         else:
-            data[url] = entry
+            plain = dict(entry)
+            plain.pop("keyring", None)
+            in_keyring = []
+            for field in _SECRET_FIELDS:
+                val = plain.get(field)
+                if val and secret_store.set(_kr_account(url, field), str(val), _KEYRING_SERVICE):
+                    plain.pop(field)
+                    in_keyring.append(field)
+                elif not val:
+                    secret_store.delete(_kr_account(url, field), _KEYRING_SERVICE)
+            if in_keyring:
+                plain["keyring"] = in_keyring
+            data[url] = plain
         write_private_json(_store_path(), data)
 
 

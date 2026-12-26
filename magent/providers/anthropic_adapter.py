@@ -415,12 +415,69 @@ class _Completions:
         return self._owner._create(kwargs)
 
 
+def default_model(platform: str = "") -> str:
+    """Bedrock (bedrock-mantle) uses ``anthropic.``-prefixed ids and does not serve Opus 5.6."""
+    if platform == "bedrock":
+        return "anthropic.claude-opus-5-5"
+    return DEFAULT_MODEL
+
+
+class _NoModelsApi:
+    """Bedrock and Vertex have no Models API: the configured model is used as-is."""
+
+    def __init__(self, where: str) -> None:
+        self._where = where
+
+    def list(self, *a: Any, **k: Any):
+        raise ClaudeUnavailable(f"{self._where} has no model list; set model = \"...\" for this provider.")
+
+    def retrieve(self, *a: Any, **k: Any):
+        self.list()
+
+
+def _platform_client(anthropic: Any, platform: str, options: dict[str, str], timeout: float):
+    try:
+        if platform == "bedrock":
+            args: dict[str, Any] = {"timeout": timeout}
+            if options.get("region"):
+                args["aws_region"] = options["region"]
+            if options.get("aws_profile"):
+                args["aws_profile"] = options["aws_profile"]
+            return anthropic.AnthropicBedrockMantle(**args)
+        return anthropic.AnthropicVertex(
+            project_id=options.get("project_id") or None,
+            region=options.get("region") or "global",
+            timeout=timeout,
+        )
+    except ImportError as exc:
+        extra = "bedrock" if platform == "bedrock" else "vertex"
+        raise ClaudeUnavailable(f"Install the {extra} extra: pip install \"anthropic[{extra}]\"") from exc
+    except Exception as exc:  # missing region / project / credentials: say so plainly
+        raise ClaudeUnavailable(f"Cannot set up the {platform} client: {exc}") from exc
+
+
 class AnthropicChatClient:
-    def __init__(self, *, api_key: str = "", base_url: str = "", timeout: float = 600.0) -> None:
+    def __init__(
+        self,
+        *,
+        api_key: str = "",
+        base_url: str = "",
+        timeout: float = 600.0,
+        platform: str = "",
+        options: dict[str, str] | None = None,
+    ) -> None:
         try:
             import anthropic
         except ImportError as exc:  # pragma: no cover - dependency is declared
             raise ClaudeUnavailable("The 'anthropic' package is missing: pip install anthropic") from exc
+        self.platform = platform
+        self.chat = SimpleNamespace(completions=_Completions(self))
+        if platform in ("bedrock", "vertex"):
+            self._client = _platform_client(anthropic, platform, options or {}, timeout)
+            self._custom_url = True  # no server-side fallbacks on cloud platforms
+            self.models = _NoModelsApi("Amazon Bedrock" if platform == "bedrock" else "Vertex AI")
+            self.base_url = str(getattr(self._client, "base_url", "") or platform)
+            return
         args: dict[str, Any] = {"timeout": timeout}
         if api_key:
             args["api_key"] = api_key  # else: ANTHROPIC_API_KEY / `ant auth login` profile (zero-arg client)
@@ -428,12 +485,11 @@ class AnthropicChatClient:
             args["base_url"] = base_url
         self._client = anthropic.Anthropic(**args)
         self._custom_url = bool(base_url)
-        self.chat = SimpleNamespace(completions=_Completions(self))
         self.models = self._client.models
         self.base_url = base_url or "https://api.anthropic.com"
 
     def _use_fallbacks(self) -> bool:
-        if self._custom_url:  # proxies / gateways may not know the beta
+        if self._custom_url:  # proxies, gateways and cloud platforms may not know the beta
             return False
         return os.environ.get("MAGENT_CLAUDE_FALLBACKS", "1").strip().lower() not in ("0", "false", "no", "off")
 

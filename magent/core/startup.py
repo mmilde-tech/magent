@@ -74,9 +74,9 @@ def _provider_model(provider, preferred: str | None) -> tuple[bool, str | None]:
 
     want = (preferred or provider.model or "").strip()
     if not want and provider.kind == "anthropic":
-        from magent.providers.anthropic_adapter import DEFAULT_MODEL
+        from magent.providers.anthropic_adapter import default_model
 
-        want = DEFAULT_MODEL
+        want = default_model(provider.platform)
     try:
         client = create_client(provider)
         ids = [m.id for m in client.models.list()]

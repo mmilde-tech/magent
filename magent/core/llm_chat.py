@@ -224,6 +224,7 @@ def complete_chat(
             progress.completion_est = chars_to_token_estimate(len(raw))
         hint = live_preview_text(raw) or "Complete"
         _emit(hint)
+        _record_usage(client, model, progress)
         return msg, None, progress
 
     kwargs["stream"] = True
@@ -439,4 +440,16 @@ def complete_chat(
         content=content_buf or None,
         tool_calls=tool_calls,
     )
+    _record_usage(client, model, progress)
     return message, None, progress
+
+
+def _record_usage(client: Any, model: str, progress: StreamProgress) -> None:
+    """Session token/cost totals (/usage); never breaks a model call."""
+    try:
+        from magent.core.usage import SESSION
+        from magent.providers import provider_of
+
+        SESSION.record(provider_of(client), model, progress)
+    except Exception:
+        pass

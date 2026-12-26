@@ -473,6 +473,8 @@ class AgentUI:
 | `/project analyze` | Re-scan workspace + LLM refine memory |
 | `/project forget` | Drop past tasks + open threads from memory (keeps manual notes) |
 | `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, runtime-verify.yaml, Playwright |
+| `/provider` | Model providers: list, `use NAME` (switch now), `test [NAME]` |
+| `/usage` | Tokens this session per provider/model, cache use, estimated cloud cost |
 | `/mcp` | MCP servers: list, add, sign in, tools (`/mcp help`) |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
 | `/remember [fact]` | Save a lasting note about this project, or list the notes |

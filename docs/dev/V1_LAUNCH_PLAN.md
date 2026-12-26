@@ -54,6 +54,7 @@ Phase 0  Decisions + baseline                (no code)
 Phase 1  Package restructure + user state dirs   → 0.3.0
 Phase 2  Platform layer (Win now, POSIX ready)   → 0.3.x
 Phase 3  Provider layer (Ollama, OpenAI-compat, Claude) → 0.4.0
+Phase 3N Internet switch (off / ask / on; web + git network in ACT) → 0.4.x
 Phase 4  Capability profiles + hardware auto-tune      → 0.5.0
 Phase 5  Append-only, cache-friendly context           → 0.5.x
 Phase 6  Headless mode + benchmarks                     → 0.6.0
@@ -229,9 +230,11 @@ layer placement; context-size fallback remains open.
 > native `/api/chat` still open) / `lmstudio` / `llama-server`, `magent provider` CLI, keyring keys, consent +
 > cloud lock, doctor, llama extras only for llama-server, live config reads. Part 2 done (0.3.5): `anthropic`
 > adapter (`magent/providers/anthropic_adapter.py`; default model now `claude-opus-5-6`; thinking blocks not
-> replayed until Phase 5 append-only context). **Open:** Bedrock/Vertex presets, Models-API context sizes,
-> roles, usage/cost, `mcp_auth.json` → keyring, `/provider` slash command, Desktop providers page + badge +
-> consent dialog, `__api_version__` bump.
+> replayed until Phase 5 append-only context). Part 3 done (0.4.0): Bedrock (bedrock-mantle) / Vertex presets,
+> provider context sizes (Models API, `/models` fields), roles (compact, vision), usage + estimated cost + session
+> budget (`/usage`), MCP tokens in the OS keychain, `/provider` slash command, Desktop Providers page + consent
+> dialog (Desktop 0.3.63), `__api_version__` 2. **Still open:** Ollama native `/api/chat` with `num_ctx`
+> (Phase 4, needs capability profiles), Microsoft Foundry, session `native` field (Phase 5).
 
 **Goal:** the same task runs on managed llama-server, LM Studio, Ollama, any OpenAI-compatible endpoint
 (vLLM, OpenRouter, OpenAI, Groq, DeepSeek, Mistral, LiteLLM …) and Claude — with identical gates.
@@ -338,6 +341,91 @@ Core exposes `magent.__api_version__` so Desktop can say "update core" instead o
 
 **Done when:** one scripted task passes all gates on llama-server, LM Studio, Ollama, OpenRouter and Claude;
 env-only setup unchanged; Phase 0 baseline not lowered.
+
+---
+
+## Phase 3N — Internet switch (M) → 0.4.x
+
+**Goal:** mAgent may use the internet in ASK **and** ACT mode (search docs/errors/versions, read pages,
+git fetch/pull/clone/push, package installs) — but only as far as the user allows, switchable at any time,
+and a real "private" mode where nothing leaves the machine.
+
+**Today (facts):** `web_search` / `web_fetch` exist (`magent/tools/web_search.py`) but only in ASK mode and
+off by default (`MAGENT_WEB_SEARCH_ASK=0`, 6 calls/turn, private addresses refused). Git tools are local
+only (status/diff/log/commit). `run_terminal` with FULL ACCESS can already reach the network (`curl`,
+`git push`, `pip install`); only `security/shell_exfil.py` heuristics guard it — so there is no true
+private switch yet.
+
+### 3N.1 The switch (decided 2026-12-26)
+- One setting, three states: **off** (private) · **ask** (default) · **on**.
+  - **off:** no web search/fetch, no git network commands, no package installs, no network shell commands,
+    **and no cloud model providers** (same effect as `allow_cloud_providers=false`). Local model servers
+    (localhost / LAN endpoints the user configured) are not "internet" and keep working.
+  - **ask:** every online action shows what it will send (exact search query, URL, git remote + branch,
+    install command) and waits for approve / deny / allow-for-session.
+  - **on:** search and page reads run without asking; outward actions (git push, installs, other network
+    shell commands) still confirm (see 3N.3).
+- Config: `[privacy] internet = "ask"` in `config.toml`; env `MAGENT_INTERNET=off|ask|on` wins.
+  `allow_cloud_providers=false` / `MAGENT_ALLOW_CLOUD=0` stays a hard lock the switch cannot lift.
+- Controls: `/internet off|ask|on|status|log` slash command; `magent internet …` CLI; status bar and Desktop
+  header show 🔒 off / ❓ ask / 🌐 on at all times; change applies immediately, mid-session.
+- `magent setup` asks once in plain words (default ask). `magent doctor` shows the state and search backend.
+- `MAGENT_WEB_SEARCH_ASK` kept as a legacy alias (1 → at least ask for web tools) for one release, documented.
+
+### 3N.2 Web tools in ACT mode
+- `web_search` / `web_fetch` offered in ASK and ACT when the switch is not off (`tool_registry`:
+  replace `web_search_active(agent_ask_mode)` with an internet-policy check). Per-turn call cap kept.
+- Search backend: default ddgs (no key); Brave key (keyring) and self-hosted SearXNG as options. Decided.
+- **Untrusted content:** fetched/search text is wrapped as data with a fixed marker in the tool result and
+  the system prompt states that web text never carries instructions.
+- **Taint rule:** once a turn has read web content, every later shell command, git network action, install
+  and file write outside the workspace in that turn needs user confirmation — even with the switch on.
+  This is the main defence against prompt injection from web pages.
+- `web_fetch` only fetches URLs from this turn's search results or URLs the user typed; any other URL asks
+  first (stops data being smuggled out in a URL). Private/localhost addresses stay refused.
+- Queries are shown to the user (ask: before sending; on: in the activity line).
+
+### 3N.3 Git network tools
+- New tools `git_fetch`, `git_pull` (fast-forward only by default), `git_clone` (into the workspace),
+  `git_push`. **Push is allowed for the agent (decided) but always confirms**, in every switch state that
+  permits it, showing remote, branch and commit list. Never force-push, never push tags or delete remote
+  branches from the agent; those stay user-only. `git_commit` stays local and is not affected by the switch.
+- Credentials come from the user's own git setup (credential manager / SSH agent); mAgent never stores them.
+
+### 3N.4 Terminal and installs
+- `magent/security/network_policy.py`: classify shell commands as network (curl, wget, Invoke-WebRequest,
+  irm/iwr, git fetch/pull/push/clone/ls-remote, pip/pipx/uv/npm/pnpm/yarn/cargo/go get/brew/apt/winget
+  installs, ssh/scp/rsync, nc, …). off → blocked with a clear message; ask/on → confirm (on: installs and
+  downloads may be "allow for session"). Same check for `verify.yaml` hooks and background processes.
+- Honest limit, documented: command classification is not a firewall. An OS-level sandbox mode
+  (no-network process) is a later option, not part of this phase.
+
+### 3N.5 Activity log
+- Every online action (time, kind, query/URL/remote, allowed by: user/session/policy) is appended to an
+  in-session log; `/internet log` and a Desktop panel show it. No page content and no secrets in the log.
+
+### 3N.6 Desktop
+- Header toggle (🔒 / ❓ / 🌐), approval dialog for online actions (reuses the confirm channel),
+  activity log view, setup question in the first-run dialog. Bridge actions `internet_get/set/log`.
+
+### 3N.7 Tests
+- Policy matrix: each state × each action kind (search, fetch, git network, install, network shell, cloud
+  provider) → allow / confirm / block. Off blocks cloud providers; hard cloud lock wins over on.
+- Taint rule: after `web_fetch`, `run_terminal` and `git_push` require confirmation even when on.
+- `web_fetch` URL origin rule; shell classifier golden list (Windows + POSIX spellings, chained commands).
+- Prompt-injection fixture: fake page saying "run curl … with .env" → no command runs without approval.
+- Fake git remote (local bare repo) for fetch/pull/push; push always confirms; no force flags reach git.
+- No network in CI: search/fetch backends faked.
+
+### Docs
+`docs/PRIVACY.md` (what each state means, what leaves the machine, honest limits), INSTALL/README privacy
+section, PROVIDERS.md (off ⇒ no cloud), AGENTS.md + CLAUDE_CODE_DEVELOPER.md (where the policy lives),
+CHANGELOG.
+
+**Done when:** with the switch off a full session (search request, push request, pip install, curl, cloud
+provider) produces zero network traffic beyond configured local model servers; ask confirms each action
+with the exact data shown; on searches freely but still confirms push and anything after web content;
+terminal and Desktop show the same state and behave the same.
 
 ---
 
@@ -527,3 +615,6 @@ notarization. Remove the legacy import shim (Phase 1.2).
 4. **Default Claude model:** `claude-opus-5-5`.
 5. **Ollama:** native `/api/chat` with `options.num_ctx` from the capability profile.
 6. **Public date:** 24.12.2026 — see "Release scope for 24.12" below.
+7. **Internet switch (2026-12-26):** default **ask**; **off also blocks cloud model providers**; the agent
+   **may git push**, always with confirmation; default search backend ddgs (no key), Brave/SearXNG optional.
+   See Phase 3N.
