@@ -29,7 +29,15 @@ PRESETS: dict[str, dict[str, str]] = {
     "litellm": {"base_url": "http://127.0.0.1:4000/v1", "api_key_env": "LITELLM_API_KEY"},
     # Claude: credentials from ANTHROPIC_API_KEY, else the `ant auth login` profile, else the OS keychain.
     "claude": {"base_url": "", "api_key_env": "ANTHROPIC_API_KEY"},
+    # Claude through a cloud account (kind = "anthropic"): AWS credentials / Google ADC, never a key here.
+    "bedrock": {"base_url": "", "api_key_env": "", "platform": "bedrock"},
+    "vertex": {"base_url": "", "api_key_env": "", "platform": "vertex"},
 }
+
+# Where an "anthropic" provider runs: "" = Claude API, "bedrock" = Amazon Bedrock (bedrock-mantle),
+# "vertex" = Claude on Google Cloud (Google managed, AnthropicVertex).
+PLATFORMS = ("", "bedrock", "vertex")
+PLATFORM_LABELS = {"": "Claude API", "bedrock": "Amazon Bedrock", "vertex": "Google Cloud Vertex AI"}
 
 _LOCAL_KINDS = ("llama-server", "lmstudio", "ollama")
 
@@ -54,6 +62,17 @@ class Provider:
     api_key_env: str = ""  # name of the env var holding the key (the key itself is never stored here)
     headers: dict[str, str] = field(default_factory=dict)
     implicit: bool = False  # built from MAGENT_* env (pre-provider setups)
+    platform: str = ""  # anthropic kind only: "", "bedrock" or "vertex" (see PLATFORMS)
+    options: dict[str, str] = field(default_factory=dict)  # region, project_id, aws_profile (no secrets)
+
+    @property
+    def where(self) -> str:
+        """Human-readable endpoint for notices."""
+        if self.kind == "anthropic" and not self.base_url:
+            label = PLATFORM_LABELS.get(self.platform, self.platform)
+            region = self.options.get("region", "")
+            return f"{label} ({region})" if region else label
+        return self.base_url or self.kind
 
     @property
     def is_local(self) -> bool:

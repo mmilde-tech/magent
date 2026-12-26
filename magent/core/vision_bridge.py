@@ -24,12 +24,29 @@ Be factual and concise: layout, visible text, colors, contrast, UI controls, err
 If the user named a task below, focus on what matters for that task."""
 
 
+def _vision_role():
+    """(provider, model) of a usable ``[roles] vision`` entry in config.toml, else None."""
+    try:
+        from magent.providers.roles import role_provider
+
+        return role_provider("vision")
+    except Exception:
+        return None
+
+
 def vision_bridge_configured() -> bool:
-    return bool(config.VISION_MODEL_ID.strip()) or config.VISION_LLAMA_ENABLED
+    return (
+        bool(config.VISION_MODEL_ID.strip())
+        or config.VISION_LLAMA_ENABLED
+        or _vision_role() is not None
+    )
 
 
 def resolve_vision_model_id(main_model_id: str) -> str | None:
     """Model id for screenshot QA / image describe — may differ from the coding model."""
+    role = _vision_role()
+    if role is not None:
+        return role[1]
     explicit = config.VISION_MODEL_ID.strip()
     if explicit:
         return explicit
@@ -44,6 +61,10 @@ def resolve_vision_model_id(main_model_id: str) -> str | None:
 
 
 def create_vision_client() -> OpenAI:
+    if _vision_role() is not None:
+        from magent.providers.roles import role_client
+
+        return role_client("vision", None, "")[0]
     return OpenAI(
         base_url=config.VISION_LM_BASE_URL,
         api_key=LM_STUDIO_API_KEY,
@@ -112,11 +133,16 @@ def describe_user_images(
     """
     if not image_paths:
         return user_text, None
-    model_id = (vision_model_id or "").strip() or config.VISION_MODEL_ID.strip()
+    role = _vision_role()
+    model_id = (
+        (vision_model_id or "").strip()
+        or (role[1] if role else "")
+        or config.VISION_MODEL_ID.strip()
+    )
     if not model_id:
         return user_text, "MAGENT_VISION_MODEL_ID is not set"
 
-    if config.VISION_LM_HOST:
+    if config.VISION_LM_HOST or role is not None:
         meta = None
     else:
         meta = lmstudio.llm_detail(model_id)

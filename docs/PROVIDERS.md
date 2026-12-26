@@ -73,7 +73,35 @@ accepts a key stored with `magent provider key claude`. Then `magent provider us
 - **Output size:** `MAGENT_CLAUDE_MAX_TOKENS` (default 64000 per step).
 - Prompt caching is on. Earlier thinking is not replayed yet, because mAgent shortens old history to fit
   local models (planned: append-only history for cloud models).
-- Amazon Bedrock / Google Vertex AI / Microsoft Foundry are not supported yet.
+- **Context window** is read from the Models API (`max_input_tokens`), not guessed.
+- Microsoft Foundry is not supported yet.
+
+### Claude through Amazon Bedrock or Google Cloud
+
+Use your cloud account's billing and data boundary. Credentials come from that cloud's normal sign-in, never
+from `config.toml`.
+
+```toml
+[providers.bedrock]
+kind = "anthropic"
+preset = "bedrock"            # Amazon Bedrock, bedrock-mantle endpoint
+region = "eu-central-1"       # or AWS_REGION
+# aws_profile = "work"        # optional; else AWS_* env vars / default profile / AWS_BEARER_TOKEN_BEDROCK
+# model = "anthropic.claude-opus-5-5"   # default; Bedrock ids start with "anthropic."
+
+[providers.vertex]
+kind = "anthropic"
+preset = "vertex"             # Claude on Google Cloud (Google managed)
+project_id = "my-project"
+region = "global"             # default; "us" / "eu" for multi-region
+# model = "claude-opus-5-6"   # needs data sharing turned on in Model Garden; else use claude-opus-5-5
+```
+
+- Install the extra once in mAgent's environment: `pip install "anthropic[bedrock]"` or `"anthropic[vertex]"`.
+  For Vertex, sign in with `gcloud auth application-default login`.
+- These platforms have no model list and no server-side refusal fallback: set `model` if you want another
+  than the default, and a refusal is shown as it is.
+- Prices are your cloud's, not the Claude API's; `/usage` costs are a rough estimate there.
 
 ## Choosing and testing
 
@@ -87,12 +115,53 @@ magent provider key router    # store the API key in the OS keychain (typed hidd
 `MAGENT_PROVIDER=name` selects a provider for one run. Without any `[providers.*]` entry mAgent behaves exactly as
 before: `MAGENT_LLAMA_*` → managed llama-server, otherwise the server at `MAGENT_LM_STUDIO_HOST`.
 
+**While mAgent runs:** `/provider` lists providers, `/provider use NAME` switches the running session (same
+cloud notice as above) and saves the choice, `/provider test [NAME]` checks one. In **mAgent Desktop**:
+Settings → **Providers** (Check / Use buttons; the header badge shows *local* or *☁ name*).
+
+## Roles: a different model for side jobs
+
+```toml
+[roles]
+compact = { provider = "local" }                               # summaries when the context gets full
+vision  = { provider = "claude", model = "claude-haiku-5-5" }  # describes images for a text-only model
+```
+
+Without an entry the main provider does the job. A role whose provider is not allowed (cloud lock, no consent
+yet, no key) also falls back to the main one, so a side job never sends data where you have not agreed.
+Claude models read images directly, so with Claude as the main provider no vision role is needed.
+
+## Usage and cost
+
+`/usage` (Desktop: Settings → Providers) shows tokens per provider and model for this session, cache reads and
+writes, and an **estimated** cost for cloud providers. Local providers cost $0. Prices for current Claude API
+models are built in (USD per million tokens); add or override any model:
+
+```toml
+[prices."qwen/qwen3-coder"]
+input = 0.30
+output = 1.20
+# cache_read = 0.03         # default: 10 % of input
+# cache_write = 0.375       # default: 125 % of input
+
+[usage]
+session_budget_usd = 5.0    # or MAGENT_SESSION_BUDGET_USD
+```
+
+With a budget, the agent stops before the next step once the estimate passes it and asks whether to go on
+(another budget's worth). Your provider's bill is what counts; the estimate can differ.
+
 ## API keys
 
 Keys are **never** stored in `config.toml`, settings or sessions. mAgent reads them from the environment
 variable named by `api_key_env` (e.g. `OPENROUTER_API_KEY`), else from the OS keychain (Windows Credential
 Manager, macOS Keychain, Linux Secret Service) — `magent provider key NAME` puts it there (needs the `keyring`
 package: `pip install keyring` in mAgent's environment).
+
+Sign-in tokens of remote **MCP servers** are kept in the OS keychain too (service `mAgent-mcp`); `mcp_auth.json`
+holds only the non-secret part. Where no keychain is available (some headless Linux servers) — or a token is
+too long for Windows Credential Manager — the token stays in that file, readable only by you. Older files are
+moved over automatically. `MAGENT_KEYRING=0` turns keychain use off.
 
 ## Privacy: cloud providers
 

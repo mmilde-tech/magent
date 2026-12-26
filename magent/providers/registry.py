@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from magent.providers.base import KINDS, PRESETS, Provider
+from magent.providers.base import KINDS, PLATFORMS, PRESETS, Provider
 
 KEYRING_SERVICE = "mAgent"
 
@@ -69,6 +69,17 @@ def _from_entry(name: str, entry: dict[str, Any]) -> Provider:
     if kind != "anthropic" and not base_url:
         raise ProviderError(f"Provider '{name}': base_url is missing")
     headers = entry.get("headers") if isinstance(entry.get("headers"), dict) else {}
+    platform = ""
+    options: dict[str, str] = {}
+    if kind == "anthropic":
+        platform = str(entry.get("platform") or preset.get("platform") or "").strip().lower()
+        if platform not in PLATFORMS:
+            raise ProviderError(
+                f"Provider '{name}': unknown platform '{platform}' (one of: bedrock, vertex, or leave it out)"
+            )
+        for key in ("region", "project_id", "aws_profile"):
+            if entry.get(key):
+                options[key] = str(entry[key])
     return Provider(
         name=name,
         kind=kind,
@@ -76,6 +87,8 @@ def _from_entry(name: str, entry: dict[str, Any]) -> Provider:
         model=str(entry.get("model") or ""),
         api_key_env=str(entry.get("api_key_env") or preset.get("api_key_env") or ""),
         headers={str(k): str(v) for k, v in headers.items()},
+        platform=platform,
+        options=options,
     )
 
 
@@ -173,7 +186,10 @@ def _consent_file() -> Path:
 
 
 def _consent_key(provider: Provider) -> str:
-    return f"{provider.name}|{provider.kind}|{provider.base_url}"
+    key = f"{provider.name}|{provider.kind}|{provider.base_url}"
+    if provider.platform:  # a new destination (cloud account, region) needs its own consent
+        key += f"|{provider.platform}|{provider.options.get('region', '')}"
+    return key
 
 
 def has_consent(provider: Provider) -> bool:
@@ -208,8 +224,7 @@ CONSENT_TEXT = (
 
 
 def consent_text(provider: Provider) -> str:
-    where = provider.base_url or provider.kind
-    return CONSENT_TEXT.format(where=f"{provider.name} ({where})")
+    return CONSENT_TEXT.format(where=f"{provider.name} ({provider.where})")
 
 
 def check_usable(provider: Provider) -> str | None:
@@ -220,7 +235,7 @@ def check_usable(provider: Provider) -> str | None:
         return f"Cloud providers are turned off on this computer (provider '{provider.name}')."
     if not has_consent(provider):
         return (
-            f"Provider '{provider.name}' sends your code to {provider.base_url or provider.kind}. "
+            f"Provider '{provider.name}' sends your code to {provider.where}. "
             f"Confirm once with:  magent provider use {provider.name}"
         )
     if provider.kind != "anthropic" and provider.api_key_env and not api_key(provider):
@@ -239,7 +254,11 @@ def create_client(provider: Provider | None = None):
         from magent.providers.anthropic_adapter import AnthropicChatClient
 
         client = AnthropicChatClient(
-            api_key=api_key(provider), base_url=provider.base_url, timeout=cfg.LLM_TIMEOUT_SEC
+            api_key="" if provider.platform else api_key(provider),
+            base_url=provider.base_url,
+            timeout=cfg.LLM_TIMEOUT_SEC,
+            platform=provider.platform,
+            options=provider.options,
         )
         client._magent_provider = provider
         return client

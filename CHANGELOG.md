@@ -5,6 +5,29 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-12-26 — provider layer complete
+
+### Added
+- **Claude through Amazon Bedrock** (bedrock-mantle) and **Google Cloud Vertex AI**: `preset = "bedrock"` /
+  `"vertex"` on an `anthropic` provider, with region / project / AWS profile; credentials from the cloud's own
+  sign-in ([docs/PROVIDERS.md](docs/PROVIDERS.md#claude-through-amazon-bedrock-or-google-cloud)).
+- **`/provider`** in the running session: list, `use NAME` (switches now, same one-time cloud notice, saved),
+  `test [NAME]`.
+- **`/usage`**: tokens per provider and model, cache reads/writes, estimated cost for cloud providers (built-in
+  Claude API prices, `[prices."model"]` in config.toml for any other). Optional **session budget**
+  (`[usage] session_budget_usd`, `MAGENT_SESSION_BUDGET_USD`): the agent asks before it spends more.
+- **Roles** (`[roles] compact / vision`): a different provider/model for context summaries and image
+  descriptions; a role that is not allowed falls back to the main provider.
+- Context window of cloud models comes from the provider (Claude Models API, OpenAI-compatible `/models`
+  fields) instead of the local server.
+- Claude models get attached images directly (no local vision model needed).
+- `__api_version__` 2 for mAgent Desktop's Providers page.
+
+### Changed
+- MCP sign-in tokens are stored in the OS keychain; `mcp_auth.json` keeps the rest (file fallback where no
+  keychain exists; old files are moved over).
+- Friendlier messages for "requires data sharing" (Vertex) and "credit balance is too low".
+
 ## [0.3.5] — 2026-12-26 — Claude provider
 
 ### Added

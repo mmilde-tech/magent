@@ -52,7 +52,7 @@ def _cmd_list() -> int:
     print(f"Config file: {paths.user_config_file()}")
     for name, p in _all().items():
         mark = "*" if name == active else " "
-        where = p.base_url or p.kind
+        where = p.where
         model = f"  model={p.model}" if p.model else ""
         print(f" {mark} {name:<12} {p.kind:<18} {p.label:<16} {where}{model}")
     if not providers.cloud_allowed():
@@ -92,27 +92,37 @@ def _cmd_use(name: str, assume_yes: bool) -> int:
     return 0
 
 
-def _cmd_test(name: str) -> int:
+def test_lines(name: str) -> list[tuple[bool, str]]:
+    """(ok, line) results of checking a provider (default: the active one); no model call is made."""
     try:
         p = _all()[name] if name else providers.active_provider()
     except (KeyError, ProviderError) as exc:
-        print(f"Unknown provider: {exc}")
-        return 1
+        return [(False, f"Unknown provider: {exc}")]
     problem = check_usable(p)
     if problem:
-        print(f"FAIL  {problem}")
-        return 1
+        return [(False, f"FAIL  {problem}")]
     try:
         client = providers.create_client(p)
+        if p.platform:  # Bedrock / Vertex: no Models API; the client was built, credentials found
+            from magent.providers.anthropic_adapter import default_model
+
+            return [(True, f"OK    {p.name}: client ready on {p.where}; model {p.model or default_model(p.platform)}"
+                           " (checked on the first request)")]
         ids = [m.id for m in client.models.list()]
     except Exception as exc:
-        print(f"FAIL  {p.name}: {exc}")
-        return 1
+        return [(False, f"FAIL  {p.name}: {exc}")]
     shown = ", ".join(ids[:8]) + (" ..." if len(ids) > 8 else "")
-    print(f"OK    {p.name}: {len(ids)} model(s){': ' + shown if ids else ''}")
+    out = [(True, f"OK    {p.name}: {len(ids)} model(s){': ' + shown if ids else ''}")]
     if p.model and ids and p.model not in ids:
-        print(f"Note: configured model '{p.model}' is not in the list.")
-    return 0
+        out.append((True, f"Note: configured model '{p.model}' is not in the list."))
+    return out
+
+
+def _cmd_test(name: str) -> int:
+    results = test_lines(name)
+    for _ok, line in results:
+        print(line)
+    return 0 if all(ok for ok, _ in results) else 1
 
 
 def _cmd_key(name: str) -> int:

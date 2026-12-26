@@ -62,6 +62,9 @@ class StreamProgress:
     prompt_n: int | None = None
     cache_n: int | None = None
     prompt_ms: float | None = None
+    # Provider-reported prompt cache (Claude cache_read/creation, OpenAI cached_tokens); part of prompt_tokens.
+    cache_read_tokens: int = 0
+    cache_write_tokens: int = 0
 
     def prompt_percent(self) -> int | None:
         if not self.prompt_total or self.prompt_processed is None:
@@ -106,7 +109,27 @@ def usage_fields(usage: Any) -> dict[str, int | None]:
     return out
 
 
+def _cache_fields(usage: Any) -> tuple[int | None, int | None]:
+    """(cache read, cache write) tokens when the provider reports them."""
+
+    def get(obj: Any, key: str) -> Any:
+        return obj.get(key) if isinstance(obj, dict) else getattr(obj, key, None)
+
+    read = get(usage, "cache_read_input_tokens")
+    write = get(usage, "cache_creation_input_tokens")
+    if read is None:
+        details = get(usage, "prompt_tokens_details")
+        read = get(details, "cached_tokens") if details is not None else None
+    return (read if isinstance(read, int) else None, write if isinstance(write, int) else None)
+
+
 def apply_usage(progress: StreamProgress, usage: Any) -> None:
+    if usage is not None:
+        read, write = _cache_fields(usage)
+        if read is not None:
+            progress.cache_read_tokens = read
+        if write is not None:
+            progress.cache_write_tokens = write
     fields = usage_fields(usage)
     if "prompt_tokens" in fields:
         progress.prompt_tokens = fields["prompt_tokens"]

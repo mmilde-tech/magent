@@ -15,6 +15,7 @@ from magent.config import PermissionMode
 from magent.core import lmstudio
 from magent.core.agent_mode import mode_status_line, set_agent_mode
 from magent.core.conversation import build_system_prompt
+from magent.core.llm_limits import loaded_context_tokens
 from magent.core.vision import import_image_file, save_clipboard_image
 from magent.core.execution_loop import AgentSession
 from magent.interface.terminal_ui import AgentUI
@@ -46,6 +47,7 @@ _PASSIVE_SLASH: frozenset[str] = frozenset(
         "/history",
         "/memory",
         "/status",
+        "/usage",
         "/verbose",
         "/settings",
         "/diff",
@@ -74,6 +76,8 @@ def slash_command_is_passive(line: str) -> bool:
     if cmd == "/workspace" and not args:
         return True
     if cmd == "/model" and not args:
+        return True
+    if cmd == "/provider" and (not args or args[0].lower() == "list"):
         return True
     return False
 
@@ -127,6 +131,9 @@ def handle_slash_command(
         rec = SessionRecord.new(session.workspace, session.model_id, session.permission)
         session.session_record = rec
         session.token_totals.reset()
+        from magent.core.usage import SESSION as _usage
+
+        _usage.reset()
         session.messages = []
         session.paths_read_session.clear()
         session.path_read_digests_session.clear()
@@ -159,6 +166,9 @@ def handle_slash_command(
 
         session.messages = strip_harness_suffixes_from_all_user_messages(rec.messages or [])
         session._hydrate_token_totals()
+        from magent.core.usage import SESSION as _usage
+
+        _usage.reset()
         _rebuild_messages(session)
         if session.permission in (PermissionMode.FULL, PermissionMode.AUTONOMOUS):
             from magent.core.resume_safety import FULL_RESUME_NOTICE
@@ -466,7 +476,7 @@ def handle_slash_command(
                 ui.status(line)
         else:
             ui.status("Tool API smoke: skipped (MAGENT_DOCTOR_TOOL_SMOKE=0).")
-        ctx_tok = lmstudio.model_context_tokens(session.model_id)
+        ctx_tok = loaded_context_tokens(session.model_id)
         if ctx_tok:
             ui.status(f"{MODEL_SERVER_NAME} context length: {ctx_tok} tokens (for {session.model_id}).")
         return CommandResult(True)
@@ -582,6 +592,42 @@ def handle_slash_command(
         )
         return CommandResult(True)
 
+    if cmd == "/usage":
+        from magent.core.usage import SESSION
+
+        for line in SESSION.lines():
+            ui.status(line)
+        return CommandResult(True)
+
+    if cmd == "/provider":
+        from magent.core.provider_switch import provider_rows, switch_provider
+
+        sub = args[0].lower() if args else "list"
+        if sub == "use" and len(args) >= 2:
+            if session.turn_running:
+                ui.error("Wait for the current turn to finish, then switch provider.")
+                return CommandResult(True)
+            res = switch_provider(session, args[1], confirm=ui.confirm_action, status=ui.status)
+            (ui.status if res.ok else ui.error)(res.message)
+            return CommandResult(True)
+        if sub == "test":
+            from magent.core.provider_cli import test_lines
+
+            for ok, line in test_lines(args[1] if len(args) > 1 else ""):
+                (ui.status if ok else ui.error)(line)
+            return CommandResult(True)
+        if sub == "key":
+            ui.status("Type keys in a terminal so they stay hidden:  magent provider key NAME")
+            return CommandResult(True)
+        for row in provider_rows():
+            mark = "*" if row["active"] else " "
+            model = f"  model={row['model']}" if row["model"] else ""
+            ui.status(f" {mark} {row['name']:<12} {row['kind']:<18} {row['label']:<16} {row['where']}{model}")
+            if row["problem"]:
+                ui.status(f"     ! {row['problem']}")
+        ui.status("Switch: /provider use NAME  ·  check: /provider test [NAME]  ·  add: config.toml (docs/PROVIDERS.md)")
+        return CommandResult(True)
+
     if cmd == "/status":
         from magent.core.context_manager import estimate_message_chars
         from magent.core.llm_stream_stats import chars_to_token_estimate
@@ -610,7 +656,7 @@ def handle_slash_command(
         ui.status(
             f"Context estimate: ~{chars_to_token_estimate(estimate_message_chars(session.messages))} tokens"
         )
-        ctx_tok = lmstudio.model_context_tokens(session.model_id)
+        ctx_tok = loaded_context_tokens(session.model_id)
         if ctx_tok:
             ui.status(f"Server n_ctx (effective): {ctx_tok}")
         from magent.core.llama_profile_doctor import doctor_llama_context_lines

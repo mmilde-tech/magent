@@ -47,6 +47,23 @@ STDIO = {
 }
 
 
+class _FakeKeyring:
+    def __init__(self, limit: int = 10_000) -> None:
+        self.data: dict[tuple[str, str], str] = {}
+        self.limit = limit  # like Windows, refuse values that are too long
+
+    def get_password(self, service: str, account: str):
+        return self.data.get((service, account))
+
+    def set_password(self, service: str, account: str, value: str) -> None:
+        if len(value) > self.limit:
+            raise ValueError("too long")
+        self.data[(service, account)] = value
+
+    def delete_password(self, service: str, account: str) -> None:
+        self.data.pop((service, account), None)
+
+
 class McpTestCase(unittest.TestCase):
     """Isolated workspace + state directory, so a developer's own servers never run."""
 
@@ -64,6 +81,11 @@ class McpTestCase(unittest.TestCase):
             patcher = mock.patch.object(config, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # In-memory keychain: tests never touch the developer's real credential store.
+        self.keychain = _FakeKeyring()
+        kr = mock.patch("magent.security.secret_store._backend", return_value=self.keychain)
+        kr.start()
+        self.addCleanup(kr.stop)
         self.addCleanup(close_mcp_hubs)
 
     def write_project(self, spec: dict, name: str = "demo", rel: str = ".local-agent/mcp.json") -> None:
@@ -301,6 +323,36 @@ class HttpTests(McpTestCase):
             next(iter(docs.values()))["resource"] = "https://other.test/mcp"
             with self.assertRaisesRegex(mcp_oauth.McpOAuthError, "different server"):
                 mcp_oauth.discover(http, "https://m.test/mcp")
+
+    def test_tokens_live_in_keychain_not_file(self) -> None:
+        url = "https://m.test/mcp"
+        mcp_oauth._save_entry(url, {"client_id": "c", "access_token": "tok-A", "refresh_token": "ref-B"})
+        raw = (config.AGENT_STATE_DIR / "mcp_auth.json").read_text(encoding="utf-8")
+        self.assertNotIn("tok-A", raw)
+        self.assertNotIn("ref-B", raw)
+        self.assertIn('"client_id"', raw)
+        self.assertEqual(mcp_oauth._entry(url)["access_token"], "tok-A")
+        self.assertTrue(mcp_oauth.has_login(url))
+        mcp_oauth.logout(url)
+        self.assertFalse(mcp_oauth.has_login(url))
+        self.assertEqual(self.keychain.data, {})
+
+    def test_too_long_token_stays_in_private_file(self) -> None:
+        self.keychain.limit = 10
+        url = "https://m.test/mcp"
+        mcp_oauth._save_entry(url, {"client_id": "c", "access_token": "x" * 50})
+        self.assertEqual(mcp_oauth._entry(url)["access_token"], "x" * 50)
+        raw = (config.AGENT_STATE_DIR / "mcp_auth.json").read_text(encoding="utf-8")
+        self.assertIn("x" * 50, raw)
+
+    def test_old_plain_entry_moves_to_keychain(self) -> None:
+        url = "https://m.test/mcp"
+        path = config.AGENT_STATE_DIR / "mcp_auth.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({url: {"client_id": "c", "access_token": "old-tok"}}), encoding="utf-8")
+        self.assertEqual(mcp_oauth._entry(url)["access_token"], "old-tok")
+        self.assertNotIn("old-tok", path.read_text(encoding="utf-8"))
+        self.assertEqual(mcp_oauth._entry(url)["access_token"], "old-tok")
 
     def test_login_can_be_cancelled(self) -> None:
         srv = self.serve(oauth=True)

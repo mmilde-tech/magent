@@ -32,6 +32,13 @@ def friendly_llm_error(err: str | None) -> str | None:
             "try /clear, read_file with start_line/end_line, a smaller quant, "
             "or set MAGENT_LLM_TIMEOUT_SEC higher."
         )
+    if "requires data sharing" in low:
+        return (
+            f"{err}\nThis model needs data sharing turned on in your Google Cloud project "
+            "(Model Garden). Or use model = \"claude-opus-5-5\" for this provider."
+        )
+    if "credit balance is too low" in low:
+        return f"{err}\nAdd credits under Billing in the Claude Console, or switch provider: magent provider use NAME"
     if is_context_size_llm_error(err):
         return (
             "Context window full on the model server. mAgent should auto-compact on the next "

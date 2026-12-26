@@ -21,8 +21,20 @@ def _tokens_to_chars(tokens: int) -> int:
 
 
 def loaded_context_tokens(model_id: str | None) -> int | None:
+    """Context window of the model in use: the configured provider's own figure, else the local server's."""
     if not model_id:
         return None
+    from magent.providers import active_provider
+    from magent.providers.registry import ProviderError
+
+    try:
+        provider = active_provider()
+    except ProviderError:
+        provider = None
+    if provider is not None and not provider.implicit and provider.kind not in ("llama-server", "lmstudio"):
+        from magent.providers.model_info import context_tokens
+
+        return context_tokens(provider, model_id)
     from magent.core import lmstudio
 
     return lmstudio.model_context_tokens(model_id)

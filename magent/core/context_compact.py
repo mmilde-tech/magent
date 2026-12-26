@@ -249,6 +249,12 @@ def try_llm_compact_context(
     from magent.core.llm_chat import complete_chat
 
     prompt = _build_compact_prompt(transcript, prev)
+    try:
+        from magent.providers.roles import role_client
+
+        client, model_id = role_client("compact", client, model_id)
+    except Exception:
+        pass  # role misconfigured: summarize with the main model
     message, err, progress = complete_chat(
         client,
         model=model_id,
