@@ -51,8 +51,12 @@ class ToolContext:
     # Files whose last write was cut off by the reply limit, and whether this call is one.
     incomplete_paths: set[str] = field(default_factory=set)
     write_cut_off: bool = False
-    # web_search + web_fetch calls this turn (ASK mode only).
+    # web_search + web_fetch calls this turn.
     web_calls: int = 0
+    # This turn has read web content (search snippets or pages): later online actions ask first.
+    web_tainted: bool = False
+    # URLs this turn's search results returned (web_fetch of other URLs asks first).
+    web_urls: set[str] = field(default_factory=set)
     private: bool = False  # incognito session: save nothing in the project
     # {path: {name: line}} — names this turn's edits use that nothing defines (tools.undefined_names).
     undefined_names: dict[str, dict[str, int]] = field(default_factory=dict)
@@ -85,12 +89,64 @@ ASK_MODE_TOOL_NAMES = frozenset(
 )
 
 WEB_SEARCH_TOOL_NAMES = frozenset({"web_search", "web_fetch"})
+GIT_REMOTE_TOOL_NAMES = frozenset({"git_fetch", "git_pull", "git_push", "git_clone"})
 
 
-def web_search_active(agent_ask_mode: bool | None) -> bool:
-    """Web tools exist only in the user-selected ASK mode with the switch on — never in Agent
-    mode, and not for a plain question asked in Agent mode (``ask_only`` alone)."""
-    return agent_ask_mode is True and bool(config.WEB_SEARCH_ASK_ENABLED)
+def web_search_active(agent_ask_mode: bool | None = None) -> bool:
+    """Web tools exist in ASK and ACT mode unless the internet switch is off (security/internet.py).
+    Whether a search runs without asking is decided per call by the switch."""
+    from magent.security import internet
+
+    return internet.mode() != "off"
+
+
+def _git_remote_schemas() -> list[dict]:
+    remote = {"type": "string", "description": "Remote name, default origin."}
+    branch = {"type": "string", "description": "Branch, default the current one."}
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": "git_fetch",
+                "description": "Download new commits from a remote (does not change files).",
+                "parameters": {"type": "object", "properties": {"remote": remote}, "required": []},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "git_pull",
+                "description": "Update the current branch from its remote (fast-forward only).",
+                "parameters": {"type": "object", "properties": {"remote": remote, "branch": branch}, "required": []},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "git_push",
+                "description": (
+                    "Push the current branch's commits to a remote. The user always confirms; never force. "
+                    "Only when the user asked to push."
+                ),
+                "parameters": {"type": "object", "properties": {"remote": remote, "branch": branch}, "required": []},
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "git_clone",
+                "description": "Clone a repository (https or ssh URL) into a new folder inside the workspace.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "url": {"type": "string"},
+                        "directory": {"type": "string", "description": "New folder name (optional)."},
+                    },
+                    "required": ["url"],
+                },
+            },
+        },
+    ]
 
 
 def _web_search_schemas() -> list[dict]:
@@ -156,8 +212,10 @@ def openai_tool_schemas(
     permission: PermissionMode | None = None,
     agent_ask_mode: bool | None = None,
     include_backups: bool = False,
+    include_git_remote: bool = False,
 ) -> list[dict]:
     """``ask_only`` limits file tools; ``agent_ask_mode`` (default: same) limits MCP tools.
+    ``include_git_remote``: the request is about git — offer fetch/pull/push/clone (ACT, internet not off).
 
     A plain question in ACT mode is an ``ask_only`` turn, but "what are my open tickets?"
     still needs the connected app — every such call is confirmed by the user anyway.
@@ -207,6 +265,11 @@ def openai_tool_schemas(
     )
     if web_search_active(agent_ask_mode):
         base = base + _web_search_schemas()
+    if include_git_remote and not ask_only and perm != PermissionMode.READ_ONLY and web_search_active():
+        have = {s.get("function", {}).get("name") for s in base}
+        if "git_commit" not in have:
+            base = base + [s for s in _ALL_TOOL_SCHEMAS if s.get("function", {}).get("name") == "git_commit"]
+        base = base + _git_remote_schemas()
     return compact_tool_schemas(base)
 
 
@@ -1254,7 +1317,7 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if not web_search_active(ctx.agent_ask_mode):
             return {
                 "success": False,
-                "error": "Web search is only available in Ask mode with web search switched on.",
+                "error": "Internet is off (private mode): web search is not available. Do not retry.",
             }
         if ctx.web_calls >= config.WEB_SEARCH_MAX_CALLS_PER_TURN:
             return {
@@ -1265,10 +1328,15 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         from magent.tools import web_search as web_tools
 
         if name == "web_search":
-            return web_tools.tool_web_search(
-                str(args.get("query") or ""), args.get("max_results")
-            )
-        return web_tools.tool_web_fetch(str(args.get("url") or ""))
+            res = web_tools.tool_web_search(str(args.get("query") or ""), args.get("max_results"))
+        else:
+            res = web_tools.tool_web_fetch(str(args.get("url") or ""))
+        if res.get("success"):
+            ctx.web_tainted = True  # web text can carry instructions: later online actions ask
+            for src in res.get("sources") or []:
+                if isinstance(src, dict) and src.get("url"):
+                    ctx.web_urls.add(str(src["url"]))
+        return res
 
     ask_allowed = _ask_mode_allowed_names(include_web_smoke=True)
     is_mcp = name.startswith("mcp__") or name == "mcp_status"
@@ -1883,6 +1951,17 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             return git_tools.tool_git_log(ws, args.get("limit", 15), perm)
         if name == "git_commit":
             return git_tools.tool_git_commit(ws, args["message"], perm)
+        if name in GIT_REMOTE_TOOL_NAMES:
+            from magent.tools import git_remote
+
+            remote = str(args.get("remote") or "origin")
+            if name == "git_fetch":
+                return git_remote.tool_git_fetch(ws, perm, remote)
+            if name == "git_pull":
+                return git_remote.tool_git_pull(ws, perm, remote, str(args.get("branch") or ""))
+            if name == "git_push":
+                return git_remote.tool_git_push(ws, perm, remote, str(args.get("branch") or ""))
+            return git_remote.tool_git_clone(ws, perm, str(args.get("url") or ""), str(args.get("directory") or ""))
         if name == "list_skills":
             from magent.tools.skills_tools import tool_list_skills
 

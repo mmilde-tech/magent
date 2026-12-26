@@ -183,8 +183,16 @@ def evaluate_verify_gate(
             ],
         )
     report = VerifyGateReport(config_path=cfg)
+    from magent.security import internet
+    from magent.security.network_policy import classify_command
+
+    offline = internet.mode() == "off"
     for hook in to_run:
         label = hook.name or hook.command[:48]
+        if offline and classify_command(hook.command) is not None:
+            internet.log_event("network_shell", hook.command, "blocked")
+            report.skipped.append({"name": label, "reason": "uses the network; internet is off (private mode)"})
+            continue
         block = shell_command_blocked(hook.command)
         if block:
             report.failures.append(

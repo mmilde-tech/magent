@@ -121,6 +121,8 @@ from magent.memory.session_memory import SessionRecord
 from magent.security.backups import BackupStore
 from magent.security.autonomous import AutonomousDecision, autonomous_tool_decision, is_autonomous
 from magent.security.confirm import outside_read_request, tool_needs_confirmation
+from magent.security import internet
+from magent.core.internet_gate import network_decision
 from magent.security.permissions import can_run_shell
 from magent.tools.verification import EDIT_TOUCH_TOOLS
 
@@ -310,6 +312,8 @@ class AgentSession:
     full_shell_auto_allow: bool = False
     # Paths outside the workspace the user approved for reading this session.
     read_grants: set[Path] = field(default_factory=set)
+    # (kind, exact detail) of online actions the user approved this session (internet switch).
+    internet_approved: set[tuple[str, str]] = field(default_factory=set)
     messages: list[dict[str, Any]] = field(default_factory=list)
     session_record: SessionRecord | None = None
     token_totals: SessionTokenTotals = field(default_factory=SessionTokenTotals)
@@ -1922,7 +1926,41 @@ class AgentSession:
                             else None
                         )
                         autonomous_denied: AutonomousDecision | None = None
-                        if needs and is_autonomous(ctx.permission):
+                        # Internet switch (security/internet.py): off blocks, ask/taint/push confirm.
+                        net = network_decision(name, arg_dict, ctx, self.workspace)
+                        net_key = (net.kind, net.detail) if net is not None else None
+                        net_confirm = (
+                            net is not None
+                            and net.action == "confirm"
+                            and not (net.session_ok and net_key in self.internet_approved)
+                        )
+                        if net is not None and net.action == "block":
+                            internet.log_event(net.kind, net.detail, "blocked")
+                            ui.activity_note(f"Internet off — blocked {name}.")
+                            result = {"success": False, "error": net.reason, "internet_blocked": True}
+                            ui.tool_result(name, result)
+                            _note_tool(name, tool_path, result)
+                            self.messages.append(
+                                {
+                                    "role": "tool",
+                                    "tool_call_id": tc.id,
+                                    "content": json.dumps(result, ensure_ascii=False),
+                                }
+                            )
+                            continue
+                        if net_confirm:
+                            if is_autonomous(ctx.permission):
+                                if not internet.autonomous_allows(net):
+                                    autonomous_denied = AutonomousDecision(
+                                        False, f"online action needs the user ({net.label.lower()})"
+                                    )
+                                    internet.log_event(net.kind, net.detail, "refused")
+                                net_confirm = False
+                            else:
+                                reason = net.reason if not needs else f"{net.reason}\n\n{reason}"
+                                needs = True
+                                pkg_req = None
+                        if needs and autonomous_denied is None and is_autonomous(ctx.permission):
                             decision = autonomous_tool_decision(
                                 name,
                                 args,
@@ -1950,6 +1988,14 @@ class AgentSession:
                                 allowed = ui.confirm_action(reason)
                         else:
                             allowed = True
+                        if net is not None and autonomous_denied is None:
+                            if net_confirm:
+                                internet.log_event(net.kind, net.detail, "approved" if allowed else "declined")
+                                if allowed and net.session_ok:
+                                    self.internet_approved.add(net_key)
+                            elif allowed:
+                                internet.log_event(net.kind, net.detail, "allowed")
+                                ui.activity_note(f"Online — {net.detail.splitlines()[0][:160]}")
                         if autonomous_denied is not None:
                             result = autonomous_denied.error_result()
                         elif needs and not allowed:

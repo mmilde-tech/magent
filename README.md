@@ -12,7 +12,7 @@
 
 **An AI coding assistant that runs on your own computer.**
 
-**Public preview 0.4.0** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
+**Public preview 0.4.1** · 26 December 2026 · Created and developed by **M.Milde** · [Apache-2.0](#license)
 
 You describe what you want ("fix the menu on my website", "add a dark mode", "why does this crash?"),
 and mAgent reads your project, makes the changes, and **checks its own work** before it tells you it is done.
@@ -21,6 +21,9 @@ and mAgent reads your project, makes the changes, and **checks its own work** be
 
 - **Private** — local by default: the AI model runs on your computer and your code never leaves it.
   Other servers or cloud models only if you add them ([providers](docs/PROVIDERS.md)), after a clear notice.
+- **Internet only as you allow** — one switch: **off** (private, nothing goes online), **ask** (default: you
+  approve each web search, page, git push or download, and see exactly what is sent) or **on**. Change it any
+  time with `/internet` or the Desktop header button ([privacy](docs/PRIVACY.md)).
 - **Honest** — mAgent does not just say "fixed": it checks the files it changed (and, for web pages, opens
   them in a hidden browser). If something is still broken, it keeps working or tells you.
 - **Safe** — it only changes files in the folder you choose, asks before running commands, and never

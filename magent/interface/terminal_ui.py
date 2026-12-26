@@ -475,6 +475,7 @@ class AgentUI:
 | `/doctor` | Health: model server (llama or LM Studio), workspace, verify.yaml, runtime-verify.yaml, Playwright |
 | `/provider` | Model providers: list, `use NAME` (switch now), `test [NAME]` |
 | `/usage` | Tokens this session per provider/model, cache use, estimated cloud cost |
+| `/internet off / ask / on` | Internet switch: off = private (nothing online, no cloud models), ask = approve each online action, on = search/fetch freely (push, installs still ask). `status`, `log` |
 | `/mcp` | MCP servers: list, add, sign in, tools (`/mcp help`) |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
 | `/remember [fact]` | Save a lasting note about this project, or list the notes |

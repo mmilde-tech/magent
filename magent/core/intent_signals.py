@@ -746,6 +746,20 @@ def user_revert_turn(user_text: str, workspace: Path | None = None) -> bool:
     return bool(_REVERT_TURN.search(part))
 
 
+_GIT_REMOTE_TURN = re.compile(
+    r"(?iu)\bgit\s+(push|pull|fetch|clone)\b|\b(push|pull|fetch)\b[^.\n]{0,40}\b(origin|remote|upstream|github|gitlab|"
+    r"bitbucket|branch|commits?|changes)\b|\bclone\b[^.\n]{0,60}(\brepo(sitory)?\b|https?://|git@)|"
+    r"\b(commit\s+and\s+push|push\s+(it|them|this|that|my|the|to))\b"
+)
+
+
+def user_git_remote_turn(user_text: str) -> bool:
+    """The request is about pushing, pulling, fetching or cloning git: offer the git network tools."""
+    if not user_text:
+        return False
+    return bool(_GIT_REMOTE_TURN.search(user_message_part(user_text)))
+
+
 def user_extend_existing_turn(user_text: str, workspace: Path | None = None) -> bool:
     if not user_text or user_read_only_intent(user_text, workspace):
         return False

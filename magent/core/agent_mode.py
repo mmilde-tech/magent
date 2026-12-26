@@ -73,6 +73,16 @@ def sidebar_agent_mode_markup(session: AgentSession) -> str:
     return f"[{act}]ACT[/] [{dim}](tools)[/]"
 
 
+def internet_markup() -> str:
+    """Sidebar line for the internet switch (security/internet.py)."""
+    from magent.security import internet
+
+    m = internet.mode()
+    color = {"off": "#89b882", "ask": "#7ab8da", "on": "#d4a574"}[m]
+    hint = {"off": "private", "ask": "asks first", "on": "search free"}[m]
+    return f"{internet.ICONS[m]} [{color}]{m.upper()}[/] [#9d9d9d]({hint} · /internet)[/]"
+
+
 MODE_SELECT_OPTIONS: tuple[tuple[str, str], ...] = (
     ("Agent", "act"),
     ("Ask", "ask"),

@@ -864,9 +864,9 @@ VERIFY_GATE_SKIP_WITHOUT_FULL = True
 # If True, show Allow/Deny before verify.yaml (and blocked run_terminal) instead of only skipping.
 PROMPT_FOR_FULL_SHELL = True
 
-# Web search in ASK mode only (Agent mode never gets these tools). Off by default: queries leave
-# this machine. Backend order: SearXNG URL, Brave API key, `ddgs` package (no key), DuckDuckGo HTML.
-WEB_SEARCH_ASK_ENABLED = os.environ.get("MAGENT_WEB_SEARCH_ASK", "0").strip().lower() in ("1", "true", "yes", "on")
+# Web search and other online actions follow the internet switch (off / ask / on: MAGENT_INTERNET,
+# config.toml [privacy] internet, /internet — magent/security/internet.py). Backend order: SearXNG URL,
+# Brave API key, `ddgs` package (no key), DuckDuckGo HTML.
 WEB_SEARCH_SEARXNG_URL = os.environ.get("MAGENT_WEB_SEARCH_SEARXNG_URL", "").strip()
 WEB_SEARCH_BRAVE_API_KEY = os.environ.get("MAGENT_BRAVE_API_KEY", "").strip()
 WEB_SEARCH_MAX_RESULTS = int(os.environ.get("MAGENT_WEB_SEARCH_MAX_RESULTS", "5"))

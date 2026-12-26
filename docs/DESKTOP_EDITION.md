@@ -58,6 +58,8 @@ See magent-desktop **docs/ARCHITECTURE.md**, **docs/CORE_SYNC.md**, **docs/INSTA
 - **Settings** — essential + advanced (`SETTING_REGISTRY`), shared with terminal via `.local-agent/ui_settings.json`.
 - **Settings → MCP** — add servers with a form or by pasting JSON from Cursor / Claude Code, sign in through the browser, and switch single tools on or off. Same servers as `/mcp` in the terminal — [MCP.md](MCP.md).
 - **Reading outside the workspace** — the same Allow/Deny prompt as the terminal, with the full path.
+- **Internet button** in the header (Private / Ask / On) and **Settings → Internet** with the activity log — the
+  same switch as `/internet` in the terminal; online actions are approved in the normal dialog — [PRIVACY.md](PRIVACY.md).
 - **Stop** cancels the turn; bridge serializes one turn at a time (no overlap with recovery).
 
 ## When to use which edition

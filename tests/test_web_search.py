@@ -27,39 +27,44 @@ def _names(**kw) -> set[str]:
 
 
 class WebSearchGatingTests(unittest.TestCase):
+    """Web tools follow the internet switch (security/internet.py), in Ask and Agent mode alike."""
+
     def setUp(self) -> None:
-        patcher = mock.patch.object(config, "WEB_SEARCH_ASK_ENABLED", True)
+        from magent.security import internet
+
+        internet.reset_override()
+        patcher = mock.patch.dict("os.environ", {"MAGENT_INTERNET": "ask"})
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.addCleanup(internet.reset_override)
 
-    def test_agent_mode_never_gets_web_tools(self) -> None:
-        names = _names(ask_only=False, agent_ask_mode=False, permission=PermissionMode.FULL)
-        self.assertFalse(names & {"web_search", "web_fetch"})
-        # A plain question asked in Agent mode is ask_only but not ASK mode.
-        names = _names(ask_only=True, agent_ask_mode=False)
-        self.assertFalse(names & {"web_search", "web_fetch"})
-
-    def test_ask_mode_gets_web_tools_only_when_switched_on(self) -> None:
-        self.assertIn("web_search", _names(ask_only=True, agent_ask_mode=True))
-        with mock.patch.object(config, "WEB_SEARCH_ASK_ENABLED", False):
-            self.assertNotIn("web_search", _names(ask_only=True, agent_ask_mode=True))
-
-    def test_agent_mode_schema_list_unchanged_by_switch(self) -> None:
-        on = _names(ask_only=False, agent_ask_mode=False)
-        with mock.patch.object(config, "WEB_SEARCH_ASK_ENABLED", False):
-            off = _names(ask_only=False, agent_ask_mode=False)
-        self.assertEqual(on, off)
+    def test_both_modes_get_web_tools_unless_off(self) -> None:
+        for ask in (True, False):
+            self.assertIn("web_search", _names(ask_only=ask, agent_ask_mode=ask, permission=PermissionMode.FULL))
+        with mock.patch.dict("os.environ", {"MAGENT_INTERNET": "off"}):
+            for ask in (True, False):
+                names = _names(ask_only=ask, agent_ask_mode=ask, permission=PermissionMode.FULL)
+                self.assertFalse(names & {"web_search", "web_fetch"})
 
     def _ctx(self, td: str, ask: bool) -> ToolContext:
         return ToolContext(
             workspace=Path(td), permission=PermissionMode.EDIT, ask_only=ask, agent_ask_mode=ask
         )
 
-    def test_execution_refused_outside_ask_mode(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+    def test_execution_refused_when_off(self) -> None:
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict("os.environ", {"MAGENT_INTERNET": "off"}):
             res = execute_tool("web_search", json.dumps({"query": "x"}), self._ctx(td, False))
         self.assertFalse(res["success"])
-        self.assertIn("Ask mode", res["error"])
+        self.assertIn("Internet is off", res["error"])
+
+    def test_results_mark_turn_tainted_and_remember_urls(self) -> None:
+        fake = {"success": True, "results": [], "sources": [{"url": "https://a.example/x", "title": "A"}]}
+        with tempfile.TemporaryDirectory() as td, mock.patch.object(web_search, "tool_web_search", return_value=fake):
+            ctx = self._ctx(td, False)
+            self.assertFalse(ctx.web_tainted)
+            execute_tool("web_search", '{"query": "q"}', ctx)
+        self.assertTrue(ctx.web_tainted)
+        self.assertIn("https://a.example/x", ctx.web_urls)
 
     def test_per_turn_limit(self) -> None:
         fake = {"success": True, "results": [], "sources": []}

@@ -27,6 +27,7 @@ DOC_PATHS = [
     "docs/EDIT_EVAL_LIVE.md",
     "docs/EVALS.md",
     "docs/SHELL_SAFETY.md",
+    "docs/PRIVACY.md",
     "docs/ROADMAP.md",
 ]
 

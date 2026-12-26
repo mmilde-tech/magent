@@ -72,6 +72,15 @@ def collect() -> dict[str, Any]:
     except ProviderError as exc:
         prov = None
         check("Provider", FAIL, str(exc), "Fix config.toml or MAGENT_PROVIDER")
+    from magent.security import internet
+    from magent.tools.web_search import search_backend
+
+    check(
+        "Internet",
+        OK,
+        f"{internet.mode()} ({internet.source()}); web search: {search_backend()}",
+        "" if internet.mode() != "off" else "Private mode. `magent internet ask` allows online actions with approval",
+    )
     for name, other in providers.configured_providers().items():
         if prov is not None and name == prov.name:
             continue

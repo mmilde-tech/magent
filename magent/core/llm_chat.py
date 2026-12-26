@@ -160,8 +160,16 @@ def complete_chat(
         if temp_override is not None:
             kwargs["temperature"] = temp_override
     from magent.providers import provider_of
+    from magent.security import internet
 
-    native_claude = provider_of(client).kind == "anthropic"
+    provider = provider_of(client)
+    if not provider.is_local and not internet.allows_cloud_models():
+        # A cloud client created before the switch went off: never send the request.
+        return None, (
+            f"Internet is off (private mode): not sending this to cloud provider '{provider.name}'. "
+            "Use /provider to pick a local one, or /internet ask."
+        ), progress
+    native_claude = provider.kind == "anthropic"
     if native_claude:
         # Adapter reads these (effort per step); never sent to the API as-is.
         kwargs["extra_body"] = {"magent_thinking": thinking}

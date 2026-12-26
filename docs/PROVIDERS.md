@@ -178,3 +178,7 @@ allow_cloud_providers = false
 ```
 
 (or set `MAGENT_ALLOW_CLOUD=0`) and mAgent refuses every provider that is not local.
+
+**Internet switch off:** with `/internet off` (private mode) cloud providers are not used either. mAgent
+refuses to switch to one, roles fall back to the main provider, and a request that would go to a cloud
+provider is never sent. Local providers keep working. See [PRIVACY.md](PRIVACY.md).

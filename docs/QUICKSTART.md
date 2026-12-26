@@ -133,9 +133,11 @@ Local servers work too: `/mcp add memory -- npx -y @modelcontextprotocol/server-
 - **`/server`** — restart coder **:8080** without quitting mAgent (after long turns or **`/new`** when `/doctor` says offline). **`/server restart`** = force stop + start.
 - **`/serverlog`** — coder llama log; **`/serverlog vision`** — VLM llama log.
 
-### Web search (Ask mode, opt-in)
+### Internet: web search, git push/pull, installs
 
-In **Ask** mode, Desktop shows a **Web** (globe) switch next to the model menu; in the terminal it is `web_search_ask` under `/settings`. When on, Ask mode can call `web_search` and `web_fetch`; the sites it used appear as small icons while it thinks and under each search. **Agent** and **Plan** modes never get these tools. Queries leave your computer, so it is off by default.
+The **internet switch** decides what may go online, in Ask and Agent mode alike: **off** (private: nothing goes online, no cloud models), **ask** (default: mAgent shows each search, page, push or download and waits for you), **on** (searches and git fetch/pull run freely; pushes and installs still ask). Terminal: `/internet off|ask|on`; Desktop: the internet button in the header. The sites a search used appear as small icons. Details and limits: [PRIVACY.md](PRIVACY.md).
+
+Ask mode is read-only, so pushes and installs need Agent mode. When you ask to push, pull or clone, Agent mode gets `git_fetch`, `git_pull` (fast-forward only), `git_clone` and `git_push`. A push always shows the remote, the branch and the commits first. mAgent never force-pushes.
 
 Search backend, first that applies: `MAGENT_WEB_SEARCH_SEARXNG_URL` (your SearXNG) → `MAGENT_BRAVE_API_KEY` (Brave Search API) → the `ddgs` package (no key; in `requirements.txt`) → plain DuckDuckGo, which often answers automated requests with a bot check. If a search says *Web search unavailable*, set up one of the first three. With `ddgs`, engines are tried in order with a short timeout each: `MAGENT_WEB_SEARCH_DDGS_BACKENDS` (default `google,yahoo,bing,brave,mojeek,duckduckgo`; `auto` = ddgs' random pick), `MAGENT_WEB_SEARCH_DDGS_TIMEOUT` (default 6 s). Limits: `MAGENT_WEB_SEARCH_MAX_CALLS` (default 6 per answer), `MAGENT_WEB_FETCH_MAX_CHARS` (default 6000). `web_fetch` refuses localhost and private-network addresses; some sites (e.g. Wikipedia) refuse automated reading.
 

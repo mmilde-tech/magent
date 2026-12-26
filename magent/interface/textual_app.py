@@ -49,6 +49,7 @@ from magent.core.agent_mode import (
     set_agent_mode,
     sidebar_agent_mode_markup,
 )
+from magent.core.agent_mode import internet_markup
 from magent.security.permissions import mode_label
 
 
@@ -751,6 +752,7 @@ class MAgentApp(App[None]):
             )
             + f"[bold]Agent mode[/]\n"
             f"{sidebar_agent_mode_markup(self.session)}\n\n"
+            + f"[bold]Internet[/]\n{internet_markup()}\n\n"
         )
         n_img = len(self.session.pending_images)
         if n_img:
