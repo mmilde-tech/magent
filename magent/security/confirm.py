@@ -209,6 +209,18 @@ def tool_needs_confirmation(
 
     if name == "mcp_status":
         return False, "", None
+    if name == "mcp_add_server":
+        # Always: the definition starts a program or connects to a service.
+        from magent.tools.mcp_setup import describe_add
+
+        return True, describe_add(args), None
+    if name == "mcp_test_server":
+        if workspace is None:
+            return bool(str(args.get("tool") or "").strip()), "Run an MCP tool as a test?", None
+        from magent.tools.mcp_setup import test_call_needs_confirm
+
+        reason = test_call_needs_confirm(workspace, args)
+        return bool(reason), reason, None
     if name.startswith("mcp__") and workspace is not None:
         from magent.core.mcp_hub import mcp_tool_auto_approved
 

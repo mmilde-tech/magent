@@ -800,6 +800,14 @@ TOOL_SKILLS_ENABLED = os.environ.get("MAGENT_TOOL_SKILLS", "0").lower() in (
 )
 # Add the matching skill (its ``triggers:`` line) to a request; needs no extra tool call.
 SKILLS_AUTO = os.environ.get("MAGENT_SKILLS_AUTO", "1").lower() in ("1", "true", "yes")
+# Offer Anthropic's public skills (skill_catalog/anthropic.json) when a request fits one: the user approves each
+# skill (once / always); ANTHROPIC_SKILLS_AUTO_APPROVE uses every fitting one without asking.
+ANTHROPIC_SKILLS = os.environ.get("MAGENT_ANTHROPIC_SKILLS", "1").lower() in ("1", "true", "yes")
+ANTHROPIC_SKILLS_AUTO_APPROVE = os.environ.get("MAGENT_ANTHROPIC_SKILLS_AUTO_APPROVE", "0").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 TOOL_BACKUPS_ENABLED = os.environ.get("MAGENT_TOOL_BACKUPS", "0").lower() in (
     "1",
     "true",

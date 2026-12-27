@@ -18,3 +18,8 @@ presented as the official mAgent; describe it as, for example,
 
 Third-party dependencies (see requirements.txt) remain under their own
 licenses.
+
+magent/skill_catalog/anthropic.json quotes the descriptions of Anthropic's
+public skills (https://github.com/anthropics/skills, Copyright Anthropic,
+PBC, Apache License 2.0). The skills themselves are downloaded from that
+repository when a user approves one and keep their own LICENSE.txt.

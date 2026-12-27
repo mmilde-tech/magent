@@ -933,7 +933,7 @@ class MAgentApp(App[None]):
         self.notify(hint[:200], title="Screenshot", severity="warning", timeout=8)
 
     def _show_inline_confirm(
-        self, title: str, body: str, *, allow_always: bool
+        self, title: str, body: str, *, allow_always: bool, always_hint: str | None = None
     ) -> None:
         from magent.interface.chat_palette import WARN, log_section_break
 
@@ -949,7 +949,12 @@ class MAgentApp(App[None]):
         always_btn.display = allow_always
         always_btn.disabled = not allow_always
         hint = self.query_one("#inline-confirm-hint", Static)
-        extra = " · Allow always = FULL for this session" if allow_always else ""
+        if not allow_always:
+            extra = ""
+        elif always_hint is not None:
+            extra = f" · Allow always = {always_hint}"
+        else:
+            extra = " · Allow always = FULL for this session"
         hint.update(f"{title}{extra} — click or Y / N")
         self._confirm_pending = True
         self.query_one("#confirm-allow", Button).focus()
@@ -995,7 +1000,11 @@ class MAgentApp(App[None]):
             if "allow-always" in bar.classes:
                 self._resolve_inline_confirm(True, True)
 
-    def ask_confirm(self, title: str, body: str, *, allow_always: bool = False) -> bool:
+    def ask_confirm(
+        self, title: str, body: str, *, allow_always: bool = False, always_hint: str | None = None
+    ) -> bool:
+        """``always_hint``: what "Allow always" means for this question. Without it, "Allow always"
+        switches the session to FULL access (shell prompts); with it, the caller handles the answer."""
         self._confirm_event.clear()
         self._confirm_result = False
         self._confirm_allow_always = False
@@ -1003,10 +1012,10 @@ class MAgentApp(App[None]):
         on_app_thread = main_tid is not None and threading.get_ident() == main_tid
         try:
             if on_app_thread:
-                self._show_inline_confirm(title, body, allow_always=allow_always)
+                self._show_inline_confirm(title, body, allow_always=allow_always, always_hint=always_hint)
             else:
                 self.call_from_thread(
-                    self._show_inline_confirm, title, body, allow_always=allow_always
+                    self._show_inline_confirm, title, body, allow_always=allow_always, always_hint=always_hint
                 )
         except Exception as exc:
             detail = str(exc).strip() or exc.__class__.__name__
@@ -1015,7 +1024,9 @@ class MAgentApp(App[None]):
         if not self._confirm_event.wait(timeout=300):
             self.call_from_thread(self._hide_inline_confirm)
             return False
-        if self._confirm_result and self._confirm_allow_always:
+        if self._confirm_result and self._confirm_allow_always and always_hint is not None:
+            self.write_log(f"[{SUCCESS}]Allow always[/] [{FG_DIM}]— {escape(always_hint)}.[/]\n")
+        elif self._confirm_result and self._confirm_allow_always:
             self.session.full_shell_auto_allow = True
             self.permission = PermissionMode.FULL
             self.session.permission = PermissionMode.FULL

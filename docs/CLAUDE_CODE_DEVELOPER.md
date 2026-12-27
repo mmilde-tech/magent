@@ -497,7 +497,7 @@ Full list: `rg '^[A-Z_]+ = ' magent/config.py` and `SETTING_REGISTRY` in `magent
 | User-message hints | `magent/core/turn_setup.py`, `magent/core/stability_guidance.py`, `magent/core/edit_turn_guidance.py` |
 | System prompt | `magent/core/conversation.py` |
 | Slash command | `magent/interface/commands.py` |
-| MCP servers | `magent/core/mcp_config.py`, `magent/core/mcp_client.py`, `magent/core/mcp_hub.py`, `magent/core/mcp_oauth.py`, `magent/interface/mcp_commands.py` |
+| MCP servers | `magent/core/mcp_config.py`, `magent/core/mcp_client.py`, `magent/core/mcp_hub.py`, `magent/core/mcp_oauth.py`, `magent/interface/mcp_commands.py`; agent setup/test tools `magent/tools/mcp_setup.py` (offered via `intent_signals.user_mcp_setup_turn`) |
 | Reads outside the workspace | `magent/security/workspace_guard.py`, `magent/security/confirm.py` |
 | Reply limit / cut-off writes | `magent/core/llm_limits.py`, `magent/tools/write_file_guard.py` |
 | Model / server startup | `magent/core/llama_server.py`, `magent/core/startup.py` |
@@ -522,7 +522,7 @@ Full list: `rg '^[A-Z_]+ = ' magent/config.py` and `SETTING_REGISTRY` in `magent
 | [PLAYWRIGHT_VERIFY.md](PLAYWRIGHT_VERIFY.md) | Smoke |
 | [RELIABLE_STATIC_WEB.md](RELIABLE_STATIC_WEB.md) | Static web playbook |
 | [MCP.md](MCP.md) | MCP servers |
-| [STABILIZATION.md](dev/STABILIZATION.md) | Reliability program |
+| [SKILLS.md](SKILLS.md) | Skills: your own, starter, Anthropic's public skills (approval, pinned download, `/skills`) || [STABILIZATION.md](dev/STABILIZATION.md) | Reliability program |
 | [DESKTOP_EDITION.md](DESKTOP_EDITION.md) | Desktop |
 | [ROADMAP.md](ROADMAP.md) | Done / planned |
 | [NEXT_IMPROVEMENT_PLAN.md](dev/NEXT_IMPROVEMENT_PLAN.md) | Maintainer phases |

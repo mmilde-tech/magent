@@ -343,12 +343,28 @@ def setup_turn(
         and isinstance(user_content, str)
         and not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn)
     ):
-        from magent.core.skills import select_skills, skills_turn_suffix
+        from magent.core import anthropic_skills
+        from magent.core.skills import SKILL_TAG, select_skills, skills_turn_suffix
 
-        fitting = select_skills(workspace, resume.task if resume is not None else user_text)
+        task_text = resume.task if resume is not None else user_text
+        fitting = select_skills(workspace, task_text)
+        # Anthropic's public skills: the user approves each one (once / always) before it is used.
+        extra, used = anthropic_skills.offer_for_request(
+            task_text,
+            ui=ui,
+            autonomous=permission == PermissionMode.AUTONOMOUS,
+            read_grants=read_grants,
+        )
+        if used is not None:
+            # It covers the same topic as a bundled starter skill: use one, and keep the request small.
+            fitting = [e for e in fitting if e.path.parent.name not in used.replaces][:1]
         if fitting:
             user_content = user_content.rstrip() + skills_turn_suffix(workspace, fitting)
             ui.activity_note("Skill for this task: " + ", ".join(e.name for e in fitting))
+        if extra:
+            if not fitting:
+                user_content = user_content.rstrip() + f"\n\n---\n{SKILL_TAG} Follow this for the task.\n"
+            user_content = user_content.rstrip() + "\n\n" + extra
     smoke_tools = include_web_smoke_tools(user_text, modes, workspace=workspace)
     browser_proof = False
     page_check = None
@@ -377,6 +393,16 @@ def setup_turn(
         prepare_mcp_for_turn(workspace)
     # Permission mode stays user-selected (/permissions, /ask); read_only_turn only limits tools.
     effective_perm = permission
+    mcp_setup = False
+    if config.MCP_ENABLED and not modes.vision_qa_turn and not planning_mode:
+        from magent.core.intent_signals import user_mcp_setup_turn
+        from magent.core.mcp_config import load_all_servers
+
+        try:
+            server_names = [n for s in load_all_servers(workspace)[0] for n in (s.label, s.name)]
+        except Exception:
+            server_names = []
+        mcp_setup = user_mcp_setup_turn(resume.task if resume is not None else user_text, server_names)
     tools = (
         None
         if modes.vision_qa_turn
@@ -389,8 +415,18 @@ def setup_turn(
             # The revert instructions name these two tools, so that turn must have them.
             include_backups=user_revert_turn(user_text),
             include_git_remote=user_git_remote_turn(user_text),
+            include_mcp_setup=mcp_setup,
         )
     )
+    if isinstance(user_content, str) and any(
+        t["function"]["name"] == "mcp_test_server" for t in tools or []
+    ):
+        from magent.tools.mcp_setup import mcp_setup_turn_suffix
+
+        user_content += mcp_setup_turn_suffix(
+            can_add=any(t["function"]["name"] == "mcp_add_server" for t in tools or []),
+            can_search=any(t["function"]["name"] == "web_search" for t in tools or []),
+        )
     if (
         modes.read_only_turn
         and isinstance(user_content, str)

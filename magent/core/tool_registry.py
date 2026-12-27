@@ -213,10 +213,11 @@ def openai_tool_schemas(
     agent_ask_mode: bool | None = None,
     include_backups: bool = False,
     include_git_remote: bool = False,
+    include_mcp_setup: bool = False,
 ) -> list[dict]:
     """``ask_only`` limits file tools; ``agent_ask_mode`` (default: same) limits MCP tools.
     ``include_git_remote``: the request is about git — offer fetch/pull/push/clone (ACT, internet not off).
-
+    ``include_mcp_setup``: the request is about an MCP connection — offer mcp_add_server / mcp_test_server.
     A plain question in ACT mode is an ``ask_only`` turn, but "what are my open tickets?"
     still needs the connected app — every such call is confirmed by the user anyway.
     """
@@ -270,6 +271,24 @@ def openai_tool_schemas(
         if "git_commit" not in have:
             base = base + [s for s in _ALL_TOOL_SCHEMAS if s.get("function", {}).get("name") == "git_commit"]
         base = base + _git_remote_schemas()
+    if include_mcp_setup and config.MCP_ENABLED:
+        from magent.tools.mcp_setup import mcp_setup_schemas
+
+        setup_read_only = (
+            ask_only if agent_ask_mode is None else agent_ask_mode
+        ) or perm == PermissionMode.READ_ONLY
+        base = base + mcp_setup_schemas(read_only=setup_read_only)
+        if not any(s.get("function", {}).get("name") == "mcp_status" for s in base):
+            base = base + [
+                {
+                    "type": "function",
+                    "function": {
+                        "name": "mcp_status",
+                        "description": "List MCP servers, connection errors, and their tools.",
+                        "parameters": {"type": "object", "properties": {}, "required": []},
+                    },
+                }
+            ]
     return compact_tool_schemas(base)
 
 
@@ -1339,12 +1358,28 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         return res
 
     ask_allowed = _ask_mode_allowed_names(include_web_smoke=True)
-    is_mcp = name.startswith("mcp__") or name == "mcp_status"
+    is_mcp = name.startswith("mcp__") or name in ("mcp_status", "mcp_add_server", "mcp_test_server")
     if ctx.ask_only and name not in ask_allowed and not is_mcp:
         return {
             "success": False,
             "error": f"Tool {name} is not available in ASK mode. Use /act then retry with edit tools.",
         }
+    if name in ("mcp_add_server", "mcp_test_server"):
+        # Adding a server, or a test call that may change things: Agent ACT with write permission only.
+        changes = name == "mcp_add_server" or bool(str(args.get("tool") or "").strip())
+        if changes and (ctx.agent_ask_mode or ctx.permission == PermissionMode.READ_ONLY):
+            from magent.core.mcp_hub import mcp_tool_is_read_only
+            from magent.core.mcp_config import external_tool_name
+
+            ext = external_tool_name(str(args.get("name") or ""), str(args.get("tool") or ""))
+            if name == "mcp_add_server" or not mcp_tool_is_read_only(ctx.workspace, ext):
+                return {
+                    "success": False,
+                    "error": (
+                        f"{name} may change things; ASK mode and read-only permission allow only checking a "
+                        "server (no tool or a read-only tool). Use /act with edit permission then retry."
+                    ),
+                }
     if name.startswith("mcp__") and (
         ctx.agent_ask_mode or ctx.permission == PermissionMode.READ_ONLY
     ):
@@ -2025,6 +2060,22 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
             from magent.core.mcp_hub import tool_mcp_status
 
             return tool_mcp_status(ws)
+        if name in ("mcp_add_server", "mcp_test_server"):
+            from magent.tools import mcp_setup
+
+            if name == "mcp_add_server":
+                result = mcp_setup.tool_mcp_add_server(ws, args, should_cancel=ctx.should_cancel)
+            else:
+                result = mcp_setup.tool_mcp_test_server(
+                    ws,
+                    str(args.get("name") or ""),
+                    tool=str(args.get("tool") or "").strip(),
+                    arguments=args.get("arguments"),
+                    should_cancel=ctx.should_cancel,
+                )
+            if result.get("success"):
+                ctx.mcp_calls_ok += 1  # connecting an app is real work without a file edit
+            return result
         if name.startswith("mcp__"):
             from magent.core.mcp_hub import get_mcp_hub
 

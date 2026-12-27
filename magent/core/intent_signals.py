@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Collection
 from pathlib import Path, PurePosixPath
 
 _PATH_RE = re.compile(
@@ -758,6 +759,31 @@ def user_git_remote_turn(user_text: str) -> bool:
     if not user_text:
         return False
     return bool(_GIT_REMOTE_TURN.search(user_message_part(user_text)))
+
+
+_MCP_SETUP_TURN = re.compile(r"(?iu)\bmcp\b|\bmodel\s+context\s+protocol\b")
+_MCP_SERVER_ACTION = re.compile(
+    r"(?iu)\b(connect(ion|ed|ing)?|set\s*up|setup|configur\w*|install\w*|test\w*|check\w*|sign\s*in|log\s*in|"
+    r"login|auth\w*|reconnect\w*|work(s|ing)?)\b"
+)
+
+
+def user_mcp_setup_turn(user_text: str, server_names: Collection[str] = ()) -> bool:
+    """The request is about adding, fixing or testing an MCP connection: offer the MCP setup tools.
+
+    ``server_names``: configured servers — "is the linear connection working?" names one without saying MCP.
+    """
+    if not user_text:
+        return False
+    part = user_message_part(user_text)
+    if _MCP_SETUP_TURN.search(part):
+        return True
+    if not server_names or not _MCP_SERVER_ACTION.search(part):
+        return False
+    low = part.lower()
+    return any(
+        re.search(rf"(?<![\w-]){re.escape(n.lower())}(?![\w-])", low) for n in server_names if len(n) >= 3
+    )
 
 
 def user_extend_existing_turn(user_text: str, workspace: Path | None = None) -> bool:

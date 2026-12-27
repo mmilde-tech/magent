@@ -457,12 +457,22 @@ class TextualAgentUI:
 
     def confirm_project_test_run(self, reason: str, command: str) -> str:
         self._enter_log_section("activity")
-        ok = self.app.ask_confirm("Project tests", reason, allow_always=True)
+        ok = self.app.ask_confirm(
+            "Project tests", reason, allow_always=True, always_hint="run this test command without asking here"
+        )
         if not ok:
             return "cancel"
         if getattr(self.app, "_confirm_allow_always", False):
             return "always"
         return "once"
+
+    def confirm_skill_use(self, reason: str) -> str:
+        self._enter_log_section("activity")
+        if not self.app.ask_confirm(
+            "Skill", reason, allow_always=True, always_hint="use this skill without asking (/skills to undo)"
+        ):
+            return "cancel"
+        return "always" if getattr(self.app, "_confirm_allow_always", False) else "once"
 
     def confirm_full_shell(self, reason: str) -> bool:
         if self.app.session.full_shell_auto_allow:
@@ -541,7 +551,7 @@ class TextualAgentUI:
             f"\n[bold {LABEL_AGENT}]Commands[/] [{d}](type at the prompt)[/]\n\n"
             f"[{c}]/help[/]  [{c}]/doctor[/]  [{c}]/verbose[/]  [{c}]/smoke[/]  "
             f"[{c}]/verify[/]  [{c}]/status[/]  "
-            f"[{c}]/settings[/]  [{c}]/mcp[/]  "
+            f"[{c}]/settings[/]  [{c}]/mcp[/]  [{c}]/skills[/]  "
             f"[{c}]/plan[/]  [{c}]/ask[/]  [{c}]/act[/]  "
             f"[{c}]/attach[/]  [{c}]/model[/]  [{c}]/workspace[/]  [{c}]/permissions[/]\n"
             f"[{c}]/clear[/]  [{c}]/new[/]  [{c}]/sessions[/]  [{c}]/resume[/]  "

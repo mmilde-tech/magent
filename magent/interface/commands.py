@@ -80,6 +80,8 @@ def slash_command_is_passive(line: str) -> bool:
         return True
     if cmd == "/provider" and (not args or args[0].lower() == "list"):
         return True
+    if cmd == "/skills" and (not args or args[0].lower() in ("list", "help")):
+        return True
     return False
 
 
@@ -330,6 +332,13 @@ def handle_slash_command(
         from magent.interface.mcp_commands import handle_mcp_command
 
         handle_mcp_command(line, args, workspace=session.workspace, ui=ui)
+        session.refresh_system_prompt()
+        return CommandResult(True)
+
+    if cmd == "/skills":
+        from magent.interface.skill_commands import handle_skills_command
+
+        handle_skills_command(args, workspace=session.workspace, ui=ui)
         session.refresh_system_prompt()
         return CommandResult(True)
 

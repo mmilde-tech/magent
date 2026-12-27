@@ -361,6 +361,19 @@ class AgentUI:
             return "once"
         return "cancel"
 
+    def confirm_skill_use(self, reason: str) -> str:
+        console.print()
+        console.print(Panel(Text(reason, style="status.warn"), title="Skill", border_style="#F59E0B", box=panel_box()))
+        try:
+            answer = console.input("[muted][y] yes · [a] always · [n] no: [/]").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            return "cancel"
+        if answer in ("a", "always"):
+            return "always"
+        if answer in ("y", "yes"):
+            return "once"
+        return "cancel"
+
     def confirm_package_install(self, req: PackageInstallRequest, reason: str) -> bool:
         console.print()
         body = Text(reason if reason else format_package_install_prompt(req))
@@ -477,6 +490,7 @@ class AgentUI:
 | `/usage` | Tokens this session per provider/model, cache use, estimated cloud cost |
 | `/internet off / ask / on` | Internet switch: off = private (nothing online, no cloud models), ask = approve each online action, on = search/fetch freely (push, installs still ask). `status`, `log` |
 | `/mcp` | MCP servers: list, add, sign in, tools (`/mcp help`) |
+| `/skills` | Your skills and Anthropic's public skills; `always` / `ask` / `remove <name>` (`/skills help`) |
 | `/server` | Recover crashed llama-server without quitting mAgent (`/server restart` = force) |
 | `/remember [fact]` | Save a lasting note about this project, or list the notes |
 | `/forget <number>` | Remove a note |

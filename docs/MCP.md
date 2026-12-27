@@ -30,6 +30,19 @@ Nothing runs until you add a server. Adding a **remote** server sends data to th
 | `/mcp login\|logout <name>` | Browser sign-in (OAuth) |
 | `/mcp reconnect <name>` · `/mcp remove <name>` | Restart / delete |
 
+## Let the agent set it up
+
+In Agent mode (ACT, edit permission) just ask, for example *"set up an MCP connection to Figma and test it"*. mAgent then:
+
+1. checks `mcp_status` for a server that already exists;
+2. looks up the app's official MCP server with web search — following the [internet switch](PRIVACY.md): *ask* shows each search first, *off* means it uses what it knows or asks you for the URL/command;
+3. adds it with **`mcp_add_server`** — you always confirm the exact program or URL (secret values are hidden in the dialog). Tokens are never invented: the agent writes `${ENV_VAR}` references and tells you what to set, or uses browser sign-in;
+4. proves it works with **`mcp_test_server`**: connects, lists the tools, opens browser sign-in when the server needs it (then waits up to 3 minutes for you), and makes one test call with a harmless tool (asks first unless the tool is approved). On an error it gets a hint (program missing, variable not set, wrong URL, rejected token, app not running), fixes the definition and tests again.
+
+The new tools are available to the model from the next message on. Steps outside mAgent — installing Node.js or uv, switching on a desktop app's MCP server, creating an API token — are explained to you, not done silently.
+
+These two tools are offered when your message mentions MCP or names a configured server together with a word like *connect*, *test* or *sign in*. In ASK mode or read-only permission only checking is possible; autonomous mode never adds servers.
+
 ## Config files
 
 Both scopes use the common `mcpServers` JSON:
@@ -90,4 +103,4 @@ A workspace profile (`.local-agent/magent.profile.yaml`, `mcp.enabled` / `mcp.co
 
 ## Code
 
-`magent/core/mcp_config.py` (files, approval, edits) · `magent/core/mcp_client.py` (transports) · `magent/core/mcp_oauth.py` (sign-in) · `magent/core/mcp_hub.py` (connections, tools, status) · `magent/interface/mcp_commands.py` (`/mcp`) · Desktop: `bridge/magent_desktop_bridge/mcp_api.py`, `src/components/McpPanel.tsx`
+`magent/core/mcp_config.py` (files, approval, edits) · `magent/core/mcp_client.py` (transports) · `magent/core/mcp_oauth.py` (sign-in) · `magent/core/mcp_hub.py` (connections, tools, status) · `magent/tools/mcp_setup.py` (agent setup + test tools) · `magent/interface/mcp_commands.py` (`/mcp`) · Desktop: `bridge/magent_desktop_bridge/mcp_api.py`, `src/components/McpPanel.tsx`

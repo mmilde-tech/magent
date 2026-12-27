@@ -5,6 +5,29 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.4.2] — 2026-12-28 — Anthropic skills, agent MCP setup
+
+### Added
+- **Anthropic's public skills** ([docs/SKILLS.md](docs/SKILLS.md)) — 14 skills from github.com/anthropics/skills
+  (`docx`, `pdf`, `pptx`, `xlsx`, `frontend-design`, `webapp-testing`, `mcp-builder`, …) are used automatically
+  when a request fits. mAgent asks first: **Yes** (this request) · **Always** (this skill from now on) · **No**
+  (not this session); `/settings anthropic_skills_auto_approve` skips the question for all of them. On first use
+  the skill is downloaded at a pinned commit and every file is checked against its SHA-256; internet off uses only
+  skills downloaded before. `/skills` lists them and switches Always/ask.
+- **The agent sets up and tests MCP connections** ([docs/MCP.md](docs/MCP.md#let-the-agent-set-it-up)). Ask
+  e.g. "set up an MCP connection to Figma and check that it works": mAgent looks for the app's official server
+  (web search, following the internet switch), adds it with `mcp_add_server` and proves it works with
+  `mcp_test_server` — connect, list tools, browser sign-in, one test call. Offered when the request mentions MCP
+  or names a configured server with a connection word.
+  - Adding a server **always** asks (shows the program or URL, secret values hidden) and is refused in
+    autonomous mode, ASK mode and read-only permission. A test call asks unless the tool is approved.
+  - Internet switch: `npx`/`uvx`/`docker` servers count as downloads, remote servers as remote MCP — both are
+    blocked when internet is off; local servers keep working.
+
+### Fixed
+- Textual UI: answering **Allow always** to the *Project tests* question no longer switches the session to FULL
+  shell access; it only skips that test question from then on.
+
 ## [0.4.1] — 2026-12-26 — internet switch
 
 ### Added

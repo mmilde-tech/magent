@@ -65,6 +65,13 @@ def network_decision(name: str, args: dict[str, Any], ctx: Any, workspace: Path)
         if where is None:
             return None
         kind, detail = "mcp_remote", f"{name} on {where}"
+    elif name in ("mcp_add_server", "mcp_test_server"):
+        from magent.tools.mcp_setup import network_action
+
+        hit = network_action(workspace, name, args)
+        if hit is None:
+            return None
+        kind, detail = hit
     else:
         return None
     return internet.decide(kind, detail, tainted=tainted, unknown_url=unknown_url)

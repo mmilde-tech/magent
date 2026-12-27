@@ -13,7 +13,7 @@ Allow/Deny dialog is decided here instead:
 * refused — secrets/.git/MCP config paths, reads outside the workspace, secret-exfil shell
   patterns, global package installs, sudo/disk/format, git push, discarding all uncommitted
   changes, deleting branches or .git, running downloaded code, recursive deletes that point
-  outside the workspace (or at an unexpanded $variable), unapproved MCP tools.
+  outside the workspace (or at an unexpanded $variable), unapproved MCP tools, adding MCP servers.
 
 A refusal goes back to the model as a tool error so the run continues instead of waiting.
 """
@@ -186,7 +186,9 @@ def autonomous_tool_decision(
     if name == "run_terminal":
         return _shell_decision(str(args.get("command", "") or ""), pkg_req, workspace)
 
-    if name.startswith("mcp__"):
+    if name == "mcp_add_server":
+        return AutonomousDecision(False, "adding an MCP server starts programs or connects services; the user decides")
+    if name.startswith("mcp__") or name == "mcp_test_server":
         return AutonomousDecision(
             False,
             "MCP tool is not on the auto-approve list (approve it once in MCP settings to use it unattended)",
@@ -238,6 +240,10 @@ class AutonomousUI:
             return False
         self._note(f"Autonomous — auto-allowed: {self._first_line(reason)}")
         return True
+
+    def confirm_skill_use(self, reason: str) -> str:
+        self._note(f"Autonomous — skill not approved yet, not used: {self._first_line(reason)}")
+        return "cancel"
 
     def confirm_project_test_run(self, reason: str, command: str) -> str:
         self._note(f"Autonomous — running project tests: {command[:160]}")

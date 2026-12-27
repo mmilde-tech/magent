@@ -118,6 +118,9 @@ class OverlayCollectUI(AgentUI):
     def confirm_full_shell(self, reason: str) -> bool:
         return self.confirm_action(reason)
 
+    def confirm_skill_use(self, reason: str) -> str:
+        return "once" if self.confirm_action(reason) else "cancel"
+
     def confirm_package_install(self, req: PackageInstallRequest, reason: str) -> bool:
         return self.confirm_action(reason)
 

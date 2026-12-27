@@ -64,6 +64,7 @@ version = { attr = "magent.__about__.__version__" }
 [tool.setuptools.package-data]
 magent = [
     "starter-skills/**/*",
+    "skill_catalog/*.json",
     "grammars/*",
     "bridge/*",
     "security/*.json",

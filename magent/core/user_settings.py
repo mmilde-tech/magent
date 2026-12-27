@@ -276,6 +276,23 @@ SETTING_REGISTRY: list[SettingSpec] = [
         "MCP",
         hint="Ask before each MCP tool call unless that tool is approved",
     ),
+    # Skills
+    SettingSpec(
+        "anthropic_skills",
+        "ANTHROPIC_SKILLS",
+        "bool",
+        "Anthropic skills",
+        "Skills",
+        hint="Offer Anthropic's public skills when a request fits one (/skills)",
+    ),
+    SettingSpec(
+        "anthropic_skills_auto_approve",
+        "ANTHROPIC_SKILLS_AUTO_APPROVE",
+        "bool",
+        "Use without asking",
+        "Skills",
+        hint="Use every fitting Anthropic skill without asking (off: ask, or Always per skill)",
+    ),
 ]
 
 _CONFIG_DEFAULTS: dict[str, Any] = {
@@ -287,6 +304,8 @@ _ENV_WINS_FOR_SETTING_KEY: dict[str, str] = {
     "max_iterations": "MAGENT_MAX_AGENT_ITERATIONS",
     "mcp_enabled": "MAGENT_MCP",
     "mcp_confirm": "MAGENT_MCP_CONFIRM",
+    "anthropic_skills": "MAGENT_ANTHROPIC_SKILLS",
+    "anthropic_skills_auto_approve": "MAGENT_ANTHROPIC_SKILLS_AUTO_APPROVE",
 }
 
 
