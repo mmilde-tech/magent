@@ -35,7 +35,8 @@ and mAgent reads your project, makes the changes, and **checks its own work** be
 
 - **Windows 10 or 11**, or **Linux** (Ubuntu, Debian, Fedora, Arch …). **macOS** (Apple Silicon) works as a preview.
 - **Python 3.11 or newer.** The Windows installer offers to install it for you.
-- **Enough memory for the AI model.** Setup looks at your computer and picks a model that fits:
+- **Enough memory for the AI model.** Setup looks at your computer and picks a model that fits, then
+  downloads it for you (see [The AI model](#the-ai-model)):
 
   | Your computer | Model setup picks | Download |
   |---------------|-------------------|----------|
@@ -75,6 +76,20 @@ and run it from the downloaded folder. Already have a git checkout? Run `./insta
 **Check your install** at any time: `magent doctor`. **Change the model:** `magent setup` again.
 Already using [LM Studio](https://lmstudio.ai/)? mAgent can use it instead — see [docs/QUICKSTART.md](docs/QUICKSTART.md).
 Portable USB-stick install (Windows): [docs/MAGENT_KIT.md](docs/MAGENT_KIT.md). Full guide: [docs/INSTALL.md](docs/INSTALL.md).
+
+## The AI model
+
+**You do not need to download a model yourself.** The install command does it: `magent setup` suggests the
+model from the table above, you confirm (or pick another), and it downloads the file from
+[Hugging Face](https://huggingface.co/). This download is most of the 10 minutes.
+
+- **Where it goes:** Windows `%LOCALAPPDATA%\mAgent\models`, Linux `~/.local/share/magent/models`,
+  macOS `~/Library/Application Support/mAgent/models` (change with `--models-dir` or `MAGENT_DATA_DIR`).
+- **Another model from the list:** `magent setup --model 3b` (or `7b`, `30b`).
+- **Your own `.gguf` file:** `magent setup --model C:\path\to\model.gguf`.
+- **Already use LM Studio, Ollama, another server or Claude?** mAgent can use them instead of, or next to,
+  the local model — always optional, with a clear notice before anything goes online.
+  See [docs/PROVIDERS.md](docs/PROVIDERS.md) and `magent provider list`.
 
 ## Use it
 
@@ -118,8 +133,10 @@ look like this"*. This needs an optional second model; see [docs/QUICKSTART.md](
 mAgent works on **Windows** and **Linux** with models on your own computer; **macOS** (Apple Silicon) is in
 preview. Nothing is sent to the internet while you work (setup downloads llama.cpp and the model once).
 
-Coming next: more model sources (**Ollama**, **Claude** and other online models — always optional), a
-headless mode for scripts and CI, and checks for more languages. See the [roadmap](docs/ROADMAP.md).
+Optional model sources besides the local model: **LM Studio**, **Ollama**, OpenAI-compatible servers and
+**Claude** (also via Amazon Bedrock / Google Vertex) — see [providers](docs/PROVIDERS.md).
+
+Coming next: a headless mode for scripts and CI, and checks for more languages. See the [roadmap](docs/ROADMAP.md).
 
 Found a problem or have an idea? [Open an issue](https://github.com/mmilde-tech/magent/issues) — reports
 about which models work well on which computers are especially welcome.
