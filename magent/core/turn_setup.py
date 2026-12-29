@@ -33,7 +33,12 @@ from magent.core.stability_guidance import (
     snapshot_copy_turn_suffix,
     usages_first_suffix,
 )
-from magent.core.intent_signals import turn_scope_user_suffix, user_git_remote_turn, user_revert_turn
+from magent.core.intent_signals import (
+    turn_scope_user_suffix,
+    user_git_remote_turn,
+    user_message_part,
+    user_revert_turn,
+)
 from magent.core.turn_mode import (
     TurnModeReport,
     TurnModeState,
@@ -344,6 +349,24 @@ def setup_turn(
         ask_mode=ask_mode,
         resume=resume,
     )
+    figma_plan = None
+    if not (modes.vision_qa_turn or planning_mode or modes.tool_free_turn):
+        from magent.core.figma_turn import plan_figma_turn
+        from magent.tools.figma_tools import figma_used_recently
+
+        figma_plan = plan_figma_turn(
+            workspace,
+            resume.task if resume is not None else user_text,
+            read_only=ask_mode or modes.read_only_turn or permission == PermissionMode.READ_ONLY,
+            recent_figma=figma_used_recently(workspace),
+        )
+        if figma_plan.kind == "plugin":
+            ui.activity_note(
+                f"Figma: {len(figma_plan.schemas or [])} plugin tools for this request"
+                + (f", skill {figma_plan.skill_names[0]}" if figma_plan.skill_names else "")
+            )
+        elif figma_plan.kind == "bridge_build":
+            ui.activity_note("Figma: building your own bridge — plugin tools are left out")
     if (
         config.SKILLS_AUTO
         and isinstance(user_content, str)
@@ -354,6 +377,14 @@ def setup_turn(
 
         task_text = resume.task if resume is not None else user_text
         fitting = select_skills(workspace, task_text)
+        if figma_plan is not None and figma_plan.kind != "none":
+            # The Figma plan carries its own skill text; plugin-tool skills do not fit a bridge build.
+            fitting = [
+                e
+                for e in fitting
+                if e.path.parent.name not in figma_plan.skill_names
+                and not (figma_plan.skip_plugin_skills and "figma-tools" in e.needs)
+            ]
         # Anthropic's public skills: the user approves each one (once / always) before it is used.
         extra, used = anthropic_skills.offer_for_request(
             task_text,
@@ -422,8 +453,11 @@ def setup_turn(
             include_backups=user_revert_turn(user_text),
             include_git_remote=user_git_remote_turn(user_text),
             include_mcp_setup=mcp_setup,
+            figma_schemas=figma_plan.schemas if figma_plan is not None else None,
         )
     )
+    if isinstance(user_content, str) and figma_plan is not None and figma_plan.suffix:
+        user_content = user_content.rstrip() + figma_plan.suffix
     if isinstance(user_content, str) and any(
         t["function"]["name"] == "mcp_test_server" for t in tools or []
     ):
@@ -439,6 +473,19 @@ def setup_turn(
         and any(t["function"]["name"].startswith("mcp__") for t in tools or [])
     ):
         user_content += "\n- mcp__* tools are also allowed when the question is about a connected app."
+    if (
+        isinstance(user_content, str)
+        and tools
+        and not (ask_mode or planning_mode or modes.read_only_turn or modes.tool_free_turn)
+        and not (figma_plan is not None and figma_plan.skips_connected_app_rule)
+    ):
+        from magent.core.mcp_hub import connected_app_turn_suffix
+
+        app_suf = connected_app_turn_suffix(
+            workspace, user_message_part(resume.task if resume is not None else user_text)
+        )
+        if app_suf and app_suf not in user_content:
+            user_content = user_content.rstrip() + app_suf
     if isinstance(user_content, str) and any(
         t["function"]["name"] == "web_search" for t in tools or []
     ):

@@ -30,7 +30,12 @@ class AskModeTests(unittest.TestCase):
         self.assertNotIn("edit_file", names)
         self.assertNotIn("run_terminal", names)
         # Web tools (read-only) follow the internet switch; see tests/test_internet.py.
-        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES, ASK_MODE_TOOL_NAMES)
+        # Figma plugin tools depend on the machine (MAGENT_FIGMA_ROOT); Ask keeps only its read tools.
+        from magent.core.figma_catalog import READ_TOOLS
+
+        figma = {n for n in names if n.startswith("figma_")}
+        self.assertLessEqual(figma, READ_TOOLS)
+        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES - figma, ASK_MODE_TOOL_NAMES)
 
     def test_execute_tool_blocks_edit_in_ask_context(self) -> None:
         ctx = ToolContext(

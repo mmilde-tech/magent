@@ -268,9 +268,11 @@ def build_system_prompt(
                 "\n\n## Figma Desktop (opencode-figma)\n"
                 f"- Integration root: {root}\n"
                 "- For UI in the user's open Figma file, call figma_* tools — never paste manual Figma click tutorials.\n"
-                "- Reusable UI: figma_build / figma_recipe (button, input, card, …). Layouts: figma_render (JSX + Instance). Primitives: figma_create.\n"
+                "- A Figma request brings the plugin tools that fit it. figma_call runs any other plugin tool; "
+                "figma_tool_info lists them or shows one tool's guide.\n"
                 "- figma_connect is optional; other figma_* tools auto-connect when Figma Desktop has a design file open.\n"
-                "- figma_preflight / figma_context before large edits. Export: figma_export / figma_screenshot.\n"
+                "- figma_preflight / figma_context before large edits.\n"
+                "- When the user asks you to build their own Figma bridge, CLI or plugin, write code instead.\n"
             )
     except OSError:
         figma_block = ""

@@ -71,5 +71,42 @@ class FigmaBridgeTests(unittest.TestCase):
             self.assertGreaterEqual(data.get("count", 0), 20)
 
 
+class FigmaFailureHintTests(unittest.TestCase):
+    """A failed connection must not send the model off to debug the integration's source."""
+
+    def _run(self, tool: str, payload: dict | None = None, stdout: str | None = None) -> dict:
+        from types import SimpleNamespace
+
+        out = stdout if stdout is not None else json.dumps(payload)
+        proc = SimpleNamespace(stdout=out, stderr="", returncode=0)
+        with patch("magent.tools.figma_tools.figma_tools_enabled", return_value=True), patch(
+            "magent.tools.figma_tools.figma_install_issue", return_value=None
+        ), patch("magent.tools.figma_tools.find_node_executable", return_value="node"), patch(
+            "magent.tools.figma_tools.figma_root", return_value=Path(".")
+        ), patch("magent.tools.figma_tools.subprocess.run", return_value=proc) as run:
+            result = invoke_figma_tool(tool, {})
+        self.assertEqual(run.call_args.kwargs.get("encoding"), "utf-8")
+        return result
+
+    def test_connect_failure_says_stop_and_report(self) -> None:
+        from magent.tools.figma_tools import SETUP_FAILURE_HINT
+
+        out = self._run("figma_connect", {"success": False, "error": "isDaemonRunning is not defined"})
+        self.assertFalse(out["success"])
+        self.assertEqual(out["hint"], SETUP_FAILURE_HINT)
+        self.assertIn("Do not read", out["hint"])
+
+    def test_connection_error_from_any_tool_gets_hint(self) -> None:
+        out = self._run("figma_build", {"success": False, "error": "CDP did not start on port 9231."})
+        self.assertIn("hint", out)
+        out = self._run("figma_render", stdout="")
+        self.assertIn("hint", out)
+
+    def test_argument_error_has_no_hint(self) -> None:
+        out = self._run("figma_render", {"success": False, "error": "Unknown component 'Buton' in jsx"})
+        self.assertFalse(out["success"])
+        self.assertNotIn("hint", out)
+
+
 if __name__ == "__main__":
     unittest.main()

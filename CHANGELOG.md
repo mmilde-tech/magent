@@ -5,6 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+### Added
+- **The whole opencode-figma plugin** ([integrations/figma/README.md](integrations/figma/README.md)) — mAgent now
+  reads the plugin's own tool list (all of it, not 25 hand-written copies), its per-request design hints and its
+  skills. A Figma request is offered the core tools plus the groups that fit it (design system, logo, icons,
+  campaign, illustration, effects, review …), at most 20 (`MAGENT_FIGMA_MAX_TOOLS`); `figma_call` runs any other
+  plugin tool and `figma_tool_info` shows one tool's full guide. Other turns get only four small Figma tools.
+- **Build your own Figma bridge**: "create a simple CLI bridge between mAgent and Figma" is a coding task — no
+  Figma tools, no plugin; the new `figma-bridge-build` skill gives the plugin + local WebSocket + CLI recipe.
+  "Use my bridge …" then runs that bridge instead of the plugin.
+
+### Fixed
+- A request to change something inside a connected app (e.g. a new Figma page) no longer ends in a workspace
+  `index.html` "that matches": when the app's tools cannot make the change, mAgent says what is missing. Figma's
+  desktop MCP server is marked as read-only, its remote server as closed to clients outside Figma's list.
+- Figma without opencode-figma: the `figma-desktop` skill (it drives the plugin's tools) is no longer used; the
+  request explains how to connect Figma's MCP server or what else can write to the canvas.
+- Figma tool output is read as UTF-8 (no more `â€”`), and a failed Figma connection tells the model to report
+  it instead of reading the plugin's source.
+
 ## [0.4.2] — 2026-12-28 — Anthropic skills, agent MCP setup
 
 ### Added

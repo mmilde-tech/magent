@@ -28,7 +28,14 @@ def figma_line() -> str:
     if issue:
         return f"Figma tools: misconfigured — {issue}"
     root = figma_root()
-    return f"Figma tools: on ({root})"
+    from magent.core.figma_catalog import load_catalog
+
+    cat = load_catalog()
+    if cat is None:
+        return f"Figma tools: on ({root})"
+    if not cat.from_plugin:
+        return f"Figma tools: on ({root}) — plugin tool list unreadable, using {len(cat.tools)} built-in ({cat.error[:120]})"
+    return f"Figma tools: on ({root}) — {len(cat.tools)} plugin tools" + (f", v{cat.version}" if cat.version else "")
 
 
 def trust_config_lines() -> list[str]:

@@ -786,6 +786,41 @@ def user_mcp_setup_turn(user_text: str, server_names: Collection[str] = ()) -> b
     )
 
 
+_FIGMA_WORD = re.compile(r"(?iu)(?<![\w-])figma(?![\w-])")
+# "create a simple CLI bridge to Figma", "write a Figma plugin that …" — not "create a poster in Figma
+# using the plugin": a word like "in", "with" or "using" before the noun means the tool is only used.
+_BUILD_CODE_FOR_APP = re.compile(
+    r"(?iu)\b(create|build|write|make|implement|develop|code|scaffold|generate|set\s*up)\b"
+    r"(?:\s+(?!(?:using|with|via|through|in|on|inside|into|from|by)\b)[\w.+#/'-]+){0,6}?\s+"
+    r"(cli|command[- ]line(?:\s+tool)?|bridge|script|plugin|server|integration|connector|daemon|sdk|"
+    r"library|wrapper|api\s+client|websocket)s?\b"
+)
+_OWN_BRIDGE = re.compile(r"(?iu)\b(my|our|the|this|own|that)\s+(?:[\w-]+\s+){0,2}(bridge|cli)\b")
+
+
+def user_figma_turn(user_text: str) -> bool:
+    """The request names Figma."""
+    return bool(user_text) and bool(_FIGMA_WORD.search(user_message_part(user_text)))
+
+
+def user_figma_bridge_build_turn(user_text: str) -> bool:
+    """The user wants their own Figma integration built as code (a CLI, bridge, plugin …).
+
+    That is a coding task in the workspace: the Figma tools mAgent already has are not the answer.
+    """
+    if not user_figma_turn(user_text):
+        return False
+    return bool(_BUILD_CODE_FOR_APP.search(user_message_part(user_text)))
+
+
+def user_own_figma_bridge_turn(user_text: str) -> bool:
+    """Figma work through a bridge the user built ("use my bridge to add a page") — not opencode-figma."""
+    part = user_message_part(user_text)
+    if not user_figma_turn(part) or re.search(r"(?iu)opencode", part):
+        return False
+    return bool(_OWN_BRIDGE.search(part)) and not user_figma_bridge_build_turn(part)
+
+
 def user_extend_existing_turn(user_text: str, workspace: Path | None = None) -> bool:
     if not user_text or user_read_only_intent(user_text, workspace):
         return False

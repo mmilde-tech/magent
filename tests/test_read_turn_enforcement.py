@@ -70,9 +70,13 @@ class ReadTurnEnforcementTests(unittest.TestCase):
             s["function"]["name"]
             for s in openai_tool_schemas(ask_only=True, include_web_smoke=False)
         }
+        from magent.core.figma_catalog import READ_TOOLS
         from magent.core.tool_registry import WEB_SEARCH_TOOL_NAMES
 
-        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES, EXPLORE_READ_TOOL_NAMES)
+        # Figma plugin tools depend on the machine (MAGENT_FIGMA_ROOT); read-only turns keep only its read tools.
+        figma = {n for n in names if n.startswith("figma_")}
+        self.assertLessEqual(figma, READ_TOOLS)
+        self.assertEqual(names - WEB_SEARCH_TOOL_NAMES - figma, EXPLORE_READ_TOOL_NAMES)
         self.assertNotIn("run_web_smoke", names)
 
     def test_minimal_css_remove(self) -> None:

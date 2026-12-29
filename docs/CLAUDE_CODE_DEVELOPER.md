@@ -234,7 +234,7 @@ Routes **turn mode flags** and **gate behavior** without relying on English-only
 | **Skills** | `list_skills`, `load_skill` |
 | **Safety** | `list_file_backups`, `restore_file` |
 | **Meta** | `run_edit_evals` |
-| **Optional** | Figma tools if enabled; **MCP** as `mcp__server__tool` |
+| **Optional** | Figma tools if enabled — read from the opencode-figma plugin and chosen per request (`core/figma_catalog.py`, `core/figma_turn.py`, `bridge/figma_invoke.mjs`); **MCP** as `mcp__server__tool` |
 
 **Slim tier** (`MAGENT_HARNESS_SIMPLE_MODES` or `MAGENT_TOOL_TIER=slim`): ~15 core tools + static-web extras when `index.html` detected (`magent/core/tool_tiers.py`). Legacy patch tools gated by `MAGENT_LEGACY_PATCH_TOOLS`.
 

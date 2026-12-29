@@ -195,13 +195,7 @@ _ALL_TOOL_SCHEMAS: list[dict] | None = None
 
 
 def _ask_mode_allowed_names(*, include_web_smoke: bool = True) -> frozenset[str]:
-    allowed = ASK_MODE_TOOL_NAMES if include_web_smoke else EXPLORE_READ_TOOL_NAMES
-    from magent.core.figma_config import figma_tools_enabled
-    from magent.core.figma_tool_schemas import FIGMA_TOOL_NAMES
-
-    if figma_tools_enabled():
-        allowed = allowed | FIGMA_TOOL_NAMES
-    return allowed
+    return ASK_MODE_TOOL_NAMES if include_web_smoke else EXPLORE_READ_TOOL_NAMES
 
 
 def openai_tool_schemas(
@@ -214,8 +208,11 @@ def openai_tool_schemas(
     include_backups: bool = False,
     include_git_remote: bool = False,
     include_mcp_setup: bool = False,
+    figma_schemas: list[dict] | None = None,
 ) -> list[dict]:
     """``ask_only`` limits file tools; ``agent_ask_mode`` (default: same) limits MCP tools.
+    ``figma_schemas``: the Figma plugin tools for this turn (``figma_turn``); None offers the few
+    that are always there while the plugin is on, ``[]`` none.
     ``include_git_remote``: the request is about git — offer fetch/pull/push/clone (ACT, internet not off).
     ``include_mcp_setup``: the request is about an MCP connection — offer mcp_add_server / mcp_test_server.
     A plain question in ACT mode is an ``ask_only`` turn, but "what are my open tickets?"
@@ -271,6 +268,13 @@ def openai_tool_schemas(
         if "git_commit" not in have:
             base = base + [s for s in _ALL_TOOL_SCHEMAS if s.get("function", {}).get("name") == "git_commit"]
         base = base + _git_remote_schemas()
+    if figma_schemas is None:
+        from magent.core.figma_turn import figma_tool_schemas
+
+        figma_schemas = figma_tool_schemas(
+            "", figma_turn=False, read_only=ask_only or perm == PermissionMode.READ_ONLY
+        )
+    base = base + list(figma_schemas)
     if include_mcp_setup and config.MCP_ENABLED:
         from magent.tools.mcp_setup import mcp_setup_schemas
 
@@ -1144,11 +1148,7 @@ def _build_tool_schemas() -> list[dict]:
             },
         },
     ]
-    from magent.core.figma_config import figma_tools_enabled
-    from magent.core.figma_tool_schemas import FIGMA_TOOL_SCHEMAS
-
-    if figma_tools_enabled():
-        schemas.extend(FIGMA_TOOL_SCHEMAS)
+    # Figma plugin tools are chosen per turn (figma_turn.figma_tool_schemas), not cached here.
     return schemas
 
 
@@ -2086,7 +2086,10 @@ def execute_tool(name: str, arguments_json: str, ctx: ToolContext) -> dict[str, 
         if name.startswith("figma_"):
             from magent.tools.figma_tools import tool_figma_dispatch
 
-            return tool_figma_dispatch(name, args)
+            result = tool_figma_dispatch(name, args, ws)
+            if result.get("success") and name != "figma_tool_info":
+                ctx.mcp_calls_ok += 1  # work in the Figma file is real work without a file edit
+            return result
     except KeyError as e:
         return {"success": False, "error": f"Missing required argument: {e}"}
     except Exception as e:

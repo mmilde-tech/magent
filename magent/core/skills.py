@@ -24,7 +24,7 @@ class SkillEntry:
     name: str
     description: str
     path: Path
-    source: str  # "workspace" | "global" | "bundled"
+    source: str  # "workspace" | "global" | "bundled" | "plugin" (opencode-figma's own skills)
     triggers: tuple[str, ...] = ()  # words or phrases that make this skill fit a request
     packages: tuple[str, ...] = ()  # only for projects whose package.json names one of these
     needs: tuple[str, ...] = ()  # "code": only when the workspace already has project files
@@ -199,6 +199,10 @@ def select_skills(workspace: Path, user_text: str, *, limit: int = 2) -> list[Sk
                 has_code = workspace_has_project_files(workspace)
             if not has_code:
                 continue
+        if "figma-tools" in ent.needs and not _figma_tools_on():
+            continue  # it drives the figma_* tools: useless (and misleading) without them
+        if ent.source == "plugin" and not score:
+            continue  # the Figma turn picks the plugin's skills itself
         score += sum(1 for t in ent.triggers if _trigger_matches(t, asked))
         if score:
             # The user's own skills win over the general ones that ship with mAgent.
@@ -215,9 +219,30 @@ def skills_turn_suffix(workspace: Path, entries: list[SkillEntry]) -> str:
     return f"\n\n---\n{SKILL_TAG} Follow this for the task.\n" + "\n\n".join(parts)
 
 
+def _figma_tools_on() -> bool:
+    from magent.core.figma_config import figma_tools_enabled
+
+    return figma_tools_enabled()
+
+
+def _plugin_skills_dir() -> Path | None:
+    from magent.core.figma_catalog import plugin_skills_dir
+
+    return plugin_skills_dir()
+
+
 def discover_skills(workspace: Path) -> list[SkillEntry]:
-    """Workspace skills override global skills with the same folder name."""
+    """Workspace skills override global skills with the same folder name; both override the skills of
+    an integration plugin (opencode-figma's own, while its tools are on)."""
     by_name: dict[str, SkillEntry] = {}
+    plugin = _plugin_skills_dir()
+    if plugin is not None:
+        for child in sorted(plugin.iterdir()):
+            skill = child / "SKILL.md"
+            if skill.is_file():
+                ent = _read_skill_file(skill, "plugin")
+                if ent:
+                    by_name[child.name] = ent
     gl = global_skills_dir()
     if gl.is_dir():
         for child in sorted(gl.iterdir()):
@@ -255,7 +280,8 @@ def load_skill_body(workspace: Path, name: str) -> tuple[str | None, str | None]
 
 
 def skills_prompt_summary(workspace: Path) -> str:
-    entries = discover_skills(workspace)
+    # Plugin skills are named in the Figma turn text instead: the system prompt stays small and stable.
+    entries = [e for e in discover_skills(workspace) if e.source != "plugin"]
     if not entries:
         return ""
     lines = [f"- **{e.name}** ({e.source}): {e.description}" for e in entries[:24]]

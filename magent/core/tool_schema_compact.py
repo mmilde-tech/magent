@@ -76,7 +76,8 @@ def compact_tool_schemas(
         if not isinstance(fn, dict):
             out.append(s)
             continue
-        is_mcp = str(fn.get("name") or "").startswith("mcp__")
+        # External tools (MCP servers, the Figma plugin) are unknown to the model: keep more text.
+        is_mcp = str(fn.get("name") or "").startswith(("mcp__", "figma_"))
         desc = str(fn.get("description") or "").strip()
         fn["description"] = _shorten(desc, cap * 2 if is_mcp else cap)
         params = fn.get("parameters")

@@ -2,6 +2,7 @@
 name: figma-desktop
 description: Control Figma Desktop via opencode-figma (CDP) from mAgent figma_* tools.
 triggers: figma
+needs: figma-tools
 ---
 
 # Figma via mAgent (opencode-figma)
@@ -15,15 +16,16 @@ triggers: figma
 
 ## Workflow
 
-1. `figma_preflight` or `figma_context` — confirm CDP and selection.
-2. Reusable UI → `figma_build` / `figma_recipe` (button, input, card, …).
-3. Layouts using components → `figma_render` with `<Instance component="Button" …/>`.
-4. Tokens → `figma_tokens` preset `shadcn` or `tailwind`.
-5. QA → `figma_lint`, `figma_analyze`.
-6. Handoff to code → `figma_export` / `figma_screenshot`.
+1. `figma_preflight` or `figma_context` — confirm the connection and selection.
+2. Your tool list holds the plugin tools that fit the request. Any other plugin tool: `figma_call`
+   with `name` and `args`. `figma_tool_info` lists them all, or shows one tool's full guide.
+3. Design systems → `figma_ds_setup` (presets shadcn, material, carbon, apple) or `figma_tokens`.
+4. Reusable UI → `figma_recipe` / `figma_build`; layouts → `figma_render` with `<Instance component="Button" …/>`.
+5. QA → `figma_screenshot`, `figma_lint`, `figma_critique`.
 
 ## Rules
 
-- Never answer with manual Figma UI click tutorials — always call `figma_*` tools.
-- `figma_connect` is optional; mutating tools auto-connect when possible.
+- Never answer with manual Figma UI click tutorials — call the figma_* tools.
+- `figma_connect` is optional; the other tools connect when Figma has a design file open.
+- If a figma_* call fails with a connection error, report it — do not debug the plugin's source.
 - Prefer `var:name` for design tokens in `figma_set` and JSX props.

@@ -100,6 +100,11 @@ A workspace profile (`.local-agent/magent.profile.yaml`, `mcp.enabled` / `mcp.co
 - Results are cut at about 24k characters; images are not passed to the coder model.
 - Tools only: MCP prompts, resources, sampling, and elicitation are not supported.
 - A server still starting after 15 s is skipped for that turn and is available in the next one.
+- A request that names a connected app and asks for a change *inside* it goes through that app's tools. If they cannot make the change, mAgent says what is missing instead of writing workspace files as a stand-in.
+
+### Figma
+
+Figma's desktop MCP server (`http://127.0.0.1:3845/mcp`) only **reads** designs. Figma allows canvas writes (`use_figma`) only through its remote server, and only for clients on Figma's approved list, which mAgent is not on. To create pages, components or tokens in Figma, use mAgent's own `figma_*` tools: set `MAGENT_FIGMA_ROOT` to an opencode-figma clone (see `integrations/figma/README.md`), or ask mAgent to build a small Figma bridge of your own. You can keep both: the MCP server for reading, `figma_*` for writing.
 
 ## Code
 

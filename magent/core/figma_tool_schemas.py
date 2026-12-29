@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 # See LICENSE and NOTICE.
 
-"""OpenAI tool schemas for opencode-figma (mirrors OpenCode plugin tool IDs)."""
+"""Built-in tool schemas for opencode-figma: the fallback when the plugin's own list cannot be read
+(``figma_catalog`` normally takes every tool, with its real arguments, from the plugin)."""
 
 from __future__ import annotations
 
