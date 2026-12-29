@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+import re
+
 WEB_REPAIR_TAG = "[mAgent web repair]"
 
 
@@ -33,6 +35,38 @@ def web_repair_user_suffix(user_text: str) -> str:
         "• Call ensure_runtime_verify only if you changed preview/slider IDs and need to refresh the managed yaml.\n"
         "• When verify_runtime passes for every step the user described, reply done — no inline test "
         "harnesses, no extra console.log (verify_runtime already returns console messages)."
+    )
+
+
+POINTER_HINT_TAG = "[mAgent pointer input]"
+
+_POINTER_ACTION = re.compile(
+    r"(?iu)\b(?:drag(?:s|ged|ging)?|drop(?:s|ped|ping)?|click(?:s|ed|ing)?|tap(?:s|ped|ping)?|"
+    r"hover(?:s|ed|ing)?|press(?:es|ed|ing)?|grab(?:s|bed|bing)?|select(?:s|ed|ing)?|"
+    r"swip(?:e|es|ed|ing)|touch(?:es|ed|ing)?)\b"
+)
+_POINTER_BROKEN = re.compile(
+    r"(?iu)(?:\bnot\s+working\b|\bdoes(?:\s+not|n'?t)\b|\bdo(?:\s+not|n'?t)\b|\bwon'?t\b|"
+    r"\bcan(?:not|'?t)\b|\bbroken\b|\bno\s+longer\b|\bnothing\s+happens\b|\bstopped\b|"
+    r"\bunable\b|\bignored?\b|\bno\s+(?:effect|reaction|response)\b)"
+)
+
+
+def pointer_interaction_hint(user_text: str) -> str:
+    """Click/drag/hover that does nothing: the cause is often what is on top, not the handler."""
+    from magent.core.intent_signals import user_message_part
+
+    part = user_message_part(user_text or "")
+    if POINTER_HINT_TAG in (user_text or ""):
+        return ""
+    if not (_POINTER_ACTION.search(part) and _POINTER_BROKEN.search(part)):
+        return ""
+    return (
+        f"{POINTER_HINT_TAG} When a click, drag or hover does nothing, the handler code is often "
+        "fine and something else gets the pointer: an element or a ::before/::after with "
+        "position:absolute drawn on top, z-index, or pointer-events. Check the CSS of the "
+        "element and its parents, and recent CSS changes, before rewriting handlers. Reproduce "
+        "with verify_runtime (real mouse); jsdom or synthetic dispatchEvent cannot show this."
     )
 
 

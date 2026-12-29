@@ -34,6 +34,7 @@ class LlamaServerStartTests(unittest.TestCase):
             patch.object(llama_server, "_runtime_coder_model", ""),
             patch.object(llama_server, "LOG_PATH", root / "llama-server.log"),
             patch.object(llama_server, "_kill_with_parent"),
+            patch.object(llama_server, "_server_help", return_value=""),
             patch.object(llama_server.atexit, "register"),
             patch.object(llama_server.time, "sleep"),
         ]
@@ -134,6 +135,51 @@ class LlamaServerStartTests(unittest.TestCase):
         ):
             err = llama_server.ensure_running(lambda _m: None)
         self.assertIn("out of memory", err or "")
+
+
+class PromptCacheArgsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.exe = Path(self.tmp.name) / "llama-server.exe"
+        self.exe.write_bytes(b"")
+        llama_server._help_cache.clear()
+
+    def tearDown(self) -> None:
+        llama_server._help_cache.clear()
+        self.tmp.cleanup()
+
+    def _help(self, text: str):
+        return patch.object(llama_server, "_server_help", return_value=text)
+
+    @patch.object(config, "LLAMA_CHECKPOINT_MIN_STEP", 2048)
+    def test_added_when_supported(self) -> None:
+        with self._help("-cms, --checkpoint-min-step N  minimum spacing"):
+            self.assertEqual(
+                llama_server.prompt_cache_args(self.exe, "--jinja -c 8192"),
+                ["--checkpoint-min-step", "2048"],
+            )
+
+    @patch.object(config, "LLAMA_CHECKPOINT_MIN_STEP", 2048)
+    def test_not_added_for_older_builds(self) -> None:
+        with self._help("--ctx-checkpoints N"):
+            self.assertEqual(llama_server.prompt_cache_args(self.exe, "--jinja"), [])
+
+    @patch.object(config, "LLAMA_CHECKPOINT_MIN_STEP", 2048)
+    def test_user_setting_wins(self) -> None:
+        with self._help("--checkpoint-min-step N"):
+            self.assertEqual(llama_server.prompt_cache_args(self.exe, "--jinja -cms 512"), [])
+            self.assertEqual(
+                llama_server.prompt_cache_args(self.exe, "--checkpoint-min-step 0 -c 4096"), []
+            )
+
+    @patch.object(config, "LLAMA_CHECKPOINT_MIN_STEP", 0)
+    def test_off(self) -> None:
+        with self._help("--checkpoint-min-step N"):
+            self.assertEqual(llama_server.prompt_cache_args(self.exe, "--jinja"), [])
+
+    def test_help_failure_is_empty(self) -> None:
+        with patch.object(llama_server.subprocess, "run", side_effect=OSError("bad exe")):
+            self.assertEqual(llama_server._server_help(self.exe), "")
 
 
 if __name__ == "__main__":

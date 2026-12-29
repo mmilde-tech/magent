@@ -219,6 +219,51 @@ def _spawn_server(cmd: list[str], log_path: Path, *, vision: bool) -> subprocess
     return proc
 
 
+_help_cache: dict[tuple[str, float], str] = {}
+
+
+def _server_help(exe: Path) -> str:
+    """``llama-server --help`` text (cached per binary); "" when it cannot run."""
+    try:
+        key = (str(exe), exe.stat().st_mtime)
+    except OSError:
+        return ""
+    if key not in _help_cache:
+        try:
+            out = subprocess.run(
+                [str(exe), "--help"],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=30,
+                stdin=subprocess.DEVNULL,
+                **_proc_util.no_window_kwargs(),
+            )
+            _help_cache[key] = (out.stdout or "") + (out.stderr or "")
+        except Exception:  # never let the probe stop the server from starting
+            _help_cache[key] = ""
+    return _help_cache[key]
+
+
+def prompt_cache_args(exe: Path, user_args: str) -> list[str]:
+    """Closer context checkpoints, so the prompt cache survives on hybrid/SWA models.
+
+    Such models can resume only from a saved checkpoint. llama.cpp spaces them at least 8192
+    tokens apart by default, so a first prompt of ~7k tokens leaves none and the next step
+    reads the whole prompt again (minutes on a CPU-offloaded model). Added only when the user
+    did not set it and this llama-server build knows the flag.
+    """
+    step = config.LLAMA_CHECKPOINT_MIN_STEP
+    if step <= 0:
+        return []
+    flags = ("--checkpoint-min-step", "-cms")
+    if any(tok in flags for tok in split_args(user_args or "")):
+        return []
+    if "--checkpoint-min-step" not in _server_help(exe):
+        return []
+    return ["--checkpoint-min-step", str(step)]
+
+
 def _coder_ready() -> bool:
     return _health_status(config.LM_STUDIO_HOST) == 200
 
@@ -258,6 +303,7 @@ def ensure_running(
                 model.stem.lower(),
                 *_host_port_args(config.LM_STUDIO_HOST, 8080),
                 *split_args(config.LLAMA_SERVER_ARGS),
+                *prompt_cache_args(exe, config.LLAMA_SERVER_ARGS),
             ],
             LOG_PATH,
             vision=False,

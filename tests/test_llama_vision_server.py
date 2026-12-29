@@ -34,6 +34,7 @@ class LlamaVisionServerTests(unittest.TestCase):
             patch.object(llama_server, "LOG_PATH", root / "llama-server.log"),
             patch.object(llama_server, "VISION_LOG_PATH", root / "llama-vision-server.log"),
             patch.object(llama_server, "_kill_with_parent"),
+            patch.object(llama_server, "_server_help", return_value=""),
             patch.object(llama_server.atexit, "register"),
             patch.object(llama_server.time, "sleep"),
         ]

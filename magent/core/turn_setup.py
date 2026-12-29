@@ -227,6 +227,12 @@ def build_user_message_content(
         bh = runtime_behavior_hint(user_text)
         if bh and bh not in user_content:
             user_content = user_content.rstrip() + "\n\n" + bh
+        if not ask_mode and not state.read_only_turn:
+            from magent.core.edit_turn_guidance import POINTER_HINT_TAG, pointer_interaction_hint
+
+            ph = pointer_interaction_hint(user_text)
+            if ph and POINTER_HINT_TAG not in user_content:
+                user_content = user_content.rstrip() + "\n\n" + ph
     if isinstance(user_content, str) and not ask_mode and not state.read_only_turn:
         fc = form_control_repair_user_suffix(user_text)
         if fc and fc not in user_content:

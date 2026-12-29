@@ -279,6 +279,7 @@ mAgent then uses LM Studio on `http://127.0.0.1:1234` again, like before.
 | `MAGENT_LLAMA_MODEL` | — | Path to the `.gguf` model file (required for this mode) |
 | `MAGENT_LLAMA_ARGS` | see above | Extra llama-server options (replaces the defaults) |
 | `MAGENT_LLAMA_START_TIMEOUT_SEC` | `300` | How long to wait for the model to load |
+| `MAGENT_LLAMA_CHECKPOINT_MIN_STEP` | `2048` | Passed as `--checkpoint-min-step` when your llama-server knows it and `MAGENT_LLAMA_ARGS` does not set it. Newer hybrid models (e.g. Qwen 35B-A3B) can reuse the prompt cache only from these checkpoints; llama.cpp's default 8192 makes early steps read the whole prompt again. `0` = leave llama.cpp's default |
 | `MAGENT_POWER_PROFILE` | off | `1` / `high` — 50-step turns, 32k default `-c` when args unset |
 | `MAGENT_MAX_AGENT_ITERATIONS` | `40` (`50` if power) | Tool steps allowed per turn |
 | `MAGENT_PROMPT_BUDGET_TOKENS` | auto | Optional fixed chat token cap (overrides auto) |

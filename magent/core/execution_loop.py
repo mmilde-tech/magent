@@ -1152,6 +1152,17 @@ class AgentSession:
 
         read_ledger = ReadLedger(self.workspace)
         shell_repeats = ShellRepeatGuard()
+        from magent.core.intent_signals import user_message_part
+        from magent.core.probe_files import (
+            ProbeLoopGuard,
+            is_probe_path,
+            no_layout_dom_hint,
+            probe_loop_guidance,
+            probe_loop_stop_note,
+        )
+
+        probe_guard = ProbeLoopGuard()
+        probe_loop_stopped = False
         read_path_counts: dict[str, int] = {}
         read_repeat_nudge: set[str] = set()
         no_progress_by_path: dict[str, int] = {}
@@ -2600,8 +2611,51 @@ class AgentSession:
                                                 streak=no_progress_by_path[rel_norm],
                                             ),
                                         )
+                                    elif is_probe_path(
+                                        rel_norm,
+                                        created_this_turn=rel_norm.replace("\\", "/")
+                                        in {
+                                            r.relative_path.replace("\\", "/")
+                                            for r in self.backups.changes[turn_change_start:]
+                                            if r.operation == "created_file"
+                                        },
+                                        user_text=user_message_part(user_text),
+                                    ):
+                                        # A debug/repro script: not progress on the fix, so it
+                                        # neither counts as an edit nor extends the step budget.
+                                        if config.READ_STALE_GUARD_ENABLED:
+                                            record_path_read_digest(
+                                                ctx.path_read_digests,
+                                                self.workspace,
+                                                rel_norm,
+                                            )
+                                        verdict = probe_guard.probe_edit(rel_norm)
+                                        if probe_guard.edits == 1:
+                                            try:
+                                                probe_text = (self.workspace / rel_norm).read_text(
+                                                    encoding="utf-8", errors="replace"
+                                                )
+                                            except OSError:
+                                                probe_text = ""
+                                            dom_hint = no_layout_dom_hint(probe_text)
+                                            if dom_hint:
+                                                batch_guidance.attach_hint(result, dom_hint)
+                                        if verdict == "nudge":
+                                            ui.activity_note(
+                                                "Only a debug script changed for several steps — "
+                                                "nudging back to the project code."
+                                            )
+                                            batch_guidance.attach_hint(
+                                                result,
+                                                probe_loop_guidance(
+                                                    probe_guard.paths, probe_guard.edits
+                                                ),
+                                            )
+                                        elif verdict == "stop":
+                                            probe_loop_stopped = True
                                     else:
                                         successful_edits += 1
+                                        probe_guard.project_edit()
                                         if config.READ_STALE_GUARD_ENABLED:
                                             record_path_read_digest(
                                                 ctx.path_read_digests,
@@ -2870,6 +2924,11 @@ class AgentSession:
                                 "Retry with smaller edits or raise max_tokens."
                             ),
                         )
+                    if probe_loop_stopped and iter_limit > iteration:
+                        # Next loop pass hits the step limit and writes the hand-off note.
+                        ui.activity_note(probe_loop_stop_note(probe_guard.paths))
+                        iter_limit = iteration
+                        cap_smoke_ran = True
                     if repeated_name:
                         self.persist(last_user_preview=user_text)
                         return AgentRunResult(

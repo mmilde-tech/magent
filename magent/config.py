@@ -77,6 +77,10 @@ LLAMA_SERVER_ARGS = os.environ.get(
     f"-fa auto -ctk q8_0 -ctv q8_0 {_DEFAULT_LLAMA_SAMPLING}",
 )
 LLAMA_START_TIMEOUT_SEC = int(os.environ.get("MAGENT_LLAMA_START_TIMEOUT_SEC", "300"))
+# Context checkpoint spacing passed to llama-server (when it supports --checkpoint-min-step and
+# MAGENT_LLAMA_ARGS does not set it). Hybrid/SWA models reuse the prompt cache only from a
+# checkpoint; llama.cpp's default of 8192 makes early steps re-read the whole prompt. 0 = off.
+LLAMA_CHECKPOINT_MIN_STEP = int(os.environ.get("MAGENT_LLAMA_CHECKPOINT_MIN_STEP", "2048"))
 LLAMA_SERVER_ENABLED = bool(LLAMA_SERVER_EXE and LLAMA_MODEL_PATH)
 # Quit mAgent / Desktop → stop llama-server on configured :8080 / :8081 (set 0 to leave models loaded).
 LLAMA_STOP_ON_QUIT = os.environ.get("MAGENT_STOP_LLAMA_ON_QUIT", "1").lower() in (
@@ -786,6 +790,10 @@ MAX_HARNESS_EDIT_ITERATIONS = int(
 )
 HARNESS_EDIT_STEPS_PER_ISSUE = int(os.environ.get("MAGENT_HARNESS_EDIT_STEPS_PER_ISSUE", "6"))
 HARNESS_PROGRESS_STEP_BONUS = int(os.environ.get("MAGENT_HARNESS_PROGRESS_STEP_BONUS", "10"))
+# Debug/repro scripts the model writes for itself: after this many edits to them with no change
+# to project code, one nudge; after the second number the turn ends with a hand-off note (0 = off).
+PROBE_LOOP_NUDGE_AT = int(os.environ.get("MAGENT_PROBE_LOOP_NUDGE_AT", "3"))
+PROBE_LOOP_STOP_AT = int(os.environ.get("MAGENT_PROBE_LOOP_STOP_AT", "6"))
 # Slim default tool surface (~15 tools); set MAGENT_TOOL_TIER=full to disable filtering.
 TOOL_TIER = os.environ.get("MAGENT_TOOL_TIER", "").strip()
 LEGACY_PATCH_TOOLS = os.environ.get("MAGENT_LEGACY_PATCH_TOOLS", "0").lower() in (

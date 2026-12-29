@@ -475,6 +475,8 @@ python -m unittest discover -s tests -q
 | `MAGENT_MAX_HARNESS_EDIT_ITERATIONS` | Edit step cap (default min(40, **26**)) |
 | `MAGENT_EDIT_ITERATION_CAP` | Hard ceiling for edit budget (26) |
 | `MAGENT_EDIT_STRATEGY_PIVOT_AT` | Stall pivot step (15) |
+| `MAGENT_PROBE_LOOP_NUDGE_AT`, `MAGENT_PROBE_LOOP_STOP_AT` | Edits to the model's own debug/repro scripts (`magent/core/probe_files.py`) with no project edit: nudge at 3, hand-off at 6 (0 = off). Probe edits never extend the step budget |
+| `MAGENT_LLAMA_CHECKPOINT_MIN_STEP` | `--checkpoint-min-step` added at llama-server start when supported (2048; 0 = off) |
 | `MAGENT_MAX_AGENT_ITERATIONS` | Absolute ceiling (legacy modes) |
 | `MAGENT_LLM_MAX_TOKENS` | Longest single reply (16384; 8192 when the context size is unknown) |
 | `MAGENT_COMPACT_SYSTEM_PROMPT` | Shorter system prompt |
