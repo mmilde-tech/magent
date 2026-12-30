@@ -50,11 +50,13 @@ The file never holds secrets: keys whose names contain `KEY`, `TOKEN`, `SECRET` 
 | `SHELL_CONFIRM_EVERY` | `True` | Prompt before each `run_terminal` in FULL (session allowlist on Allow) |
 | `SHELL_EXFIL_GUARD` | `True` | Block/warn shell commands that may upload secrets (`MAGENT_SHELL_EXFIL_GUARD=0` to disable) |
 | `MODEL_TRUST_ENABLED` | `True` | Local GGUF audit on startup/doctor (`MAGENT_MODEL_TRUST=0` to disable) |
-| `CONTEXT_LIMIT_CHARS` | `120000` | Chat history cap before trim (tool blobs shrunk first) |
+| `CONTEXT_LIMIT_CHARS` | `120000` | Chat history cap before trim (tool blobs shrunk first); `0` on large/frontier tiers = the model's real window decides |
 | `CONTEXT_LIMIT_TOKENS` | `None` | Optional fixed token cap (overrides server context sizing) |
 | `SYSTEM_PROMPT_WEB_RULES` | `True` | Extra HTML/smoke rules only if workspace has `index.html` |
 
 **Environment (primary):** `MAGENT_LLAMA_SERVER` + `MAGENT_LLAMA_MODEL` (coder), `MAGENT_VISION_LLAMA_MODEL` (+ optional `MAGENT_VISION_MMPROJ`, `MAGENT_VISION_LLAMA_ARGS`), `MAGENT_LLAMA_ARGS`, `MAGENT_LLM_MAX_TOKENS` (longest single reply, default `16384`), `MAGENT_MAX_AGENT_ITERATIONS`, `MAGENT_POWER_PROFILE`, `MAGENT_CONTEXT_LIMIT_*`, `MAGENT_SHELL_CONFIRM_EVERY=0`, optional `MAGENT_STATE_DIR` (sessions/backups/logs; default: the mAgent state folder, `%LOCALAPPDATA%\mAgent` on Windows), `MAGENT_AGENT_STATE_DIR` (whole state folder). **Security:** `MAGENT_MODEL_TRUST`, `MAGENT_MODEL_TRUST_HASH`, `MAGENT_SHELL_EXFIL_GUARD`. **MCP:** `MAGENT_MCP`, `MAGENT_MCP_CONFIRM`, `MAGENT_MCP_MAX_TOOLS` ([docs/MCP.md](MCP.md)). **UI:** `MAGENT_STREAM_VERBOSE=1`, `MAGENT_LIVE_PREVIEW_MAX_CHARS`, `MAGENT_STREAM_PREVIEW_LOG_MAX_CHARS`. **Gates:** `MAGENT_RUNTIME_VERIFY_GATE`, `MAGENT_RUNTIME_VERIFY_SKIP_UNAVAILABLE`, `MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN` (default `120`, `0` off — caps line churn per file per turn). **Context:** `MAGENT_TOOL_SCHEMA_COMPACT` (default on), `MAGENT_TOOL_SCHEMA_MAX_DESC` (~120), `MAGENT_TOOL_SCHEMA_TOKEN_BUDGET_WARN` (doctor-style budget ~2000 est. tokens); estimate: `python scripts/prompt_token_estimate.py`.
+
+**Model tier:** mAgent sorts the model in use into `compact` (small or slow local models — today's defaults), `standard` (≈ 30B class on a GPU with 12 GB+), `large` (70B+) or `frontier` (Claude and similar), from the model's size, context window and, for a local server, your GPU memory. The tier sets the step budgets, edit-lines-per-file, history ceiling and prompt/tool-schema size; any of those you set yourself (env, `config.toml [env]`, `/settings`, workspace profile) wins. Trust gates stay on in every tier. `MAGENT_MODEL_TIER=compact|standard|large|frontier` pins a tier; `MAGENT_LOW_MEMORY=1` pins `compact`. `/status` shows the tier and where each value came from.
 
 **Environment (LM Studio fallback):** `MAGENT_LM_STUDIO_HOST`, `MAGENT_LM_STUDIO_API_KEY` — used when llama env is not set.
 

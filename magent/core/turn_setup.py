@@ -311,6 +311,12 @@ def setup_turn(
     user_text, image_paths = resolve_inline_images(workspace, user_text, image_paths, ui)
     reference_image_paths = list(image_paths)
     model_id, model_error = ensure_agent_model(model_id, ui)
+    if not model_error:
+        from magent.core.capabilities import apply_for_model
+
+        caps, tier_changed = apply_for_model(model_id)
+        if caps is not None and tier_changed:
+            ui.activity_note(f"Model tier: {caps.tier} ({caps.tier_reason}) — step and context budgets follow it.")
     user_text, image_paths, use_vision, vision_bridged = apply_vision_bridge_if_needed(
         user_text, image_paths, model_id, trim_messages_cb, ui
     )

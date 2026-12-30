@@ -38,6 +38,20 @@ def figma_line() -> str:
     return f"Figma tools: on ({root}) — {len(cat.tools)} plugin tools" + (f", v{cat.version}" if cat.version else "")
 
 
+def model_tier_lines() -> list[str]:
+    """Model tier and the budgets it set, each with its source (tier / env var / /settings / profile)."""
+    from magent.core.capabilities import current, effective_knobs
+
+    caps = current()
+    if caps is None:
+        return []
+    lines = [f"Model: {caps.summary()}"]
+    for knob, (value, source) in sorted(effective_knobs().items()):
+        shown = "off" if value in (0, False) else "on" if value is True else value
+        lines.append(f"  {knob.lower()}: {shown} ({source})")
+    return lines
+
+
 def trust_config_lines() -> list[str]:
     lines = [
         figma_line(),
@@ -60,6 +74,7 @@ def trust_config_lines() -> list[str]:
         f"Model trust audit: {'on' if config.MODEL_TRUST_ENABLED else 'off'} (/model audit)",
         f"Shell exfil guard: {'on' if config.SHELL_EXFIL_GUARD else 'off'}",
         f"Max agent steps per turn: {config.MAX_AGENT_ITERATIONS}",
+        *model_tier_lines(),
         (
             "Llama structured tools: "
             + (
