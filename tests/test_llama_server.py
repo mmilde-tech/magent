@@ -136,6 +136,83 @@ class LlamaServerStartTests(unittest.TestCase):
             err = llama_server.ensure_running(lambda _m: None)
         self.assertIn("out of memory", err or "")
 
+    def _crash_then(self, log_lines: list[str], ready_after: int | None):
+        """Popen fakes: the first ``len(log_lines)`` starts crash with that log text; then one comes up."""
+        starts: list[list[str]] = []
+        ready = {"on": False}
+
+        def fake_popen(cmd, stdout, **_kw):
+            starts.append(cmd)
+            proc = MagicMock()
+            if len(starts) <= len(log_lines):
+                stdout.write(log_lines[len(starts) - 1] + "\n")
+                proc.poll.return_value = 1
+            else:
+                proc.poll.return_value = None
+                ready["on"] = True
+            return proc
+
+        def health(host: str | None = None) -> int | None:
+            _ = host
+            return 200 if ready["on"] else None
+
+        return starts, fake_popen, health
+
+    def test_oom_retries_with_half_context(self) -> None:
+        notes: list[str] = []
+        starts, fake_popen, health = self._crash_then(["ggml_backend_cuda_buffer_type_alloc_buffer: failed to allocate"], 1)
+        with (
+            patch.object(config, "LLAMA_SERVER_ARGS", "--jinja -c 32768 -fa auto"),
+            patch.object(llama_server, "_health_status", side_effect=health),
+            patch("subprocess.Popen", side_effect=fake_popen),
+        ):
+            self.assertIsNone(llama_server.ensure_running(notes.append))
+            self.assertEqual(config.LLAMA_SERVER_ARGS, "--jinja -c 16384 -fa auto")
+        self.assertEqual(len(starts), 2)
+        self.assertEqual(starts[1][starts[1].index("-c") + 1], "16384")
+        self.assertTrue(any("retrying with 16,384" in n for n in notes))
+
+    def test_oom_ladder_stops_after_max_retries(self) -> None:
+        oom = "CUDA error: out of memory"
+        starts, fake_popen, health = self._crash_then([oom, oom, oom, oom], None)
+        with (
+            patch.object(config, "LLAMA_SERVER_ARGS", "--jinja -c 65536"),
+            patch.object(llama_server, "_health_status", side_effect=health),
+            patch("subprocess.Popen", side_effect=fake_popen),
+        ):
+            err = llama_server.ensure_running(lambda _m: None)
+        self.assertEqual(len(starts), 3)  # first try + 2 retries (65536 → 32768 → 16384)
+        self.assertIn("stopped while loading", err or "")
+
+    def test_other_crash_is_not_retried(self) -> None:
+        starts, fake_popen, health = self._crash_then(["error: unknown model architecture"], None)
+        with (
+            patch.object(config, "LLAMA_SERVER_ARGS", "--jinja -c 32768"),
+            patch.object(llama_server, "_health_status", side_effect=health),
+            patch("subprocess.Popen", side_effect=fake_popen),
+        ):
+            err = llama_server.ensure_running(lambda _m: None)
+        self.assertEqual(len(starts), 1)
+        self.assertIn("unknown model architecture", err or "")
+
+
+class LlamaOomLadderTests(unittest.TestCase):
+    def test_pure_helpers(self) -> None:
+        from magent.core import llama_oom
+
+        self.assertTrue(llama_oom.is_oom_log("vk::Device::allocateMemory: ErrorOutOfDeviceMemory"))
+        self.assertTrue(llama_oom.is_oom_log("llama_init_from_model: failed to initialize the context"))
+        self.assertFalse(llama_oom.is_oom_log("main: server is listening on http://127.0.0.1:8080"))
+        self.assertEqual(llama_oom.next_ctx(49152), 24576)
+        self.assertEqual(llama_oom.next_ctx(12000), 8192)
+        self.assertIsNone(llama_oom.next_ctx(8192))
+        self.assertEqual(llama_oom.next_ctx(None), llama_oom.FIRST_STEP_WITHOUT_CTX)
+        self.assertEqual(llama_oom.with_ctx("--jinja --ctx-size=65536 -fa auto", 32768), "--jinja --ctx-size=32768 -fa auto")
+        self.assertEqual(llama_oom.with_ctx("--jinja", 32768), "--jinja -c 32768")
+        # -cb / -cms are other flags, not the context size.
+        self.assertEqual(llama_oom.with_ctx("-cb -cms 2048", 16384), "-cb -cms 2048 -c 16384")
+        self.assertEqual(llama_oom.ctx_from_args("--jinja -c 49152"), 49152)
+
 
 class PromptCacheArgsTests(unittest.TestCase):
     def setUp(self) -> None:

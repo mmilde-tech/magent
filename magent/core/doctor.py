@@ -125,6 +125,39 @@ def collect() -> dict[str, Any]:
     return _finish(checks, hw, cfg)
 
 
+def _tier_check() -> tuple[str, str] | None:
+    """(detail, how-to) for the model tier and the budgets it gives, each with its source."""
+    from magent import config
+    from magent.core import capabilities
+
+    model_id = ""
+    try:
+        from magent import providers
+
+        prov = providers.active_provider()
+        if not prov.implicit:
+            model_id = prov.model
+    except Exception:
+        pass
+    if not model_id and config.LLAMA_SERVER_ENABLED:
+        from magent.core.llama_server import coder_model_path
+
+        model_id = coder_model_path().stem
+    if not model_id:
+        return None
+    try:
+        caps = capabilities.current_capabilities(model_id, cloud_lookup=False)
+        knobs = capabilities.planned_knobs(caps)
+    except Exception as exc:
+        return f"unknown ({exc})", ""
+    shown = ", ".join(
+        f"{k.lower()}={'off' if v in (0, False) else 'on' if v is True else v}"
+        + ("" if src.startswith("tier ") else f" [{src}]")
+        for k, (v, src) in sorted(knobs.items())
+    )
+    return f"{caps.summary()}; {shown}", "MAGENT_MODEL_TIER=compact|standard|large|frontier pins a tier"
+
+
 def _finish(checks: list[dict[str, str]], hw: Any, cfg: Path) -> dict[str, Any]:
     from magent import config, paths
     from magent.__about__ import __version__
@@ -144,6 +177,9 @@ def _finish(checks: list[dict[str, str]], hw: Any, cfg: Path) -> dict[str, Any]:
             "not installed (web pages are checked without a browser)",
             f'"{sys.executable}" -m pip install playwright && "{sys.executable}" -m playwright install chromium',
         )
+    tier = _tier_check()
+    if tier is not None:
+        check("Model tier", OK, *tier)
     node = shutil.which("node")
     check("Node.js", OK if node else WARN, node or "not found (JS/TS syntax checks are skipped)")
     git = shutil.which("git")

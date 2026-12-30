@@ -292,23 +292,50 @@ def ensure_running(
         return f"Model file not found: {model} (check MAGENT_LLAMA_MODEL or coder_models.json)."
 
     say = status_cb or (lambda msg: print(f"[mAgent] {msg}", flush=True))
-    if _health_status(config.LM_STUDIO_HOST) is None:
-        say(f"Starting llama-server with {model.name} …")
-        _spawn_server(
-            [
-                str(exe),
-                "-m",
-                str(model),
-                "--alias",
-                model.stem.lower(),
-                *_host_port_args(config.LM_STUDIO_HOST, 8080),
-                *split_args(config.LLAMA_SERVER_ARGS),
-                *prompt_cache_args(exe, config.LLAMA_SERVER_ARGS),
-            ],
-            LOG_PATH,
-            vision=False,
-        )
+    from magent.core import llama_oom
 
+    for attempt in range(llama_oom.MAX_RETRIES + 1):
+        if _health_status(config.LM_STUDIO_HOST) is None:
+            say(f"Starting llama-server with {model.name} …")
+            _spawn_server(
+                [
+                    str(exe),
+                    "-m",
+                    str(model),
+                    "--alias",
+                    model.stem.lower(),
+                    *_host_port_args(config.LM_STUDIO_HOST, 8080),
+                    *split_args(config.LLAMA_SERVER_ARGS),
+                    *prompt_cache_args(exe, config.LLAMA_SERVER_ARGS),
+                ],
+                LOG_PATH,
+                vision=False,
+            )
+        outcome = _wait_until_ready(say, should_cancel)
+        if outcome != "exited":
+            return outcome
+        _proc = None
+        log_text = log_tail(400)
+        ctx_now = llama_oom.ctx_from_args(config.LLAMA_SERVER_ARGS)
+        smaller = llama_oom.next_ctx(ctx_now)
+        if attempt < llama_oom.MAX_RETRIES and llama_oom.is_oom_log(log_text) and smaller:
+            # Out of memory: retry with a smaller context for this session (the setting itself is unchanged).
+            config.LLAMA_SERVER_ARGS = llama_oom.with_ctx(config.LLAMA_SERVER_ARGS, smaller)
+            was = f"{ctx_now:,}" if ctx_now else "the model's default"
+            say(
+                f"llama-server ran out of memory with context {was} — retrying with {smaller:,} tokens. "
+                f"To keep it, set -c {smaller} in MAGENT_LLAMA_ARGS (magent setup / config.toml)."
+            )
+            continue
+        return f"llama-server stopped while loading. Last log lines ({LOG_PATH}):\n{log_tail()}"
+    return f"llama-server stopped while loading. Last log lines ({LOG_PATH}):\n{log_tail()}"
+
+
+def _wait_until_ready(
+    say: Callable[[str], None],
+    should_cancel: Callable[[], bool] | None,
+) -> str | None:
+    """None when ready, "exited" when the process stopped, else an error text (cancel / timeout)."""
     say("Loading model (first start can take a minute) …")
     deadline = time.monotonic() + config.LLAMA_START_TIMEOUT_SEC
     while time.monotonic() < deadline:
@@ -318,9 +345,7 @@ def ensure_running(
             say("Coder model ready.")
             return None
         if _proc is not None and _proc.poll() is not None:
-            tail = log_tail()
-            _proc = None
-            return f"llama-server stopped while loading. Last log lines ({LOG_PATH}):\n{tail}"
+            return "exited"
         time.sleep(1)
 
     stop()

@@ -8,7 +8,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from magent.config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS, TOOL_READ_FILE_MAX_CHARS
+from magent import config
+from magent.config import CONTEXT_ABORTED_TOOL_ARG_MAX_CHARS
 
 _INVALID_ARGS_MARK = "_invalid_arguments"
 
@@ -105,12 +106,13 @@ def cap_read_file_result(result: dict[str, Any]) -> dict[str, Any]:
     if not result.get("success"):
         return result
     content = result.get("content")
-    if not isinstance(content, str) or len(content) <= TOOL_READ_FILE_MAX_CHARS:
+    cap = config.TOOL_READ_FILE_MAX_CHARS  # live: the model tier sets it
+    if not isinstance(content, str) or len(content) <= cap:
         return result
     total = result.get("total_lines")
     path = result.get("path", "")
-    head = content[: TOOL_READ_FILE_MAX_CHARS // 2]
-    tail = content[-(TOOL_READ_FILE_MAX_CHARS // 4) :]
+    head = content[: cap // 2]
+    tail = content[-(cap // 4) :]
     trimmed = (
         f"{head}\n…[{len(content) - len(head) - len(tail)} chars omitted]…\n{tail}"
     )

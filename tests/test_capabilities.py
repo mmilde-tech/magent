@@ -163,8 +163,21 @@ class KnobTests(unittest.TestCase):
                 "MAX_READ_TURN_ITERATIONS": 20,
                 "MAX_EDIT_LINES_PER_FILE_PER_TURN": 300,
                 "CONTEXT_LIMIT_CHARS": 120_000,
+                "EDIT_STRATEGY_PIVOT_AT": 15,
+                "TOOL_READ_FILE_MAX_CHARS": 12_000,
+                "READ_OUTLINE_OVER_LINES": 250,
+                "REPO_MAP_MAX_FILES": 12,
+                "REPO_MAP_MAX_CHARS": 5_500,
             },
         )
+
+    def test_every_knob_exists_in_config_and_can_be_pinned(self) -> None:
+        for tier in cap.TIERS:
+            self.assertEqual(set(cap.TIER_KNOBS[tier]), set(cap.TIER_KNOBS["compact"]))
+        for knob in cap.TIER_KNOBS["compact"]:
+            with self.subTest(knob=knob):
+                self.assertTrue(hasattr(config, knob))
+                self.assertIn(knob, cap._KNOB_ENV)
 
     def test_compact_keeps_power_profile_budgets(self) -> None:
         # Same numbers config.py has always used with MAGENT_POWER_PROFILE=1.
@@ -235,6 +248,79 @@ class KnobTests(unittest.TestCase):
             cc.return_value = _cloud("claude-opus-5-6", kind="anthropic")
             self.assertEqual(cap.apply_for_model("m")[1], True)
         self.assertEqual(cap.apply_for_model(""), (None, False))
+
+
+class NativeToolsTests(unittest.TestCase):
+    def test_which_providers_are_native(self) -> None:
+        from magent.providers.base import Provider
+
+        self.assertTrue(cap.provider_has_native_tools(Provider(name="c", kind="anthropic")))
+        self.assertTrue(
+            cap.provider_has_native_tools(
+                Provider(name="o", kind="openai-compatible", base_url="https://api.openai.com/v1")
+            )
+        )
+        # Local servers (also vLLM on the LAN) keep heal + text parsing: their tool calls can be weak.
+        for p in (
+            Provider(name="l", kind="llama-server"),
+            Provider(name="s", kind="lmstudio"),
+            Provider(name="ol", kind="ollama"),
+            Provider(name="v", kind="openai-compatible", base_url="http://192.168.1.5:8000/v1"),
+        ):
+            with self.subTest(kind=p.kind, url=p.base_url):
+                self.assertFalse(cap.provider_has_native_tools(p))
+
+    def test_native_provider_reply_text_is_not_parsed_into_tool_calls(self) -> None:
+        from types import SimpleNamespace
+
+        from magent.core.llm_structured_tools import apply_llama_tool_hardening
+        from magent.providers.base import Provider
+
+        schemas = [
+            {
+                "type": "function",
+                "function": {
+                    "name": "read_file",
+                    "parameters": {"type": "object", "properties": {"path": {"type": "string"}}},
+                },
+            }
+        ]
+        text = 'Example call:\n```json\n{"name": "read_file", "arguments": {"path": "a.py"}}\n```'
+
+        def run(provider: Provider):
+            client = SimpleNamespace(_magent_provider=provider)
+            msg = SimpleNamespace(content=text, tool_calls=[], role="assistant")
+            return apply_llama_tool_hardening(msg, schemas, client=client)
+
+        native_msg, outcome, _n, _p = run(Provider(name="c", kind="anthropic"))
+        self.assertEqual(outcome, "unchanged")
+        self.assertFalse(native_msg.tool_calls)
+        with patch.object(config, "LLAMA_STRUCTURED_TOOLS", 1):
+            _m, local_outcome, _n, _p = run(Provider(name="l", kind="llama-server"))
+        self.assertEqual(local_outcome, "parsed_content")
+
+
+class DoctorTierTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        cap.clear_cache()
+
+    def test_doctor_shows_tier_and_sources_without_cloud_calls(self) -> None:
+        from magent.core import doctor
+        from magent.providers.base import Provider
+
+        claude = Provider(name="claude", kind="anthropic", model="claude-opus-5-6")
+        with (
+            patch("magent.providers.active_provider", return_value=claude),
+            patch("magent.core.llm_limits.loaded_context_tokens") as live_ctx,
+            patch.object(cap, "locked_knobs", return_value={"MAX_AGENT_ITERATIONS": "MAGENT_MAX_AGENT_ITERATIONS"}),
+            patch.object(config, "MAX_AGENT_ITERATIONS", 30),
+        ):
+            detail, how = doctor._tier_check()
+        live_ctx.assert_not_called()  # doctor never asks a cloud API
+        self.assertIn("tier frontier", detail)
+        self.assertIn("max_agent_iterations=30 [MAGENT_MAX_AGENT_ITERATIONS]", detail)
+        self.assertIn("tool_schema_compact=off", detail)
+        self.assertIn("MAGENT_MODEL_TIER", how)
 
 
 class ContextCeilingTests(unittest.TestCase):

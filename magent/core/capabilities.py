@@ -51,6 +51,11 @@ TIER_KNOBS: dict[str, dict[str, Any]] = {
         "MAX_READ_TURN_ITERATIONS": 20,
         "MAX_EDIT_LINES_PER_FILE_PER_TURN": 300,
         "CONTEXT_LIMIT_CHARS": 120_000,
+        "EDIT_STRATEGY_PIVOT_AT": 15,
+        "TOOL_READ_FILE_MAX_CHARS": 12_000,
+        "READ_OUTLINE_OVER_LINES": 250,
+        "REPO_MAP_MAX_FILES": 12,
+        "REPO_MAP_MAX_CHARS": 5_500,
     },
     "standard": {
         "TOOL_SCHEMA_COMPACT": True,
@@ -60,6 +65,11 @@ TIER_KNOBS: dict[str, dict[str, Any]] = {
         "MAX_READ_TURN_ITERATIONS": 28,
         "MAX_EDIT_LINES_PER_FILE_PER_TURN": 400,
         "CONTEXT_LIMIT_CHARS": 120_000,
+        "EDIT_STRATEGY_PIVOT_AT": 22,
+        "TOOL_READ_FILE_MAX_CHARS": 20_000,
+        "READ_OUTLINE_OVER_LINES": 400,
+        "REPO_MAP_MAX_FILES": 20,
+        "REPO_MAP_MAX_CHARS": 9_000,
     },
     "large": {
         "TOOL_SCHEMA_COMPACT": False,
@@ -69,6 +79,12 @@ TIER_KNOBS: dict[str, dict[str, Any]] = {
         "MAX_READ_TURN_ITERATIONS": 40,
         "MAX_EDIT_LINES_PER_FILE_PER_TURN": 0,
         "CONTEXT_LIMIT_CHARS": 0,
+        # Nudges: a strong model may explore longer before its first edit without being pushed.
+        "EDIT_STRATEGY_PIVOT_AT": 35,
+        "TOOL_READ_FILE_MAX_CHARS": 40_000,
+        "READ_OUTLINE_OVER_LINES": 800,
+        "REPO_MAP_MAX_FILES": 40,
+        "REPO_MAP_MAX_CHARS": 20_000,
     },
 }
 TIER_KNOBS["frontier"] = dict(TIER_KNOBS["large"])
@@ -82,6 +98,11 @@ _KNOB_ENV: dict[str, tuple[str, ...]] = {
     "MAX_READ_TURN_ITERATIONS": ("MAGENT_MAX_READ_TURN_ITERATIONS",),
     "MAX_EDIT_LINES_PER_FILE_PER_TURN": ("MAGENT_MAX_EDIT_LINES_PER_FILE_PER_TURN",),
     "CONTEXT_LIMIT_CHARS": ("MAGENT_CONTEXT_LIMIT_CHARS",),
+    "EDIT_STRATEGY_PIVOT_AT": ("MAGENT_EDIT_STRATEGY_PIVOT_AT",),
+    "TOOL_READ_FILE_MAX_CHARS": ("MAGENT_READ_FILE_MAX_CHARS",),
+    "READ_OUTLINE_OVER_LINES": ("MAGENT_READ_OUTLINE_OVER_LINES",),
+    "REPO_MAP_MAX_FILES": ("MAGENT_REPO_MAP_MAX_FILES",),
+    "REPO_MAP_MAX_CHARS": ("MAGENT_REPO_MAP_MAX_CHARS",),
 }
 
 # Cloud model families that are frontier-class whatever their (unpublished) size.
@@ -181,9 +202,9 @@ def gguf_facts(meta: dict[str, Any] | None) -> dict[str, Any]:
 
 def llama_ctx_arg(args: str) -> int | None:
     """``-c N`` / ``--ctx-size N`` / ``--ctx-size=N`` from llama-server arguments (0 = model default → None)."""
-    m = re.search(r"(?:^|\s)(?:-c|--ctx-size)(?:\s+|=)(\d+)(?=\s|$)", args or "")
-    n = int(m.group(1)) if m else 0
-    return n or None
+    from magent.core.llama_oom import ctx_from_args
+
+    return ctx_from_args(args)
 
 
 def _gpu_mib(hardware: Any) -> int:
@@ -388,8 +409,12 @@ def _probe_hardware() -> Any:
     return _hardware
 
 
-def current_capabilities(model_id: str) -> ModelCapabilities:
-    """Capabilities of ``model_id`` on the active provider (cached per model, provider and context)."""
+def current_capabilities(model_id: str, *, cloud_lookup: bool = True) -> ModelCapabilities:
+    """Capabilities of ``model_id`` on the active provider (cached per model, provider and context).
+
+    ``cloud_lookup=False``: do not ask a cloud provider for the context window (``magent doctor`` stays
+    offline apart from local servers).
+    """
     from magent.core.llm_limits import loaded_context_tokens
     from magent.core.model_profiles import adaptive_thinking_profile
 
@@ -409,10 +434,12 @@ def current_capabilities(model_id: str) -> ModelCapabilities:
         base_url = str(getattr(config, "LM_STUDIO_HOST", "") or "")
     same_machine = local and kind in ("llama-server", "lmstudio", "ollama") and _same_machine(base_url)
 
-    try:
-        ctx = loaded_context_tokens(model_id)
-    except Exception:
-        ctx = None
+    ctx = None
+    if cloud_lookup or local:
+        try:
+            ctx = loaded_context_tokens(model_id)
+        except Exception:
+            ctx = None
     ctx_source = "provider"
     if not ctx and kind == "llama-server" and config.LLAMA_SERVER_ENABLED:
         # Server not up yet: the window it will get is its -c argument, not the model's trained context.
@@ -445,17 +472,22 @@ def current_capabilities(model_id: str) -> ModelCapabilities:
     return caps
 
 
+def planned_knobs(caps: ModelCapabilities) -> dict[str, tuple[Any, str]]:
+    """Knob → (value, source) this tier gives, without changing ``config`` (doctor uses this)."""
+    locked = locked_knobs()
+    plan = {knob: (value, f"tier {caps.tier}") for knob, value in knob_values(caps.tier, locked).items()}
+    for knob, source in locked.items():
+        plan[knob] = (getattr(config, knob, None), source)
+    return plan
+
+
 def apply_capabilities(caps: ModelCapabilities) -> None:
     """Write the tier's knob values into ``config`` (locked knobs untouched) and remember why."""
     global _current
-    locked = locked_knobs()
-    values = knob_values(caps.tier, locked)
-    applied: dict[str, tuple[Any, str]] = {}
-    for knob, value in values.items():
-        setattr(config, knob, value)
-        applied[knob] = (value, f"tier {caps.tier}")
-    for knob, source in locked.items():
-        applied[knob] = (getattr(config, knob, None), source)
+    applied = planned_knobs(caps)
+    for knob, (value, source) in applied.items():
+        if source.startswith("tier "):
+            setattr(config, knob, value)
     with _lock:
         _applied.clear()
         _applied.update(applied)
@@ -475,6 +507,16 @@ def apply_for_model(model_id: str) -> tuple[ModelCapabilities | None, bool]:
     # First call: only a non-default tier is news (compact is how mAgent always behaved).
     changed = caps.tier != "compact" if previous is None else previous != caps.tier
     return caps, changed
+
+
+def provider_has_native_tools(provider: Any) -> bool:
+    """The provider's API returns well-formed tool calls (Claude, cloud OpenAI-compatible services).
+
+    For these mAgent skips local tool-call repair: parsing tool JSON out of reply text could turn an example
+    in an answer into a real tool call, and heal/structured retry fix weaknesses these APIs do not have.
+    """
+    kind = getattr(provider, "kind", "")
+    return kind == "anthropic" or (kind == "openai-compatible" and not getattr(provider, "is_local", True))
 
 
 def current() -> ModelCapabilities | None:

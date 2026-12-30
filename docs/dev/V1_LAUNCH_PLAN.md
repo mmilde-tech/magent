@@ -449,9 +449,19 @@ terminal and Desktop show the same state and behave the same.
 > on this machine with < 12 GB GPU memory is capped at `compact` (speed: experts/layers on CPU), so the
 > 30B-A3B / 4 GB baseline setup is unchanged; `MAGENT_POWER_PROFILE` keeps its old meaning (machine RAM,
 > 50 steps) and does **not** raise the tier; `MAGENT_LOW_MEMORY` pins `compact`; new `MAGENT_MODEL_TIER` pins
-> any tier. **Still open:** 4.2 harness nudges / fix-plan suffix by tier, heal/repair off for native-tool
-> providers, `repo_map` / `read_file` budgets by tier; 4.3 auto-plan + OOM ladder (`model_recommend.llama_args`
-> is the start); `/doctor` tier section; Ollama native `num_ctx`; 4.4 eval matrix.
+> any tier. Merged into `main` (c056af4).
+>
+> **Status (2026-12-30, part 2):** 4.2 rest — tiers also set the edit-strategy nudge step
+> (`EDIT_STRATEGY_PIVOT_AT` 15/22/35), `read_file` size and outline threshold, `repo_map` files/chars (12 knobs
+> in all); tool-call text parsing, heal and structured retry are skipped for native-tool providers (Claude,
+> cloud OpenAI-compatible) — a JSON example in a reply can no longer become a tool call. 4.3 — **llama.cpp's
+> `--fit` (already the default) replaces the hand-computed `-ngl` / `--n-cpu-moe` plan**; what remained is the
+> OOM ladder (`magent/core/llama_oom.py`): when llama-server exits while loading with an allocation error,
+> `ensure_running` retries with half the `-c` (floor 8192, at most 2 retries; this session only, with a note
+> how to keep it). `magent doctor` shows the tier and every knob with its source (no cloud calls).
+> **Still open:** fix-plan suffix by tier (kept: it is state, not just a nudge — decide with evals); `magent
+> setup` backend recommendation (Ollama / LM Studio / cloud) and auto `-c` from RAM; Ollama native `num_ctx`;
+> 4.4 eval matrix (needs the standard-tier GPU).
 
 ### 4.1 Model capabilities
 - `magent/core/capabilities.py` → `ModelCapabilities` resolved from: provider `model_info` (live) →

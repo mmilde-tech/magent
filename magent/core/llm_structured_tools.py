@@ -220,6 +220,12 @@ def apply_llama_tool_hardening(
     """
     if message is None or not tool_schemas:
         return message, "unchanged", None, None
+    if client is not None:
+        from magent.core.capabilities import provider_has_native_tools
+        from magent.providers import provider_of
+
+        if provider_has_native_tools(provider_of(client)):
+            return message, "unchanged", None, None
 
     state = state or StructuredToolTurnState()
     message, parse_outcome = apply_content_parse_only(message, tool_schemas)
