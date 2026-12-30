@@ -55,11 +55,15 @@ def apply_agent_profile(workspace: Path) -> str | None:
         if not _env_locked("REPO_MAP") and "enabled" in repo:
             config.REPO_MAP_ENABLED = bool(repo["enabled"])
             applied.append("repo_map.enabled")
+        from magent.core.capabilities import lock
+
         if not _env_locked("REPO_MAP_MAX_FILES") and "max_files" in repo:
             config.REPO_MAP_MAX_FILES = int(repo["max_files"])
+            lock("REPO_MAP_MAX_FILES", "workspace profile")
             applied.append("repo_map.max_files")
         if not _env_locked("REPO_MAP_MAX_CHARS") and "max_chars" in repo:
             config.REPO_MAP_MAX_CHARS = int(repo["max_chars"])
+            lock("REPO_MAP_MAX_CHARS", "workspace profile")
             applied.append("repo_map.max_chars")
 
     git = data.get("git")

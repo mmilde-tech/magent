@@ -37,7 +37,7 @@ class TurnRepairTests(unittest.TestCase):
 
     def test_cap_read_file_result(self) -> None:
         big = "x" * 13000
-        with patch("magent.core.turn_repair.TOOL_READ_FILE_MAX_CHARS", 12_000):
+        with patch("magent.config.TOOL_READ_FILE_MAX_CHARS", 12_000):
             capped = cap_read_file_result(
                 {"success": True, "path": "a.html", "content": big, "total_lines": 1}
             )

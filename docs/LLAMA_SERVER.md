@@ -155,7 +155,7 @@ setx MAGENT_LLAMA_ARGS "--jinja --load-mode none -c 8192 -ngl 99 --n-cpu-moe 44 
 
 - **`--load-mode none`** loads the model into memory once. Without it, this model can take up the RAM **twice** and Windows starts swapping to disk, which makes everything very slow.
 
-- **`-c`** is how much text the model can remember at once. Lower (8192) = less memory. Default **49152** suits 32 GB RAM + Qwen Coder; **65536** with `MAGENT_POWER_PROFILE=1`; **24576** with `MAGENT_LOW_MEMORY=1` (watch Task Manager).
+- **`-c`** is how much text the model can remember at once. Lower (8192) = less memory. Default **49152** suits 32 GB RAM + Qwen Coder; **65536** with `MAGENT_POWER_PROFILE=1`; **24576** with `MAGENT_LOW_MEMORY=1` (watch Task Manager). If llama-server runs out of memory while loading, mAgent starts it again with half the `-c` (not below 8192, at most twice) and tells you the value that worked — put that in `MAGENT_LLAMA_ARGS` to keep it.
 - **`--n-cpu-moe`** (only if you set it yourself) is how much of the model stays in normal RAM instead of the graphics card. Lower = more on the graphics card = faster, but too low gives "out of memory". On a 4 GB card, try 44, then 40. Leave it out to let llama.cpp decide.
 
 Open a new window after changing it.

@@ -5,7 +5,19 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-30 — model tiers
+
 ### Added
+- **Model tiers** (`magent/core/capabilities.py`): mAgent sorts the model in use into `compact`, `standard`,
+  `large` or `frontier` from its size (GGUF metadata or model name), context window, provider and — for a local
+  server — this machine's GPU memory. The tier sets step budgets, edit lines per file, the history ceiling
+  (none on large/frontier: the real context window decides), prompt and tool-schema size, `read_file` and
+  `repo_map` size and when the "start editing" nudge comes. `compact` is exactly the previous behaviour; a local
+  model on less than 12 GB GPU memory stays `compact`. Values you set yourself (env, `config.toml [env]`,
+  `/settings`, workspace profile) always win; `MAGENT_MODEL_TIER` pins a tier. Trust gates are on in every tier.
+  `/status` and `magent doctor` show the tier and where each value came from.
+- **Out-of-memory retry for llama-server**: when it stops while loading because memory ran out, mAgent starts it
+  again with half the context (not below 8192, at most twice) and says which value worked.
 - **The whole opencode-figma plugin** ([integrations/figma/README.md](integrations/figma/README.md)) — mAgent now
   reads the plugin's own tool list (all of it, not 25 hand-written copies), its per-request design hints and its
   skills. A Figma request is offered the core tools plus the groups that fit it (design system, logo, icons,
@@ -14,6 +26,11 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
 - **Build your own Figma bridge**: "create a simple CLI bridge between mAgent and Figma" is a coding task — no
   Figma tools, no plugin; the new `figma-bridge-build` skill gives the plugin + local WebSocket + CLI recipe.
   "Use my bridge …" then runs that bridge instead of the plugin.
+
+### Changed
+- Claude and cloud OpenAI-compatible providers: mAgent no longer runs its local tool-call repair (text parsing,
+  heal, structured retry) on their replies — a JSON example in an answer can no longer become a tool call.
+  Local servers keep it.
 
 ### Fixed
 - A request to change something inside a connected app (e.g. a new Figma page) no longer ends in a workspace
