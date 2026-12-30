@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from magent import config as _config
 from magent.config import (
-    CONTEXT_LIMIT_CHARS,
     CONTEXT_LIMIT_TOKENS,
     CONTEXT_RESERVE_TOKENS,
     LLM_MAX_TOKENS,
@@ -66,14 +65,23 @@ def _usable_prompt_tokens(model_id: str | None, ctx: int) -> int:
     return max(512, ctx - CONTEXT_RESERVE_TOKENS - max_out - headroom)
 
 
+# History cap when the context window is unknown and no ceiling is set (large/frontier tiers).
+UNKNOWN_CONTEXT_CHARS = 120_000
+
+
 def effective_context_char_limit(model_id: str | None = None) -> int:
-    """Best-effort char cap from config + loaded model context."""
+    """Best-effort char cap from config + loaded model context.
+
+    ``config.CONTEXT_LIMIT_CHARS`` is read live (model tiers change it); 0 = no fixed ceiling, the real
+    context window alone decides.
+    """
     if CONTEXT_LIMIT_TOKENS:
         return _tokens_to_chars(CONTEXT_LIMIT_TOKENS)
     if PROMPT_BUDGET_TOKENS:
         return _tokens_to_chars(PROMPT_BUDGET_TOKENS)
+    ceiling = int(_config.CONTEXT_LIMIT_CHARS or 0)
     ctx = loaded_context_tokens(model_id)
     if ctx and ctx >= 2048:
-        usable_tokens = _usable_prompt_tokens(model_id, ctx)
-        return min(CONTEXT_LIMIT_CHARS, _tokens_to_chars(usable_tokens))
-    return CONTEXT_LIMIT_CHARS
+        window_chars = _tokens_to_chars(_usable_prompt_tokens(model_id, ctx))
+        return min(ceiling, window_chars) if ceiling > 0 else window_chars
+    return ceiling if ceiling > 0 else UNKNOWN_CONTEXT_CHARS

@@ -17,6 +17,7 @@ Full architecture, modules, tools, gates, config, evals, and “where to edit”
 | Tool schemas & dispatch | `magent/core/tool_registry.py` → `magent/tools/*` |
 | Completion trust gates | `magent/core/turn_end_gates.py`, `magent/core/turn_gates.py` |
 | Harness EDIT/EXPLORE & step budget | `magent/core/harness_mode.py`, `magent/core/turn_budget.py`, `magent/config.py` |
+| Model tiers (budgets scale with model + hardware) | `magent/core/capabilities.py` — tests in `tests/test_capabilities.py` |
 | Intent routing (read vs edit vs web repair) | `magent/core/intent_signals.py` |
 | System prompt | `magent/core/conversation.py` |
 | Slash commands | `magent/interface/commands.py` |

@@ -325,6 +325,7 @@ When the model tries to end a turn with assistant text, **`run_turn_end_gates`**
 | `magent/core/issue_ledger.py` | Open issues + hand-off note in `<workspace>/.local-agent/issues.json`; "continue" resumes it |
 | `magent/tools/file_outline.py` | Line range of each function/class/rule; `read_file(symbol=…)` and the map use it |
 | `magent/core/model_profiles.py` | Per-family temperature / prompt addons |
+| `magent/core/capabilities.py` | Model capabilities + tier (`compact` / `standard` / `large` / `frontier`); tier sets step, context and prompt-size knobs each turn unless env, `/settings` or the workspace profile set them (`MAGENT_MODEL_TIER` pins). Trust gates are never tier knobs. Tests: `tests/test_capabilities.py` |
 
 **Passes:** `AgentSession.run_turn` runs `_run_pass` up to `MAGENT_FIX_PASSES` times (default 4, evals 1). A new pass starts with a fresh context when saved issues are open or the step limit was hit, and only if the last pass changed something. At the step limit the turn reports "Not finished" instead of success.
 

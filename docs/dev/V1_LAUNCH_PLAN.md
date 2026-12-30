@@ -438,6 +438,21 @@ terminal and Desktop show the same state and behave the same.
 
 **Goal:** "full potential on every setup" — small models keep their guard rails, big models are not held back.
 
+> **Status (2026-12-30, branch `phase-4-capabilities`):** 4.1 and the first part of 4.2 done —
+> `magent/core/capabilities.py`: `resolve()` (pure) over provider facts, GGUF metadata (size label, trained
+> ctx, experts), model id (`30B-A3B`, `8x7b`, cloud families) and hardware; tiers drive 7 knobs
+> (`TIER_KNOBS`: tool-schema compact, compact prompt, step / harness-edit / read budgets, edit lines per
+> file, history ceiling — `CONTEXT_LIMIT_CHARS` 0 = real window only). Applied each turn in `setup_turn`;
+> env (incl. `config.toml [env]`), a saved `/settings` value and the workspace profile lock a knob. `/status`
+> shows tier and each knob with its source. `compact` = the exact pre-Phase-4 defaults.
+> **Decided while implementing:** catalog is a Python table, not YAML (no PyYAML dependency); a local model
+> on this machine with < 12 GB GPU memory is capped at `compact` (speed: experts/layers on CPU), so the
+> 30B-A3B / 4 GB baseline setup is unchanged; `MAGENT_POWER_PROFILE` keeps its old meaning (machine RAM,
+> 50 steps) and does **not** raise the tier; `MAGENT_LOW_MEMORY` pins `compact`; new `MAGENT_MODEL_TIER` pins
+> any tier. **Still open:** 4.2 harness nudges / fix-plan suffix by tier, heal/repair off for native-tool
+> providers, `repo_map` / `read_file` budgets by tier; 4.3 auto-plan + OOM ladder (`model_recommend.llama_args`
+> is the start); `/doctor` tier section; Ollama native `num_ctx`; 4.4 eval matrix.
+
 ### 4.1 Model capabilities
 - `magent/core/capabilities.py` → `ModelCapabilities` resolved from: provider `model_info` (live) →
   built-in catalog (YAML, by model family) → GGUF metadata (params, layers, experts, trained ctx — reader
@@ -465,7 +480,8 @@ Starting values — tune with evals:
 | Trust gates | **on** | **on** | **on** |
 
 - Model profiles (`core/model_profiles.py`, `core/thinking_policy.py`) stay for family-specific prompts and
-  sampling; tiers sit above them. `MAGENT_POWER_PROFILE` / `MAGENT_LOW_MEMORY` become aliases that pin a tier.
+  sampling; tiers sit above them. `MAGENT_LOW_MEMORY` pins `compact`; `MAGENT_POWER_PROFILE` stays a machine
+  setting (see status note above — pinning it to `standard` would change the 4 GB baseline).
 
 ### 4.3 Hardware probe and llama-server auto-tune
 - `magent/core/hardware.py` (via platform layer): NVIDIA (`nvidia-smi`), AMD (Windows WMI/DXGI, `rocm-smi`),
@@ -593,8 +609,15 @@ notarization. Remove the legacy import shim (Phase 1.2).
 1. **Subagents** — explore/review/test delegates with their own small context; can use the cheaper `compact`
    role model. Biggest win on large/frontier tiers.
 2. **LSP integration** — pyright, tsserver, gopls, rust-analyzer diagnostics into gates and `find_references`.
-3. **Editor integration** — Agent Client Protocol (ACP) server mode on top of headless JSON; VS Code
-   extension later.
+3. **Editor integration (VS Code / Cursor)** — needs Phase 6 headless JSON. Agent Client Protocol (ACP)
+   server mode first (Zed, and other ACP clients); then a VS Code extension (also runs in Cursor, which
+   installs VS Code extensions): chat panel, inline diff review with accept/reject, gate results, the
+   internet-switch state and confirmations routed through the editor UI. Same permission and trust-gate
+   rules as the terminal.
+4. **Ready-made MCP integrations** — a small set of tested presets (e.g. GitHub, filesystem, SQLite /
+   Postgres, browser) that `magent setup` / `/mcp add <preset>` can enable in one step: known-good config,
+   keychain-stored tokens (`mcp_oauth.py`), internet-switch aware (a network MCP server counts as an
+   online action), and a smoke test per preset. Fits Track S (skills can declare a needed preset).
 4. **Hooks + custom commands** — user hooks (pre/post tool, turn end); markdown slash commands.
 5. **Session export** — Markdown/HTML transcript with diffs and gate results.
 6. **Optional local RAG** over docs for large tiers (VRAM-aware).

@@ -18,7 +18,7 @@ class ContextMeterTests(unittest.TestCase):
 
     def test_large_history_high_band(self) -> None:
         big = [{"role": "user", "content": "x" * 105_000}]
-        with patch("magent.core.llm_limits.CONTEXT_LIMIT_CHARS", 120_000):
+        with patch("magent.config.CONTEXT_LIMIT_CHARS", 120_000):
             snap = snapshot_context_memory(big, model_id=None)
         self.assertGreaterEqual(snap.ratio, 0.85)
         self.assertIn(snap.band, ("high", "full"))

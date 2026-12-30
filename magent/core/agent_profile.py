@@ -80,7 +80,10 @@ def apply_agent_profile(workspace: Path) -> str | None:
             config.HARNESS_SIMPLE_MODES = bool(harness["simple_modes"])
             applied.append("harness.simple_modes")
         if not _env_locked("COMPACT_SYSTEM_PROMPT") and "compact_prompt" in harness:
+            from magent.core.capabilities import lock
+
             config.COMPACT_SYSTEM_PROMPT = bool(harness["compact_prompt"])
+            lock("COMPACT_SYSTEM_PROMPT", "workspace profile")
             applied.append("harness.compact_prompt")
 
     if not applied:
