@@ -53,6 +53,7 @@ from magent.core.read_before_edit import (
     read_before_edit_block_reason,
     record_path_read,
     record_path_read_window,
+    wrote_whole_file,
 )
 from magent.core.turn_completion import (
     DeliveryGateReport,
@@ -2471,6 +2472,14 @@ class AgentSession:
                                 )
                             if name == "inline_scripts" and result.get("success"):
                                 # It read the page itself; do not ask the model to read it again.
+                                record_path_read(paths_read_this_turn, tool_path)
+                            if (
+                                name == "write_file"
+                                and tool_path
+                                and wrote_whole_file(arg_dict, result)
+                            ):
+                                # It sent every line itself, so it knows the file: a later
+                                # rewrite needs no read_file (the stale guard still applies).
                                 record_path_read(paths_read_this_turn, tool_path)
                             if result.get("already_read"):
                                 record_path_read(paths_read_this_turn, tool_path)

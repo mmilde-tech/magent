@@ -18,6 +18,7 @@ from magent.core.read_before_edit import (
     read_before_edit_gate_issues,
     record_path_read,
     record_path_read_window,
+    wrote_whole_file,
 )
 
 
@@ -100,6 +101,60 @@ class ReadBeforeEditTests(unittest.TestCase):
             (ws / "index.html").write_text("<p>x</p>", encoding="utf-8")
             issues = read_before_edit_gate_issues(ws, {"index.html"}, set())
             self.assertEqual(len(issues), 1)
+
+    def test_write_file_block_message_does_not_ask_for_old_string(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            (ws / "style.css").write_text("a{}\n", encoding="utf-8")
+            err = read_before_edit_block_reason(
+                ws, "style.css", set(), tool="write_file", allow_create_without_read=True
+            )
+            self.assertIsNotNone(err)
+            self.assertNotIn("old_string", err)
+            self.assertIn("write_file it again", err)
+            edit_err = read_before_edit_block_reason(
+                ws, "style.css", set(), tool="edit_file", allow_create_without_read=True
+            )
+            self.assertIn("old_string", edit_err)
+
+    def test_wrote_whole_file(self) -> None:
+        ok = {"success": True}
+        self.assertTrue(wrote_whole_file({"path": "a.css", "content": "x"}, ok))
+        self.assertFalse(wrote_whole_file({"path": "a.css", "content": "x", "append": True}, ok))
+        self.assertFalse(wrote_whole_file({"path": "a.css", "content": "x"}, {"success": False}))
+        self.assertFalse(
+            wrote_whole_file({"path": "a.css", "content": "x"}, {"success": True, "incomplete": True})
+        )
+        self.assertFalse(wrote_whole_file({"path": "a.css"}, ok))
+
+    def test_own_full_write_counts_as_read_until_disk_changes(self) -> None:
+        """A file the agent wrote whole can be rewritten later without read_file — unless it changed."""
+        from magent.core.file_digest import refresh_path_digest_after_write
+
+        with tempfile.TemporaryDirectory() as td:
+            ws = Path(td)
+            path = ws / "style.css"
+            read: set[str] = set()
+            digests: dict[str, str] = {}
+            args = {"path": "style.css", "content": "body{}\n"}
+            path.write_text(args["content"], encoding="utf-8")
+            refresh_path_digest_after_write(digests, None, ws, "style.css")
+            if wrote_whole_file(args, {"success": True}):
+                record_path_read(read, "style.css")
+            self.assertEqual(read_before_edit_gate_issues(ws, {"style.css"}, read), [])
+            self.assertIsNone(
+                read_before_edit_block_reason(
+                    ws, "style.css", read, tool="write_file",
+                    allow_create_without_read=True, path_digests=digests,
+                )
+            )
+            path.write_text("body{color:red}\n", encoding="utf-8")  # the user edits it
+            err = read_before_edit_block_reason(
+                ws, "style.css", read, tool="write_file",
+                allow_create_without_read=True, path_digests=digests,
+            )
+            self.assertIsNotNone(err)
+            self.assertIn("changed on disk", err)
 
 
 if __name__ == "__main__":

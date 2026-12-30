@@ -116,9 +116,20 @@ def read_before_edit_block_reason(
     if path_was_read(norm, paths_read):
         return None
     scope = "this session"
-    return (
-        f"read_file required before {tool} on {norm!r} ({scope}). "
-        "read_file the file (or the lines you will change), then retry with an exact old_string."
+    if tool == "write_file":
+        then = "read_file the file, then write_file it again (or edit_file only the part that changes)."
+    else:
+        then = "read_file the file (or the lines you will change), then retry with an exact old_string."
+    return f"read_file required before {tool} on {norm!r} ({scope}). {then}"
+
+
+def wrote_whole_file(args: dict, result: dict) -> bool:
+    """True when write_file put the full content the model sent (not an append or a cut-off write)."""
+    return bool(
+        result.get("success")
+        and not args.get("append")
+        and not result.get("incomplete")
+        and isinstance(args.get("content"), str)
     )
 
 
