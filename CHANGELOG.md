@@ -33,6 +33,9 @@ versions follow [Semantic Versioning](https://semver.org/) (0.x: minor versions 
   Local servers keep it.
 
 ### Fixed
+- A file mAgent wrote whole with `write_file` counts as read: rewriting it later (e.g. "redesign the page") is no
+  longer blocked by read-before-edit, and files created in a turn no longer fail the end-of-turn read check. A
+  change on disk since that write still blocks. The `write_file` block message no longer asks for an `old_string`.
 - A request to change something inside a connected app (e.g. a new Figma page) no longer ends in a workspace
   `index.html` "that matches": when the app's tools cannot make the change, mAgent says what is missing. Figma's
   desktop MCP server is marked as read-only, its remote server as closed to clients outside Figma's list.
